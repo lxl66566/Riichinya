@@ -7,16 +7,32 @@ import LanguageSwitch from '../../components/ui/LanguageSwitch';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
-import type { RuleKind } from '../../core/types';
+import { type RuleKind } from '../../core/types';
 import { useMessages } from '../../i18n/use-messages';
-import { type DataSnapshot, exportAll } from '../../store/data-transfer';
-import { getSessionsStore } from '../../store/sessions';
+import { exportAll, readDraft, writeDraft } from '../../store/data-transfer';
+import { storageKey } from '../../store/persistence';
+import {
+  DROPPED_SESSIONS_STORAGE_NAME,
+  getSessionsStore,
+} from '../../store/sessions';
 import { defaultSettings, getSettingsStore } from '../../store/settings';
 import { clearSessionsAndAuxiliary } from './clear-data';
+import {
+  inspectDroppedSessions,
+  planDroppedRestore,
+  rewriteDroppedSessions,
+} from './dropped-sessions';
 import { copyText, downloadTextFile, exportFileName } from './export-file';
-import { summarizeImport, summarizeSessions } from './import-summary';
+import {
+  type ImportSummary,
+  summarizeImport,
+  summarizeSessions,
+} from './import-summary';
 
 const REPO_URL = 'https://github.com/lxl66566/Riichinya';
+
+/** Import that passed validation and waits for the confirmation. */
+type AcceptedImport = Extract<ImportSummary, { ok: true }>;
 
 interface TransferStatus {
   text: string;
@@ -37,19 +53,19 @@ function SettingsPage(): JSX.Element {
   const [importOpen, setImportOpen] = createSignal(false);
   const [importText, setImportText] = createSignal('');
   const [importError, setImportError] = createSignal<string>();
-  const [pendingImport, setPendingImport] = createSignal<DataSnapshot>();
+  const [pendingImport, setPendingImport] = createSignal<AcceptedImport>();
   const [clearOpen, setClearOpen] = createSignal(false);
+  const [dropped, setDropped] = createSignal(inspectDroppedSessions());
+  const [droppedRestoreOpen, setDroppedRestoreOpen] = createSignal(false);
 
   const currentCounts = createMemo(() =>
     summarizeSessions(sessionsStore.value()),
   );
-  const pendingCounts = createMemo(() => {
-    const snapshot = pendingImport();
-    return snapshot ? summarizeSessions(snapshot.sessions) : undefined;
-  });
+  const pendingCounts = createMemo(() => pendingImport()?.counts);
 
   const handleExport = async (): Promise<void> => {
     const json = exportAll({
+      draft: readDraft(),
       sessions: sessionsStore.value(),
       settings: settingsStore.value(),
     });
@@ -105,21 +121,36 @@ function SettingsPage(): JSX.Element {
       return;
     }
     setImportError(undefined);
-    setPendingImport(summary.snapshot);
+    setPendingImport(summary);
   };
 
   const confirmImport = (): void => {
-    const snapshot = pendingImport();
-    if (!snapshot) {
+    const pending = pendingImport();
+    if (!pending) {
       return;
     }
-    const counts = summarizeSessions(snapshot.sessions);
-    sessionsStore.replaceSessions(snapshot.sessions);
-    settingsStore.set(snapshot.settings);
+    sessionsStore.replaceSessions(pending.snapshot.sessions);
+    settingsStore.set(pending.snapshot.settings);
+    const draftStored = pending.snapshot.draft
+      ? writeDraft(pending.snapshot.draft)
+      : true;
     closeImport();
+    if (!draftStored) {
+      setStatus({ text: t().storageWriteFailed, tone: 'danger' });
+      return;
+    }
+    const notes = [
+      t().settingsImported(pending.counts.sessions, pending.counts.entries),
+    ];
+    if (pending.draft === 'restored') {
+      notes.push(t().dataDraftRestored);
+    }
+    if (pending.draft === 'skipped') {
+      notes.push(t().dataDraftSkipped);
+    }
     setStatus({
-      text: t().settingsImported(counts.sessions, counts.entries),
-      tone: 'success',
+      text: notes.join(' · '),
+      tone: pending.draft === 'skipped' ? 'neutral' : 'success',
     });
   };
 
@@ -127,6 +158,7 @@ function SettingsPage(): JSX.Element {
     const counts = currentCounts();
     const cleared = clearSessionsAndAuxiliary(sessionsStore);
     settingsStore.set(() => ({ ...defaultSettings }));
+    setDropped(inspectDroppedSessions());
     setClearOpen(false);
     setStatus(
       // A failed session write keeps the old sessions in storage; the app
@@ -138,6 +170,43 @@ function SettingsPage(): JSX.Element {
           }
         : { text: t().storageWriteFailed, tone: 'danger' },
     );
+  };
+
+  const handleDownloadDropped = (): void => {
+    const slot = dropped();
+    if (!slot) {
+      return;
+    }
+    try {
+      downloadTextFile(exportFileName(), slot.raw);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      setStatus({ text: t().settingsExportFailed(reason), tone: 'danger' });
+      return;
+    }
+    setStatus({ text: t().dataDroppedDownloaded, tone: 'success' });
+  };
+
+  /** Merges the recoverable sessions back; the rejected ones stay quarantined. */
+  const restoreDropped = (): void => {
+    const slot = dropped();
+    setDroppedRestoreOpen(false);
+    if (!slot) {
+      return;
+    }
+    const plan = planDroppedRestore(slot.sessions, sessionsStore.value());
+    if (plan.accepted.length > 0) {
+      sessionsStore.replaceSessions([
+        ...sessionsStore.value(),
+        ...plan.accepted,
+      ]);
+    }
+    rewriteDroppedSessions(plan.rejected);
+    setDropped(inspectDroppedSessions());
+    setStatus({
+      text: t().dataDroppedRestored(plan.accepted.length, plan.rejected.length),
+      tone: plan.accepted.length > 0 ? 'success' : 'danger',
+    });
   };
 
   return (
@@ -190,6 +259,35 @@ function SettingsPage(): JSX.Element {
         </div>
         <Show when={status()}>
           {value => <Badge tone={value().tone}>{value().text}</Badge>}
+        </Show>
+        <Show when={dropped()}>
+          {slot => (
+            <div class="flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+              <h3 class="text-[13px] font-bold">{t().dataDroppedTitle}</h3>
+              <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+                {slot().readable
+                  ? t().dataDroppedCount(slot().sessions.length)
+                  : t().dataDroppedUnreadable}
+              </p>
+              <p class="font-mono text-xs wrap-anywhere text-[var(--text-muted)]">
+                {storageKey(DROPPED_SESSIONS_STORAGE_NAME)}
+              </p>
+              <div class="flex flex-wrap gap-2">
+                <Button onClick={handleDownloadDropped} variant="ghost">
+                  {t().dataDroppedDownload}
+                </Button>
+                <Button
+                  disabled={!slot().readable}
+                  onClick={() => {
+                    setDroppedRestoreOpen(true);
+                  }}
+                  variant="ghost"
+                >
+                  {t().dataDroppedRestore}
+                </Button>
+              </div>
+            </div>
+          )}
         </Show>
         <div class="flex flex-col gap-2 border-t border-[var(--border)] pt-3">
           <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
@@ -316,6 +414,16 @@ function SettingsPage(): JSX.Element {
               </p>
             )}
           </Show>
+          <Show when={pendingImport()?.draft === 'restored'}>
+            <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+              {t().dataDraftIncluded}
+            </p>
+          </Show>
+          <Show when={pendingImport()?.draft === 'skipped'}>
+            <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+              {t().dataDraftSkipped}
+            </p>
+          </Show>
           <Show when={importError()}>
             {error => (
               <p
@@ -357,6 +465,33 @@ function SettingsPage(): JSX.Element {
             currentCounts().entries,
             t().ruleName(defaultSettings.rule),
           )}
+        </p>
+      </Dialog>
+
+      <Dialog
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                setDroppedRestoreOpen(false);
+              }}
+              variant="ghost"
+            >
+              {t().cancel}
+            </Button>
+            <Button onClick={restoreDropped}>
+              {t().dataDroppedRestoreConfirm}
+            </Button>
+          </>
+        }
+        onClose={() => {
+          setDroppedRestoreOpen(false);
+        }}
+        open={droppedRestoreOpen()}
+        title={t().dataDroppedRestoreTitle}
+      >
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().dataDroppedRestoreBody(dropped()?.sessions.length ?? 0)}
         </p>
       </Dialog>
     </div>

@@ -12,6 +12,8 @@ import {
 
 /** Shape of the backup file written by `exportAll`. */
 interface Backup {
+  /** Present when the calculator draft was stored at export time. */
+  draft?: { hand: { closedTiles: string[] } };
   exportedAt: string;
   sessions: { entries: { kind: string; label: string }[]; name: string }[];
   settings: { locale: string; rule: string };
@@ -31,6 +33,19 @@ function countsText(sessions: number, entries: number): RegExp {
   return new RegExp(
     `当前\\s*${String(sessions)}\\s*个对局，\\s*${String(entries)}\\s*条记录`,
   );
+}
+
+/** Download of the dropped slot, read back from disk. */
+async function downloadDropped(page: Page): Promise<string> {
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { exact: true, name: '下载隔离数据' }).click();
+  const download: Download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^riichinya-\d{8}-\d{6}\.json$/);
+  const path = await download.path();
+  if (!path) {
+    throw new Error('download was not saved next to the test');
+  }
+  return readFile(path, 'utf8');
 }
 
 async function exportBackup(page: Page): Promise<ExportedBackup> {
@@ -66,6 +81,29 @@ async function openImport(page: Page): Promise<void> {
   await expect(page.getByRole('dialog', { name: '导入数据' })).toBeVisible();
 }
 
+/**
+ * Moves the stored sessions payload into the dropped slot and empties the store
+ * key, so the next load reads an empty list next to a quarantined copy.
+ */
+async function quarantineStoredSessions(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem('riichinya:sessions:v1')),
+    )
+    .not.toBeNull();
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('riichinya:sessions:v1');
+    if (raw === null) {
+      throw new Error('the sessions store was not written');
+    }
+    localStorage.setItem('riichinya:sessions-dropped:v1', raw);
+    localStorage.setItem(
+      'riichinya:sessions:v1',
+      JSON.stringify({ data: [], version: 1 }),
+    );
+  });
+}
+
 /** Session with one recorded hand, so the backup carries entries too. */
 async function seedSession(page: Page, name: string): Promise<void> {
   await page.goto('./#/game');
@@ -81,6 +119,11 @@ async function seedSession(page: Page, name: string): Promise<void> {
 test('export downloads a complete backup file', async ({ page }) => {
   const errors = watchPageErrors(page);
   await seedSession(page, '导出台账');
+  // The in-progress hand travels with the backup.
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('123p');
   await navigate(page, '设置');
 
   const text = await exportBackup(page);
@@ -91,6 +134,7 @@ test('export downloads a complete backup file', async ({ page }) => {
   expect(backup.settings).toEqual({ locale: 'zh', rule: 'yonma' });
   expect(backup.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
   expect(backup.sessions.map(session => session.name)).toEqual(['导出台账']);
+  expect(backup.draft?.hand.closedTiles).toEqual(['1p', '2p', '3p']);
   const entries = backup.sessions.flatMap(session => session.entries);
   expect(entries).toHaveLength(1);
   expect(entries[0]?.kind).toBe('hand');
@@ -232,6 +276,71 @@ test('clearing all data resets the stores', async ({ page }) => {
   await expect(page.getByText(countsText(0, 0))).toBeVisible();
   await navigate(page, '对局记分');
   await expect(page.getByText('还没有对局')).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('restores quarantined sessions from the dropped slot', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '隔离对局', playerNames: PLAYERS });
+  await quarantineStoredSessions(page);
+
+  // The reload drops the sessions from memory, so only the slot holds them.
+  await page.goto('./#/settings');
+  await page.reload();
+  await expect(page.getByText(countsText(0, 0))).toBeVisible();
+  await expect(page.getByText('隔离区保存了 1 个对局')).toBeVisible();
+
+  const droppedRaw = await page.evaluate(() =>
+    localStorage.getItem('riichinya:sessions-dropped:v1'),
+  );
+  expect(await downloadDropped(page)).toBe(droppedRaw);
+
+  await page.getByRole('button', { exact: true, name: '恢复隔离数据' }).click();
+  const dialog = page.getByRole('dialog', { name: '恢复隔离数据' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { exact: true, name: '恢复' }).click();
+
+  await expect(
+    page.getByText('已恢复 1 个对局', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText(countsText(1, 0))).toBeVisible();
+  // The slot holds one generation; a successful restore consumes it.
+  await expect(
+    page.getByRole('heading', { level: 3, name: '隔离数据' }),
+  ).toBeHidden();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem('riichinya:sessions-dropped:v1'),
+    ),
+  ).toBeNull();
+
+  await navigate(page, '对局记分');
+  await expect(
+    page.getByRole('heading', { level: 2, name: '隔离对局' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('keeps a corrupt dropped payload downloadable', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/settings');
+  await page.evaluate(() => {
+    localStorage.setItem('riichinya:sessions-dropped:v1', '{"data": [');
+  });
+  await page.reload();
+
+  await expect(
+    page.getByText('隔离区的内容无法解析为对局列表，只能下载原始内容。'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { exact: true, name: '恢复隔离数据' }),
+  ).toBeDisabled();
+  expect(await downloadDropped(page)).toBe('{"data": [');
 
   expectNoPageErrors(errors);
 });
