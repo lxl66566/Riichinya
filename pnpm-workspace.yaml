@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: true
+  simple-git-hooks: true
+  unrs-resolver: true
+minimumReleaseAgeExclude:
+  - '@lxl66566/eslint-plugin-import-purity@0.1.0'
