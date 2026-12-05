@@ -1,28 +1,45 @@
-# my-solid-template
+# 麻将算点器 (mahjong-calculator)
 
-My SolidJS template.
+立直麻将（日麻）算点器：查询役种、符数与和了点数，并离线记录整场对局。纯静态站点，无后端、运行时不请求外部资源，所有数据保存在浏览器 localStorage 中。
 
-Vite + TypeScript + UnoCSS, linted by oxlint and ESLint, formatted by oxfmt.
+## 功能
 
-## Recommended IDE Setup
+- 役种 / 符数 / 点数查询
+- 离线对局记分（起家、庄家、本场、供托）
+- 数据导入导出（JSON），方便备份与迁移
 
-[VSCode](https://code.visualstudio.com/) + [UnoCSS](https://unocss.net/integrations/vscode) + [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode)
+## 开发
 
-## Side-effect policy
+```sh
+pnpm install
+pnpm dev
+```
 
-Importing a module must stay free of observable effects. Initialization runs from a function, a component lifecycle or the entry module.
+开发服务器地址为 http://localhost:3000/mahjong-calculator/ ，`base` 配置在 `vite.config.ts`。
 
-- `src/index.tsx` is the entry module, the only module shipped to the browser that may run code at import time.
-- CSS can be imported for its side effects in any module.
-- `package.json` declares `"sideEffects": ["./src/index.tsx", "**/*.css"]`. Vite drops any other module whose exports are unused, without a warning.
-- A CSS file is kept only while the module importing it is kept. Global styles belong in the entry module.
-- `@lxl66566/eslint-plugin-import-purity` enforces the policy on `src/**/*.{js,ts,tsx}`, except the entry module and test files, with its `no-top-level-side-effects` rule. Its options in `eslint.config.js` take glob patterns where `*` matches any characters but `/` and `**` matches any characters: `allowedCalls` lists the callees that may run at the top level, for example `v.*`, and `allowSideEffectImports` lists the specifiers that may be imported for their side effects.
-- `import.meta.glob` is allowed only while lazy: `eager: true` evaluates every matched module on import.
+| 命令               | 说明                                          |
+| ------------------ | --------------------------------------------- |
+| `pnpm dev`         | 启动开发服务器                                |
+| `pnpm build`       | 构建静态站点到 `dist/`                        |
+| `pnpm serve`       | 预览构建结果                                  |
+| `pnpm fmt`         | 格式化（oxfmt）                               |
+| `pnpm lint`        | oxlint + ESLint                               |
+| `pnpm check`       | 类型检查（tsc）                               |
+| `pnpm test`        | 单元测试（Vitest）                            |
+| `pnpm verify`      | fmt:check + lint + check + 单元测试，不含 e2e |
+| `pnpm test:e2e`    | Playwright 端到端测试（自动启动开发服务器）   |
+| `pnpm test:e2e:ui` | Playwright UI 模式                            |
 
-Keep the entry path in `index.html`, the `sideEffects` field and the `ignores` list in `eslint.config.js` in sync when moving or renaming the entry module. Add other style formats such as SCSS to both `sideEffects` and `allowSideEffectImports`.
+`pnpm verify` 保持快速反馈，不运行 e2e；e2e 位于 `e2e/`，配置见 `playwright.config.ts`，使用 4317 端口与单独的 chromium 项目。
 
-## Lint stack
+`@playwright/test` 固定在与本机已安装浏览器匹配的版本（chromium 1254），升级前先确认 `node_modules/playwright-core/browsers.json` 与本机 `ms-playwright` 目录一致，或执行 `pnpm exec playwright install chromium` 安装对应版本。
 
-- oxlint gives fast feedback on core, import, vitest and TypeScript rules.
-- ESLint adds type-aware TypeScript rules, Solid rules, regexp rules, perfectionist sort rules and the import-time purity rule from `@lxl66566/eslint-plugin-import-purity`.
-- oxfmt formats code and sorts imports.
+## 部署
+
+推送到 `main` 会触发 `.github/workflows/build.yml`：`build` 任务运行格式检查、lint、类型检查、单元测试与构建并上传 Pages artifact；`e2e` 任务安装 Chromium 后运行 `pnpm test:e2e`；`deploy` 任务把 `dist/` 发布到 GitHub Pages。
+
+站点部署在项目页 `/mahjong-calculator/`，路由使用 URL hash，因此不需要服务端重写规则。
+
+## 许可
+
+MIT（占位，`LICENSE` 文件待添加）。

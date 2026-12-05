@@ -1,7 +1,7 @@
 {
-  "name": "my-solid-template",
-  "version": "0.0.0",
-  "description": "",
+  "name": "mahjong-calculator",
+  "version": "0.1.0",
+  "description": "Riichi mahjong score calculator and offline game scorer with localStorage persistence",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -20,14 +20,19 @@
     "fmt:check": "oxfmt --check",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "prepare": "simple-git-hooks"
   },
   "dependencies": {
+    "riichi-score": "^3.0.0",
     "solid-js": "^1.9.17"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@lxl66566/eslint-plugin-import-purity": "^0.1.0",
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.11",
     "@unocss/preset-wind4": "^66.11.0",
     "eslint": "^10.12.0",
     "eslint-config-prettier": "^10.1.8",
