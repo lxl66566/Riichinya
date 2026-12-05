@@ -3,6 +3,7 @@ import { createEffect, For, type JSX } from 'solid-js';
 import CalculatorPage from '../pages/calculator/CalculatorPage';
 import GamePage from '../pages/game/GamePage';
 import ReferencePage from '../pages/reference/ReferencePage';
+import SettingsPage from '../pages/settings/SettingsPage';
 import { APP_TITLE, createRoute, ROUTES, routeHash, routeItem } from './router';
 
 const NAV_LABEL = '主导航';
@@ -45,10 +46,19 @@ function App(): JSX.Element {
           {route() === 'calculator' && <CalculatorPage />}
           {route() === 'game' && <GamePage />}
           {route() === 'reference' && <ReferencePage />}
+          {route() === 'settings' && <SettingsPage />}
         </div>
       </main>
 
-      <nav aria-label={NAV_LABEL} class="app-tabbar">
+      <nav
+        aria-label={NAV_LABEL}
+        class="app-tabbar"
+        style={{
+          // One column per route; the shell stylesheet fixes the bar height, so
+          // a wrapped row would hide page content behind it.
+          'grid-template-columns': `repeat(${String(ROUTES.length)}, minmax(0, 1fr))`,
+        }}
+      >
         <For each={ROUTES}>
           {item => (
             <a
