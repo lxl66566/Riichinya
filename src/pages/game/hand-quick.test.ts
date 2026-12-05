@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { handDetailLabel } from './entry-detail';
 import {
   assertPotCovers,
   hanFuDeltas,
-  handLabel,
-  MAX_QUICK_HAN,
+  handDetail,
   manualDeltas,
+  MAX_QUICK_HAN,
+  QuickHandError,
+  type QuickHandIssue,
   toPlayerDeltas,
 } from './hand-quick';
 
@@ -241,7 +244,7 @@ describe('direct payments', () => {
         riichiSticks: 0,
         winnerSeat: 0,
       }),
-    ).toThrow(RangeError);
+    ).toThrow(QuickHandError);
   });
 });
 
@@ -264,57 +267,70 @@ describe('riichi pot', () => {
     expect(deltas.reduce((sum, delta) => sum + delta, 0)).toBe(2000);
   });
 
-  it('rejects a stick count the pot cannot pay', () => {
-    expect(() => {
-      assertPotCovers(2, 1000);
-    }).toThrow(/供托不足/);
-    expect(() => {
-      assertPotCovers(1, 1000);
-    }).not.toThrow();
-    expect(() => {
-      assertPotCovers(0, 0);
-    }).not.toThrow();
+  it('rejects a stick count the pot cannot pay with a typed issue', () => {
+    expect(quickIssue(2, 1000)).toEqual({
+      code: 'potShort',
+      need: 2000,
+      pot: 1000,
+    });
+    expect(quickIssue(1, 1000)).toBeUndefined();
+    expect(quickIssue(0, 0)).toBeUndefined();
   });
 });
 
-describe('hand labels', () => {
-  it('builds a child ron label with the round and fu/han', () => {
-    expect(
-      handLabel({
-        dealerSeat: 0,
-        fu: 30,
-        han: 3,
-        honba: 0,
-        round: '東1局',
-        winMethod: 'ron',
-        winnerSeat: 1,
-      }),
-    ).toBe('東1局 荣和 30符3翻');
+/** Issue reported by a rejected stick count, or undefined when it fits. */
+function quickIssue(
+  riichiSticks: number,
+  pot: number,
+): QuickHandIssue | undefined {
+  try {
+    assertPotCovers(riichiSticks, pot);
+    return undefined;
+  } catch (caught) {
+    return caught instanceof QuickHandError ? caught.issue : undefined;
+  }
+}
+
+describe('hand details', () => {
+  it('rebuilds the zh label of a child ron quick hand', () => {
+    const detail = handDetail({
+      dealerSeat: 0,
+      fu: 30,
+      han: 3,
+      honba: 0,
+      round: '東1局',
+      winMethod: 'ron',
+      winnerSeat: 1,
+    });
+
+    expect(handDetailLabel(detail, 'zh')).toBe('東1局 荣和 30符3翻');
+    expect(handDetailLabel(detail, 'ja')).toBe('東1局 ロン 30符3飜');
   });
 
-  it('builds a dealer tsumo label with honba', () => {
-    expect(
-      handLabel({
-        dealerSeat: 2,
-        fu: 40,
-        han: 4,
-        honba: 2,
-        winMethod: 'tsumo',
-        winnerSeat: 2,
-      }),
-    ).toBe('亲家自摸 40符4翻 2本場');
+  it('rebuilds a dealer tsumo label with honba', () => {
+    const detail = handDetail({
+      dealerSeat: 2,
+      fu: 40,
+      han: 4,
+      honba: 2,
+      winMethod: 'tsumo',
+      winnerSeat: 2,
+    });
+
+    expect(handDetailLabel(detail, 'zh')).toBe('亲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(detail, 'ja')).toBe('親ツモ 40符4飜 2本場');
   });
 
   it('omits fu/han for direct payment entries', () => {
-    expect(
-      handLabel({
-        dealerSeat: 0,
-        honba: 0,
-        round: '南2局',
-        winMethod: 'ron',
-        winnerSeat: 1,
-      }),
-    ).toBe('南2局 荣和');
+    const detail = handDetail({
+      dealerSeat: 0,
+      honba: 0,
+      round: '南2局',
+      winMethod: 'ron',
+      winnerSeat: 1,
+    });
+
+    expect(handDetailLabel(detail, 'zh')).toBe('南2局 荣和');
   });
 });
 

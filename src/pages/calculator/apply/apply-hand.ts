@@ -11,7 +11,6 @@ import type {
   ScoreInterpretation,
   SeatDeltas,
 } from '../../../core/types';
-import { YAKU_META } from '../../../core/yaku-catalog';
 import type { Locale } from '../../../i18n/locale';
 import { messagesFor } from '../../../i18n/messages';
 import { seatLabel } from '../../../i18n/terms';
@@ -21,9 +20,8 @@ import {
   type Session,
   type SessionPlayer,
   sessionPot,
+  type CalculatorHandDetail,
 } from '../../../store/sessions';
-import { METHOD_NAMES } from '../result/labels';
-import { limitLabel } from '../result/limit';
 
 export interface SessionSeat {
   player: SessionPlayer;
@@ -65,24 +63,22 @@ export function applyBlockReason(
   return undefined;
 }
 
-/** Deterministic audit label, e.g. `東场 荣和 断幺九 30符2翻 2000点`. */
-export function handRecordLabel(
+/** Structured record of a scored hand, so the log can render it per locale. */
+export function handRecordDetail(
   input: HandInput,
   interpretation: ScoreInterpretation,
-): string {
-  const limit = limitLabel(interpretation.limit, 'zh');
-  const yaku = interpretation.yaku
-    .map(hit => YAKU_META[hit.name].ja)
-    .join('、');
-  const parts = [
-    `${seatLabel(input.roundWind, 'ja')}场`,
-    METHOD_NAMES[input.winMethod],
-    yaku === '' ? '无役' : yaku,
-    limit ?? `${String(interpretation.fu)}符${String(interpretation.han)}翻`,
-    input.honba > 0 ? `${String(input.honba)}本场` : '',
-    `${String(interpretation.payment.totalReceipt)}点`,
-  ];
-  return parts.filter(part => part !== '').join(' ');
+): CalculatorHandDetail {
+  return {
+    fu: interpretation.fu,
+    han: interpretation.han,
+    honba: input.honba,
+    limit: interpretation.limit,
+    points: interpretation.payment.totalReceipt,
+    roundWind: input.roundWind,
+    source: 'calculator',
+    winMethod: input.winMethod,
+    yaku: interpretation.yaku.map(hit => hit.name),
+  };
 }
 
 /** Maps seat deltas onto session player ids, covering every player. */

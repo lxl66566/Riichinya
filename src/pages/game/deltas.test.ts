@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createSession, type SessionEntry } from '../../store/sessions';
 import {
   correctionDelta,
-  correctionLabel,
   deltaTone,
   entryDeltaSummary,
   formatPoints,
@@ -40,10 +39,9 @@ describe('entry validation helpers', () => {
     expect(sumDeltas({ a: 1000 })).toBe(1000);
   });
 
-  it('derives the adjustment delta and label from a corrected total', () => {
+  it('derives the adjustment delta from a corrected total', () => {
     expect(correctionDelta(25000, 31000)).toBe(6000);
     expect(correctionDelta(25000, 25000)).toBe(0);
-    expect(correctionLabel('甲')).toBe('修正 · 甲');
   });
 
   it('summarizes the deltas of an entry for the delete confirmation', () => {
@@ -61,8 +59,11 @@ describe('entry validation helpers', () => {
       potDelta: 1000,
     };
 
-    expect(entryDeltaSummary(session, entry)).toBe(
+    expect(entryDeltaSummary(session, entry, 'zh')).toBe(
       '甲 -1,000 · 乙 0 · 供托 +1,000',
+    );
+    expect(entryDeltaSummary(session, entry, 'ja')).toBe(
+      '甲 -1,000 · 乙 0 · 供託 +1,000',
     );
   });
 });

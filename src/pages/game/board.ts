@@ -28,7 +28,7 @@ export interface BoardRows {
 
 export function boardRows(session: Session): BoardRows {
   const ranked = rankPlayers(session);
-  const standings = computeStandings(session);
+  const standings = computeStandings(session, ranked);
   const byPlayer = new Map(
     standings.ok
       ? standings.standings.map(row => [row.playerId, row] as const)

@@ -122,7 +122,7 @@ export function honbaBonus(
 }
 
 /** Individual payments are rounded up to the next 100. */
-function roundUpToHundred(value: number): number {
+export function roundUpToHundred(value: number): number {
   return Math.ceil(value / 100) * 100;
 }
 

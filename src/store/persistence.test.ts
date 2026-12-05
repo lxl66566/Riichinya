@@ -21,6 +21,18 @@ const rejectingStorage: StorageLike = {
   },
 };
 
+/** Backend that rejects writes while `exhausted` is set. */
+class QuotaStorage extends FakeStorage {
+  exhausted = true;
+
+  override setItem(key: string, value: string): void {
+    if (this.exhausted) {
+      throw new Error('quota exceeded');
+    }
+    super.setItem(key, value);
+  }
+}
+
 /** Version 0 stored the points as a string. */
 function migrateOlderPoints(
   data: unknown,
@@ -172,6 +184,16 @@ describe('saveStored', () => {
     });
     expect(saveStored('no-backend', pointsSchema, { points: 5 })).toBe(false);
   });
+
+  it('warns once when there is no storage backend', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(saveStored('no-backend-warn', pointsSchema, { points: 5 })).toBe(
+      false,
+    );
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[0])).toContain('storage is unavailable');
+  });
 });
 
 describe('createPersistentSignal', () => {
@@ -251,6 +273,62 @@ describe('createPersistentSignal', () => {
 
     signal.set({ points: 1 });
     expect(signal.flush()).toBe(false);
+    expect(signal.lastWriteFailed()).toBe(true);
+    signal.dispose();
+  });
+
+  it('keeps a rejected write pending so a later flush retries it', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = new QuotaStorage();
+    const signal = createPersistentSignal(
+      'quota-retry',
+      pointsSchema,
+      { points: 0 },
+      { storage },
+    );
+
+    signal.set({ points: 1 });
+    expect(signal.flush()).toBe(false);
+    expect(signal.lastWriteFailed()).toBe(true);
+    expect(storage.getItem(storageKey('quota-retry'))).toBeNull();
+
+    storage.exhausted = false;
+    expect(signal.flush()).toBe(true);
+    expect(signal.lastWriteFailed()).toBe(false);
+    expect(
+      loadStored('quota-retry', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({ points: 1 });
+
+    signal.dispose();
+  });
+
+  it('flags a rejected write again after a recovered one', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = new QuotaStorage();
+    const signal = createPersistentSignal(
+      'quota-recovers',
+      pointsSchema,
+      { points: 0 },
+      { storage },
+    );
+
+    signal.set({ points: 1 });
+    signal.flush();
+    storage.exhausted = false;
+    signal.set({ points: 2 });
+    expect(signal.flush()).toBe(true);
+    expect(signal.lastWriteFailed()).toBe(false);
+
+    // A successful write cleared the warned reason, so the new rejection logs again.
+    storage.exhausted = true;
+    signal.set({ points: 3 });
+    expect(signal.flush()).toBe(false);
+    expect(signal.lastWriteFailed()).toBe(true);
+    const rejections = warn.mock.calls.filter(call =>
+      String(call[0]).includes('storage rejected'),
+    );
+    expect(rejections).toHaveLength(2);
+
     signal.dispose();
   });
 });

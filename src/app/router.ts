@@ -26,7 +26,6 @@ export const ROUTES: readonly RouteItem[] = [
 
 /** Hash routing keeps the build deployable on GitHub Pages without 404 rewrites. */
 export function createRoute(): {
-  navigate: (id: RouteId) => void;
   route: Accessor<RouteId>;
 } {
   const [route, setRoute] = createSignal<RouteId>(
@@ -41,11 +40,7 @@ export function createRoute(): {
     };
   });
 
-  const navigate = (id: RouteId) => {
-    window.location.hash = routeHash(id);
-  };
-
-  return { navigate, route };
+  return { route };
 }
 
 export function routeFromHash(hash: string): RouteId {
@@ -56,10 +51,6 @@ export function routeFromHash(hash: string): RouteId {
 /** Hash href of a route, used directly by the navigation links. */
 export function routeHash(id: RouteId): string {
   return `#/${id}`;
-}
-
-export function routeItem(id: RouteId): RouteItem {
-  return ROUTE_ITEMS[id];
 }
 
 function isRouteId(value: string): value is RouteId {

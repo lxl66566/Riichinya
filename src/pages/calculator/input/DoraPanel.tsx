@@ -149,7 +149,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
   return (
     <section
       aria-label={t().doraPanelTitle}
-      class="calc-dora-panel flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
+      class="relative flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
       ref={node => {
         panelElement = node;
       }}
@@ -193,17 +193,17 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       <Show when={pick()}>
         <div
           aria-label={pickerTitle()}
-          class="calc-dora-picker"
+          class="absolute z-15 flex max-w-[calc(100vw-24px)] flex-col gap-1.5 rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)] [--tile-h-sm:calc(var(--tile-w-sm)*1.375)] [--tile-w-sm:clamp(24px,calc((100vw-120px)/9),40px)]"
           ref={node => {
             pickerElement = node;
           }}
           role="dialog"
         >
-          <div class="calc-dora-picker-head">
+          <div class="flex items-center gap-2 text-xs font-semibold">
             <span>{pickerTitle()}</span>
             <button
               aria-label={t().close}
-              class="calc-dora-picker-close"
+              class="ms-auto inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-sm leading-none text-[var(--text-muted)]"
               onClick={closePicker}
               type="button"
             >
@@ -271,7 +271,7 @@ function DoraRow(props: DoraRowProps): JSX.Element {
       <Show when={props.tiles.length < MAX_DORA_INDICATORS}>
         <button
           aria-label={t().doraRowAdd(row())}
-          class="calc-dora-add"
+          class="inline-flex h-[var(--tile-h-sm)] w-[var(--tile-w-sm)] shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-transparent text-xl leading-none font-semibold text-[var(--text-muted)] [&:hover:not(:disabled)]:border-[var(--accent)] [&:hover:not(:disabled)]:text-[var(--accent)]"
           disabled={props.disabled ?? false}
           onClick={() => {
             if (rowElement !== undefined) {

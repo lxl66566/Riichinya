@@ -2,6 +2,7 @@ import { Show, createSignal, type JSX } from 'solid-js';
 
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
+import { useMessages } from '../../i18n/use-messages';
 
 export interface ConfirmDialogProps {
   body: string;
@@ -14,6 +15,7 @@ export interface ConfirmDialogProps {
 
 /** Destructive confirmation; the action itself decides whether to report back. */
 function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
+  const t = useMessages();
   const [error, setError] = createSignal('');
 
   const confirm = () => {
@@ -30,7 +32,7 @@ function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
       actions={
         <>
           <Button onClick={props.onClose} variant="ghost">
-            取消
+            {t().cancel}
           </Button>
           <Button onClick={confirm} variant="danger">
             {props.confirmLabel}
@@ -42,7 +44,7 @@ function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
       title={props.title}
     >
       <div class="game-form">
-        <p class="game-empty-body">{props.body}</p>
+        <p class="text-sm text-[var(--text-muted)]">{props.body}</p>
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>
         </Show>

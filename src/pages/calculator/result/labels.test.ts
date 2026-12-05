@@ -29,12 +29,13 @@ function interpretationOf(
 }
 
 describe('yakuBadge', () => {
-  it('shows han for an ordinary yaku', () => {
+  it('shows han for an ordinary yaku in the han unit of the locale', () => {
     expect(yakuBadge({ han: 1, name: 'tanyao' }, 'zh')).toEqual({
       han: '1翻',
       multiplier: 0,
       name: '断幺九',
     });
+    expect(yakuBadge({ han: 2, name: 'tanyao' }, 'ja').han).toBe('2飜');
     expect(yakuBadge({ han: 1, name: 'tanyao' }, 'ja').name).toBe('断幺九');
   });
 

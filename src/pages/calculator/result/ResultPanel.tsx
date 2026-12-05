@@ -1,5 +1,12 @@
 /** Result rail: multiple interpretations, copy text and the session bridge. */
-import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
+import {
+  createMemo,
+  createSignal,
+  createEffect,
+  For,
+  Show,
+  type JSX,
+} from 'solid-js';
 
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
@@ -42,10 +49,13 @@ function ProblemList(props: ProblemListProps): JSX.Element {
   const announced = createAnnouncedText(() => props.problems.join('；'));
   return (
     <>
-      <div class="calc-sr" role="alert">
+      <div class="sr-only" role="alert">
         {announced()}
       </div>
-      <ul aria-label={props.ariaLabel} class="calc-problems">
+      <ul
+        aria-label={props.ariaLabel}
+        class="pl-[18px] text-xs text-[var(--danger)]"
+      >
         <For each={props.problems}>{problem => <li>{problem}</li>}</For>
       </ul>
     </>
@@ -62,6 +72,15 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
 
   const interpretations = (): ScoreResult['interpretations'] =>
     props.result.interpretations;
+  // A stored interpretation choice must not jump a later hand to the same
+  // index, so the choice resets whenever the number of readings changes.
+  createEffect((previous: number | undefined) => {
+    const count = interpretations().length;
+    if (previous !== undefined && previous !== count) {
+      setSelected(0);
+    }
+    return count;
+  });
   const activeIndex = (): number =>
     Math.min(selected(), Math.max(0, interpretations().length - 1));
   const active = createMemo(
@@ -110,13 +129,18 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   };
 
   return (
-    <section aria-label={t().resultRegion} class="calc-result">
+    <section
+      aria-label={t().resultRegion}
+      class="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:max-h-[calc(100dvh-var(--header-h)-32px)] lg:overflow-y-auto lg:overscroll-contain"
+    >
       <Show
         fallback={
-          <div class="calc-card calc-empty">
-            <h2 class="calc-result-title">{t().resultTitle}</h2>
-            <p class="calc-empty-text">{t().resultEmptyHint}</p>
-            <div class="calc-empty-status">
+          <div class="calc-card items-start">
+            <h2 class="text-base font-bold">{t().resultTitle}</h2>
+            <p class="text-sm text-[var(--text-muted)]">
+              {t().resultEmptyHint}
+            </p>
+            <div>
               <Show when={problems().length > 0}>
                 <ProblemList
                   ariaLabel={t().problemAria}
@@ -131,7 +155,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
         {interpretation => (
           <>
             <Show when={interpretations().length > 1}>
-              <div class="calc-interpretations">
+              <div class="flex flex-col gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5">
                 <span class="calc-section-hint">
                   {t().bestReading(activeIndex() + 1, interpretations().length)}
                 </span>
@@ -153,7 +177,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
             </Show>
 
             <div class="calc-card">
-              <h2 class="calc-result-title">{t().resultTitle}</h2>
+              <h2 class="text-base font-bold">{t().resultTitle}</h2>
               <ResultCard hand={props.hand} interpretation={interpretation()} />
               <HandDisplay
                 interpretation={interpretation()}
@@ -165,7 +189,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 winMethod={props.hand.winMethod}
               />
 
-              <div class="calc-actions">
+              <div class="flex flex-wrap gap-2">
                 <Button
                   onClick={() => {
                     void handleCopy();
@@ -187,14 +211,17 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
 
               <Show when={copyStatus()}>
                 {status => (
-                  <div class="calc-status">
+                  <div class="flex">
                     <Badge tone={status().tone}>{status().text}</Badge>
                   </div>
                 )}
               </Show>
 
               <Show when={warnings().length > 0}>
-                <ul aria-label={t().warningAria} class="calc-warnings">
+                <ul
+                  aria-label={t().warningAria}
+                  class="pl-[18px] text-xs text-[var(--text-muted)]"
+                >
                   <For each={warnings()}>{warning => <li>{warning}</li>}</For>
                 </ul>
               </Show>

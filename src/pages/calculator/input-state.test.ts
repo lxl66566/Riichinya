@@ -71,6 +71,22 @@ describe('createHandInputDraft', () => {
     expect(akaDoraCount(restored)).toBe(1);
   });
 
+  it('flushes a pending write on dispose', () => {
+    const storage = new FakeStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    const hand = appendTiles(createHandState('yonma', defaultRuleOptions()), [
+      '9s',
+    ]);
+
+    draft.set(hand);
+    draft.dispose();
+
+    expect(storage.getItem(storageKey(HAND_DRAFT_STORAGE_NAME))).not.toBeNull();
+    expect(createHandInputDraft('yonma', storage).value().closedTiles).toEqual([
+      '9s',
+    ]);
+  });
+
   it('discards a draft saved under another rule', () => {
     const storage = new FakeStorage();
     const sanma = createHandInputDraft('sanma', storage);

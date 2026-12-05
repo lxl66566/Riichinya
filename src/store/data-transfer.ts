@@ -6,7 +6,7 @@
  */
 import * as v from 'valibot';
 
-import { type Session, sessionIssues, sessionsSchema } from './sessions';
+import { type Session, sessionsIssues, sessionsSchema } from './sessions';
 import { type Settings, settingsSchema } from './settings';
 
 export const EXPORT_VERSION = 1;
@@ -63,9 +63,7 @@ export function importAll(json: string, target: ImportTarget): ImportResult {
   if (!result.success) {
     return { error: v.summarize(result.issues), ok: false };
   }
-  const issues = result.output.sessions.flatMap(session =>
-    sessionIssues(session),
-  );
+  const issues = sessionsIssues(result.output.sessions);
   if (issues.length > 0) {
     return { error: issues.join('; '), ok: false };
   }

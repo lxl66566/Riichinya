@@ -1,8 +1,10 @@
 /**
- * Chinese copy for edits the session store rejects. The store reports typed
- * failures, so the mapping stays stable when messages change; anything that did
- * not come from the store keeps its own text.
+ * Copy for edits the session store rejects, in the language of the UI. The
+ * store reports typed failures, so the mapping stays stable when messages
+ * change; anything that did not come from the store keeps its own text.
  */
+import type { Locale } from '../../i18n/locale';
+import { messagesFor, type Messages } from '../../i18n/messages';
 import {
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -11,30 +13,40 @@ import {
 } from '../../store/sessions';
 import { formatPoints, signedPoints } from './deltas';
 
-export function describeStoreError(caught: unknown): string {
+export function describeStoreError(caught: unknown, locale: Locale): string {
   if (!(caught instanceof SessionError)) {
     return caught instanceof Error ? caught.message : String(caught);
   }
-  return caught.failures.map(describeFailure).join('；');
+  const t = messagesFor(locale);
+  return caught.failures.map(failure => describeFailure(failure, t)).join('；');
 }
 
-function describeFailure(failure: SessionFailure): string {
+function describeFailure(failure: SessionFailure, t: Messages): string {
   switch (failure.code) {
+    case 'duplicateEntryId':
+      return t.storeDuplicateEntryId;
+    case 'duplicateSessionId':
+      return t.storeDuplicateSessionId;
     case 'entryNotFound':
-      return '这条记录已不存在，请重新打开对局。';
+      return t.storeEntryNotFound;
+    case 'invalidSession':
+      return t.storeInvalidSession(failure.issues.join('；'));
     case 'nonZeroSum':
-      return `点数合计必须为 0，当前为 ${signedPoints(failure.sum)}。`;
+      return t.storeNonZeroSum(signedPoints(failure.sum));
     case 'playerCount':
-      return `对局需要 ${String(MIN_PLAYERS)}–${String(MAX_PLAYERS)} 名玩家，当前为 ${String(failure.count)} 名。`;
+      return t.storePlayerCount(failure.count, MIN_PLAYERS, MAX_PLAYERS);
     case 'playerNotFound':
-      return '找不到该玩家，请重新打开对局。';
+      return t.storePlayerNotFound;
     case 'potUnderflow':
-      return `供托不足：这条记录要取走 ${formatPoints(failure.amount)} 点，但当时供托只有 ${formatPoints(failure.pot)} 点；请先删除取走供托的和了记录。`;
+      return t.storePotUnderflow(
+        formatPoints(failure.amount),
+        formatPoints(failure.pot),
+      );
     case 'sessionNotFound':
-      return '对局已不存在，请重新打开对局。';
+      return t.storeSessionNotFound;
     case 'uncoveredPlayers':
-      return '和了与流局记录必须覆盖全部玩家。';
+      return t.storeUncoveredPlayers;
     case 'unknownPlayers':
-      return '记录里含有对局中不存在的玩家。';
+      return t.storeUnknownPlayers;
   }
 }

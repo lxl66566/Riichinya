@@ -12,16 +12,9 @@ import { useMessages } from '../../i18n/use-messages';
 import { type DataSnapshot, exportAll } from '../../store/data-transfer';
 import { getSessionsStore } from '../../store/sessions';
 import { defaultSettings, getSettingsStore } from '../../store/settings';
-import { clearAuxiliaryStorage } from './clear-data';
+import { clearSessionsAndAuxiliary } from './clear-data';
 import { copyText, downloadTextFile, exportFileName } from './export-file';
 import { summarizeImport, summarizeSessions } from './import-summary';
-
-import './settings.css';
-
-const RULE_OPTIONS: readonly SegmentedOption<RuleKind>[] = [
-  { label: '四麻', value: 'yonma' },
-  { label: '三麻', value: 'sanma' },
-];
 
 const REPO_URL = 'https://github.com/lxl66566/Riichinya';
 
@@ -30,14 +23,15 @@ interface TransferStatus {
   tone: BadgeTone;
 }
 
-function ruleLabel(rule: RuleKind): string {
-  return RULE_OPTIONS.find(option => option.value === rule)?.label ?? rule;
-}
-
 function SettingsPage(): JSX.Element {
   const settingsStore = getSettingsStore();
   const sessionsStore = getSessionsStore();
   const t = useMessages();
+
+  const ruleOptions = createMemo<readonly SegmentedOption<RuleKind>[]>(() => [
+    { label: t().ruleName('yonma'), value: 'yonma' },
+    { label: t().ruleName('sanma'), value: 'sanma' },
+  ]);
 
   const [status, setStatus] = createSignal<TransferStatus>();
   const [importOpen, setImportOpen] = createSignal(false);
@@ -63,13 +57,13 @@ function SettingsPage(): JSX.Element {
       downloadTextFile(exportFileName(), json);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      setStatus({ text: `下载失败：${reason}`, tone: 'danger' });
+      setStatus({ text: t().settingsExportFailed(reason), tone: 'danger' });
       return;
     }
     setStatus(
       (await copyText(json))
-        ? { text: '已下载备份文件并复制到剪贴板', tone: 'success' }
-        : { text: '已下载备份文件，但复制到剪贴板失败', tone: 'danger' },
+        ? { text: t().settingsExportCopied, tone: 'success' }
+        : { text: t().settingsExportNoCopy, tone: 'danger' },
     );
   };
 
@@ -99,7 +93,7 @@ function SettingsPage(): JSX.Element {
       setPendingImport(undefined);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      setImportError(`读取文件失败：${reason}`);
+      setImportError(t().settingsFileReadFailed(reason));
     }
   };
 
@@ -124,72 +118,82 @@ function SettingsPage(): JSX.Element {
     settingsStore.set(snapshot.settings);
     closeImport();
     setStatus({
-      text: `已导入 ${String(counts.sessions)} 个对局 / ${String(counts.entries)} 条记录`,
+      text: t().settingsImported(counts.sessions, counts.entries),
       tone: 'success',
     });
   };
 
   const clearAll = (): void => {
     const counts = currentCounts();
-    clearAuxiliaryStorage();
-    sessionsStore.replaceSessions([]);
+    const cleared = clearSessionsAndAuxiliary(sessionsStore);
     settingsStore.set(() => ({ ...defaultSettings }));
     setClearOpen(false);
-    setStatus({
-      text: `已清空 ${String(counts.sessions)} 个对局 / ${String(counts.entries)} 条记录`,
-      tone: 'success',
-    });
+    setStatus(
+      // A failed session write keeps the old sessions in storage; the app
+      // banner reports the write failure itself.
+      cleared
+        ? {
+            text: t().settingsCleared(counts.sessions, counts.entries),
+            tone: 'success',
+          }
+        : { text: t().storageWriteFailed, tone: 'danger' },
+    );
   };
 
   return (
-    <div class="settings-page">
-      <h1 class="settings-title">{t().nav('settings')}</h1>
+    <div class="flex flex-col gap-4">
+      <h1 class="text-xl font-bold">{t().nav('settings')}</h1>
 
-      <section class="settings-section">
-        <h2 class="settings-section-title">{t().localeSwitchLabel}</h2>
+      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 class="text-[15px] font-bold">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
-        <p class="settings-text">界面与术语跟随所选语言。</p>
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().settingsLanguageHint}
+        </p>
       </section>
 
-      <section class="settings-section">
-        <h2 class="settings-section-title">默认规则</h2>
+      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 class="text-[15px] font-bold">{t().settingsRuleTitle}</h2>
         <SegmentedControl
-          label="默认规则"
+          label={t().settingsRuleTitle}
           onChange={rule => {
             settingsStore.setRule(rule);
           }}
-          options={RULE_OPTIONS}
+          options={ruleOptions()}
           value={settingsStore.value().rule}
         />
-        <p class="settings-text">点数计算器与新对局的初始桌型。</p>
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().settingsRuleHint}
+        </p>
       </section>
 
-      <section class="settings-section">
-        <h2 class="settings-section-title">数据管理</h2>
-        <p class="settings-text">
-          当前 {String(currentCounts().sessions)} 个对局，
-          {String(currentCounts().entries)} 条记录。
+      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 class="text-[15px] font-bold">{t().settingsDataTitle}</h2>
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().settingsCounts(
+            currentCounts().sessions,
+            currentCounts().entries,
+          )}
         </p>
-        <div class="settings-actions">
+        <div class="flex flex-wrap gap-2">
           <Button
             onClick={() => {
               void handleExport();
             }}
             variant="primary"
           >
-            导出全部数据
+            {t().settingsExport}
           </Button>
           <Button onClick={openImport} variant="ghost">
-            导入数据
+            {t().settingsImport}
           </Button>
         </div>
         <Show when={status()}>
           {value => <Badge tone={value().tone}>{value().text}</Badge>}
         </Show>
-        <div class="settings-danger">
-          <p class="settings-text">
-            删除全部对局、偏好设置与计算器草稿，并把默认规则恢复为
-            {ruleLabel(defaultSettings.rule)}。无法撤销。
+        <div class="flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+          <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+            {t().settingsDangerHint(t().ruleName(defaultSettings.rule))}
           </p>
           <Button
             onClick={() => {
@@ -197,38 +201,43 @@ function SettingsPage(): JSX.Element {
             }}
             variant="danger"
           >
-            清空所有数据
+            {t().settingsClearAll}
           </Button>
         </div>
       </section>
 
-      <section class="settings-section">
-        <h2 class="settings-section-title">关于</h2>
-        <p class="settings-text">
-          立直麻将算点与对局记分，支持四麻与三麻，计分沿用雀魂段位戦规则，数据只保存在浏览器本地。
+      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 class="text-[15px] font-bold">{t().settingsAboutTitle}</h2>
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().settingsAboutText}
         </p>
         <a
-          class="settings-repo"
+          class="group flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-3 text-[var(--text)] no-underline transition-[background-color,border-color] duration-120 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
           href={REPO_URL}
           rel="noreferrer"
           target="_blank"
         >
           <svg
             aria-hidden="true"
-            class="settings-repo-mark"
+            class="h-6 w-6 fill-current"
             viewBox="0 0 16 16"
           >
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
           </svg>
-          <span class="settings-repo-text">
-            <span class="settings-repo-name">
-              <span class="settings-repo-owner">lxl66566</span>
+          <span class="flex min-w-0 flex-col gap-0.5">
+            <span class="text-sm font-bold">
+              <span class="font-medium text-[var(--text-muted)]">lxl66566</span>
               {' · '}
               {t().appTitle}
             </span>
-            <span class="settings-repo-hint">GitHub 仓库 · 源码与问题反馈</span>
+            <span class="text-xs text-[var(--text-muted)]">
+              {t().settingsRepoHint}
+            </span>
           </span>
-          <span aria-hidden="true" class="settings-repo-arrow">
+          <span
+            aria-hidden="true"
+            class="ms-auto text-base text-[var(--text-muted)] group-hover:text-[var(--accent)]"
+          >
             ↗
           </span>
         </a>
@@ -238,7 +247,7 @@ function SettingsPage(): JSX.Element {
         actions={
           <>
             <Button onClick={closeImport} variant="ghost">
-              {pendingImport() ? '取消' : '关闭'}
+              {pendingImport() ? t().cancel : t().close}
             </Button>
             <Show
               fallback={
@@ -246,30 +255,34 @@ function SettingsPage(): JSX.Element {
                   disabled={importText().trim() === ''}
                   onClick={validateImport}
                 >
-                  校验数据
+                  {t().settingsValidateButton}
                 </Button>
               }
               when={pendingImport()}
             >
-              <Button onClick={confirmImport}>替换并导入</Button>
+              <Button onClick={confirmImport}>
+                {t().settingsReplaceImportButton}
+              </Button>
             </Show>
           </>
         }
         onClose={closeImport}
         open={importOpen()}
-        title={pendingImport() ? '确认导入' : '导入数据'}
+        title={
+          pendingImport() ? t().settingsImportConfirmTitle : t().settingsImport
+        }
       >
-        <div class="settings-import">
+        <div class="flex flex-col gap-2.5">
           <Show
             fallback={
               <>
-                <p class="settings-text">
-                  选择导出的 .json 备份文件，或直接粘贴文件内容。
+                <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+                  {t().settingsImportHint}
                 </p>
                 <input
                   accept=".json,application/json"
-                  aria-label="选择备份文件"
-                  class="settings-file"
+                  aria-label={t().settingsBackupFileAria}
+                  class="min-h-[var(--touch-target)] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] p-2 text-[13px]"
                   onChange={event => {
                     const input = event.currentTarget;
                     void handleImportFile(input);
@@ -277,8 +290,8 @@ function SettingsPage(): JSX.Element {
                   type="file"
                 />
                 <textarea
-                  aria-label="备份文件内容"
-                  class="settings-textarea"
+                  aria-label={t().settingsBackupContentAria}
+                  class="min-h-24 resize-y rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] p-2.5 font-mono text-xs"
                   onInput={event => {
                     setImportText(event.currentTarget.value);
                   }}
@@ -290,17 +303,25 @@ function SettingsPage(): JSX.Element {
             when={pendingCounts()}
           >
             {counts => (
-              <p class="settings-text" role="status">
-                现有 {String(currentCounts().sessions)} 个对局 /{' '}
-                {String(currentCounts().entries)} 条记录将被全部替换为导入的{' '}
-                {String(counts().sessions)} 个对局 / {String(counts().entries)}{' '}
-                条记录。
+              <p
+                class="text-[13px] wrap-anywhere text-[var(--text-muted)]"
+                role="status"
+              >
+                {t().settingsReplaceBody(
+                  currentCounts().sessions,
+                  currentCounts().entries,
+                  counts().sessions,
+                  counts().entries,
+                )}
               </p>
             )}
           </Show>
           <Show when={importError()}>
             {error => (
-              <p class="settings-error" role="alert">
+              <p
+                class="text-[13px] wrap-anywhere text-[var(--danger)]"
+                role="alert"
+              >
                 {error()}
               </p>
             )}
@@ -317,10 +338,10 @@ function SettingsPage(): JSX.Element {
               }}
               variant="ghost"
             >
-              取消
+              {t().cancel}
             </Button>
             <Button onClick={clearAll} variant="danger">
-              清空
+              {t().clear}
             </Button>
           </>
         }
@@ -328,13 +349,14 @@ function SettingsPage(): JSX.Element {
           setClearOpen(false);
         }}
         open={clearOpen()}
-        title="清空所有数据"
+        title={t().settingsClearAll}
       >
-        <p class="settings-text">
-          将删除 {String(currentCounts().sessions)} 个对局 /{' '}
-          {String(currentCounts().entries)}{' '}
-          条记录，清空点数计算器的草稿，并把默认规则恢复为
-          {ruleLabel(defaultSettings.rule)}。
+        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+          {t().settingsClearBody(
+            currentCounts().sessions,
+            currentCounts().entries,
+            t().ruleName(defaultSettings.rule),
+          )}
         </p>
       </Dialog>
     </div>

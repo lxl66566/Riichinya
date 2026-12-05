@@ -52,7 +52,6 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'called-tile-out-of-range': p =>
       `鳴牌した牌の位置 ${text(p, 'index')} は${meldKind(p)}の ${text(p, 'size')} 枚に含まれません`,
     'chankan-needs-ron': () => '槍槓はロン和了だけです',
-    'chankan-needs-shouminkan': () => '槍槓には加槓が必要です',
     'chi-not-a-run': p => `${text(p, 'meld')} は順子ではありません`,
     'chi-wrong-caller': p =>
       `${text(p, 'meld')} は上家 ${seatOf(p, 'kamicha')} からだけです。現在は ${seatOf(p, 'from')} から`,
@@ -66,11 +65,11 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'hand-size': p =>
       `和了には 14 枚必要です。現在 ${text(p, 'found')} 枚、副露 ${text(p, 'melds')} 組`,
     'honba-invalid': p => `本場は 0 以上です。現在 ${text(p, 'honba')}`,
+    'houtei-chankan-conflict': () => '河底撈魚と槍槓は同時に成立しません',
     'houtei-needs-ron': () => '河底撈魚はロン和了だけです',
     'invalid-tile': p => `牌記譜 ${text(p, 'tile')} が不正です`,
+    'ippatsu-kita-conflict': () => '抜き北で一発は成立しません',
     'ippatsu-needs-riichi': () => '一発には立直が必要です',
-    'kita-copy-limit': p =>
-      `抜き北と手牌に北が ${text(p, 'count')} 枚、最大は 4 枚です`,
     'kita-needs-sanma': () => '抜き北は三麻だけです',
     'kita-range': p =>
       `抜き北は 0-${text(p, 'max')} 枚です。現在 ${text(p, 'kita')}`,
@@ -86,6 +85,8 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
       `${meldKind(p)}は ${text(p, 'expected')} 枚必要です。現在 ${text(p, 'found')} 枚`,
     'red-five-limit': p =>
       `${text(p, 'tile')} の赤牌が ${text(p, 'count')} 枚、存在するのは 1 枚です`,
+    'riichi-needs-closed-hand': () =>
+      '立直と一発には門前が必要です（暗槓を除く）',
     'riichi-stick-invalid': p => `供託は 0 以上です。現在 ${text(p, 'sticks')}`,
     'rinshan-needs-kan': () => '嶺上開花には槓か三麻の抜き北が必要です',
     'rinshan-needs-tsumo': () => '嶺上開花はツモ和了だけです',
@@ -100,13 +101,21 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'sanma-has-no-chi': p => `三麻にチーはありません：${text(p, 'meld')}`,
     'seat-not-in-rule': p => `${rule(p)}に ${seatOf(p, 'seat')} 家はありません`,
     'tenhou-chiihou-conflict': () => '天和と地和は同時に成立しません',
+    'tenhou-haitei-conflict': () =>
+      '天和・地和は第一巡のツモです。海底摸月と同時には成立しません',
     'tenhou-honba-conflict': () => '天和・地和は本場 0 が必要です',
     'tenhou-invalid': () => '天和は親の第一巡ツモです',
+    'tenhou-meld-conflict': () =>
+      '天和・地和は第一巡のツモです。それ以前の鳴牌（暗槓を含む）はありません',
     'tenhou-riichi-conflict': () => '天和・地和では立直できません',
+    'tenhou-rinshan-conflict': () =>
+      '天和・地和は第一巡のツモです。嶺上開花と同時には成立しません',
     'tile-copy-limit': p =>
       `${text(p, 'tile')} が ${text(p, 'count')} 枚、最大は 4 枚です`,
     'tile-not-in-rule': p => `${rule(p)}に ${text(p, 'tile')} はありません`,
     'tsumo-has-discarder': () => 'ツモに放銃者はありません',
+    'ura-exceeds-dora': p =>
+      `裏ドラ表示牌は表ドラ表示牌 ${text(p, 'max')} 枚以下です。現在 ${text(p, 'count')} 枚`,
     'ura-indicator-limit': p =>
       `裏ドラ表示牌は ${text(p, 'max')} 枚までです。現在 ${text(p, 'count')} 枚`,
     'ura-needs-riichi': () => '裏ドラは立直和了でのみ開きます',

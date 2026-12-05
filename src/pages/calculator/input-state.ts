@@ -90,6 +90,8 @@ export interface HandDraftPayload {
 }
 
 export interface HandInputDraft {
+  /** Cancels a pending debounced write after flushing it; drops event listeners. */
+  dispose(): void;
   /** Writes a pending debounced value immediately. */
   flush(): void;
   set(next: HandState): void;
@@ -115,6 +117,9 @@ export function createHandInputDraft(
     persisted.set({ hand: fallback, version: HAND_DRAFT_VERSION });
   }
   return {
+    dispose: () => {
+      persisted.dispose();
+    },
     flush: () => {
       persisted.flush();
     },

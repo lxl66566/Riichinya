@@ -7,15 +7,15 @@ import type { Direction, LimitId, RuleKind, RuleOptions } from './types';
 export const YAKUMAN_HAN = 13;
 
 /** Base points of a single yakuman, before the multiplier. */
-const YAKUMAN_BASE = 8000;
+export const YAKUMAN_BASE = 8000;
 
-/** Capped base points by tier. */
-const MANGAN_BASE = 2000;
-const HANEMAN_BASE = 3000;
-const BAIMAN_BASE = 4000;
-const SANBAIMAN_BASE = 6000;
+/** Capped base points of each limit tier. */
+export const MANGAN_BASE = 2000;
+export const HANEMAN_BASE = 3000;
+export const BAIMAN_BASE = 4000;
+export const SANBAIMAN_BASE = 6000;
 
-/** 雀魂 段位戦 local rules; identical for yonma and sanma (rules-spec §1). */
+/** 雀魂 段位戦 local rules; identical for yonma and sanma. */
 export const SOUL_RULES: RuleOptions = {
   doubleWindPairFu: 4,
   doubleYakuman: {
@@ -35,6 +35,45 @@ const SEATS: Record<RuleKind, readonly Direction[]> = {
   sanma: ['east', 'south', 'west'],
   yonma: ['east', 'south', 'west', 'north'],
 };
+
+/** One capped han tier; `hanMin` is the lowest han that reaches the tier. */
+interface HanTier {
+  base: number;
+  hanMin: number;
+  limit: LimitId;
+}
+
+const MANGAN_TIER: HanTier = {
+  base: MANGAN_BASE,
+  hanMin: 5,
+  limit: 'mangan',
+};
+
+/**
+ * Han ladder above the raw formula, ascending by minimum han. The yakuman row
+ * is reached only by kazoe; without it, 13+ han stops at sanbaiman.
+ */
+const HAN_TIERS: readonly HanTier[] = [
+  MANGAN_TIER,
+  { base: HANEMAN_BASE, hanMin: 6, limit: 'haneman' },
+  { base: BAIMAN_BASE, hanMin: 8, limit: 'baiman' },
+  { base: SANBAIMAN_BASE, hanMin: 11, limit: 'sanbaiman' },
+  { base: YAKUMAN_BASE, hanMin: 13, limit: 'yakuman' },
+];
+
+/** Yakuman stacking tiers, ascending by payout multiplier. */
+interface YakumanTier {
+  limit: Limit;
+  /** Payout multiplier, also the yakuman stack count this tier pays. */
+  multiplier: number;
+}
+
+const YAKUMAN_TIERS: readonly YakumanTier[] = [
+  { limit: 'yakuman', multiplier: 1 },
+  { limit: 'double-yakuman', multiplier: 2 },
+  { limit: 'triple-yakuman', multiplier: 3 },
+  { limit: 'quadruple-yakuman', multiplier: 4 },
+];
 
 /** Red five stock per suit, in the shape `riichi-score` expects. */
 export function akaDoraFor(rule: RuleKind): Ruleset['akaDora'] {
@@ -57,14 +96,10 @@ export function basicPointsFor(
   rules: RuleOptions = SOUL_RULES,
 ): number {
   if (yakumanMultiplier > 0) return YAKUMAN_BASE * yakumanMultiplier;
-  if (han >= 13 && rules.kazoeYakuman) return YAKUMAN_BASE;
-  if (han >= 11) return SANBAIMAN_BASE;
-  if (han >= 8) return BAIMAN_BASE;
-  if (han >= 6) return HANEMAN_BASE;
-  if (han >= 5) return MANGAN_BASE;
-  if (rules.kiriageMangan && isKiriageMangan(han, fu)) return MANGAN_BASE;
-  // 4 han at 40+ fu and 3 han at 70+ fu also exceed the cap.
-  return Math.min(fu * 2 ** (han + 2), MANGAN_BASE);
+  const tier = hanTierFor(han, fu, rules);
+  return tier === undefined
+    ? Math.min(fu * 2 ** (han + 2), MANGAN_BASE)
+    : tier.base;
 }
 
 /** Tier a hand is capped at, or `undefined` when the raw formula applies. */
@@ -75,22 +110,12 @@ export function limitFor(
   rules: RuleOptions = SOUL_RULES,
 ): LimitId | undefined {
   if (yakumanMultiplier > 0) return yakumanLimit(yakumanMultiplier);
-  if (han >= 13 && rules.kazoeYakuman) return 'yakuman';
-  if (han >= 11) return 'sanbaiman';
-  if (han >= 8) return 'baiman';
-  if (han >= 6) return 'haneman';
-  if (han >= 5) return 'mangan';
-  if (rules.kiriageMangan && isKiriageMangan(han, fu)) return 'mangan';
-  return fu * 2 ** (han + 2) > MANGAN_BASE ? 'mangan' : undefined;
+  return hanTierFor(han, fu, rules)?.limit;
 }
 
 /** Payout multiplier of a limit; zero for an ordinary hand. */
 export function limitMultiplier(limit: Limit | undefined): number {
-  if (limit === 'quadruple-yakuman') return 4;
-  if (limit === 'triple-yakuman') return 3;
-  if (limit === 'double-yakuman') return 2;
-  if (limit === 'yakuman') return 1;
-  return 0;
+  return YAKUMAN_TIERS.find(tier => tier.limit === limit)?.multiplier ?? 0;
 }
 
 /** The 雀魂 preset for either rule kind; a fresh copy so callers cannot share state. */
@@ -110,10 +135,27 @@ export function seatsFor(rule: RuleKind): readonly Direction[] {
 
 /** Limit tier for a stack of `count` yakuman, capped at quadruple. */
 export function yakumanLimit(count: number): Limit {
-  if (count >= 4) return 'quadruple-yakuman';
-  if (count === 3) return 'triple-yakuman';
-  if (count === 2) return 'double-yakuman';
-  return 'yakuman';
+  return (
+    YAKUMAN_TIERS.findLast(tier => tier.multiplier <= count)?.limit ?? 'yakuman'
+  );
+}
+
+/**
+ * Tier a hand is capped at, or `undefined` when the raw formula applies.
+ * Kiriage and a high-fu hand reach mangan below 5 han.
+ */
+function hanTierFor(
+  han: number,
+  fu: number,
+  rules: RuleOptions,
+): HanTier | undefined {
+  const tier = HAN_TIERS.findLast(
+    row => han >= row.hanMin && (row.limit !== 'yakuman' || rules.kazoeYakuman),
+  );
+  if (tier !== undefined) return tier;
+  if (rules.kiriageMangan && isKiriageMangan(han, fu)) return MANGAN_TIER;
+  // 4 han at 40+ fu and 3 han at 70+ fu also exceed the cap.
+  return fu * 2 ** (han + 2) > MANGAN_BASE ? MANGAN_TIER : undefined;
 }
 
 function isKiriageMangan(han: number, fu: number): boolean {

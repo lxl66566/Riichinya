@@ -9,18 +9,20 @@ const DORA_CHIP: Record<DoraChipKey, string> = {
 
 /** Japanese copy of the app. */
 export const ja: Messages = {
+  // --- score board ---
+  actionColumn: '操作',
   applyBlockDiscarderMissing: seat => `放銃者 ${seat} はこの対局にいません。`,
   applyBlockedTag: ' · 記録不可',
   applyBlockNeedsDiscarder: '先に放銃者を選んでください。',
   applyBlockPlayerCount: (found, expected) =>
     `この対局は ${String(found)} 人、${String(expected)} 人必要です。`,
+
   applyBlockPotShort: (need, pot) =>
     `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。`,
-
   applyBlockRuleMismatch: (sessionRule, handRule) =>
     `この対局は${sessionRule}、計算は${handRule}です。`,
-  applyBlockSelectSession: '対局を選択してください。',
 
+  applyBlockSelectSession: '対局を選択してください。',
   applyBlockWinnerIsDiscarder: '和了者と放銃者が同じです。',
   applyBlockWinnerMissing: seat => `和了者 ${seat} はこの対局にいません。`,
   applyDiscarder: (seat, name) => `放銃者：${seat} ${name}`,
@@ -38,7 +40,11 @@ export const ja: Messages = {
   applyWinnerField: '和了者',
   appTitle: 'Riichinya',
   bestReading: (active, total) => `高点法: ${String(active)}/${String(total)}`,
+  boardWaiting: (current, total) =>
+    `現在 ${String(current)}/${String(total)} 人です。ウマと予想は全員が揃ってから表示されます。`,
   cancel: 'キャンセル',
+  // --- reference page ---
+  childShort: '子',
   clear: 'クリア',
   close: '閉じる',
   copyDora: 'ドラ',
@@ -46,8 +52,35 @@ export const ja: Messages = {
   copyNoYaku: '役なし',
   copyReceipt: total => `受取 ${String(total)}点`,
   copyYaku: '役',
+  // --- score correction dialog ---
+  correctAdjustHint: points => `${points} 点の調整です。`,
+  // --- entry log ---
+  correctionEntryLabel: playerName => `修正 · ${playerName}`,
+  correctPreviewHint: '点数の変化がここに表示されます。',
+  correctScoreAction: '点数修正',
+  correctScoreHint: points =>
+    `現在 ${points} 点です。変更は「修正」記録として保存されます。`,
+  correctScoreTitle: playerName => `${playerName} の点数を修正`,
+  // --- shared actions ---
+  create: '作成',
+  // --- session create dialog ---
+  createSessionHint:
+    'デフォルトの卓と数値は設定のデフォルトルールから来ます。ここで切り替えられ、点数は後からでも直せます。',
+  currentScores: '現在の点数',
+  dealerShort: '親',
+  // --- game page ---
+  deleteEntryBody: (label, summary) =>
+    `「${label}」を削除します？${summary} も取り消されます。`,
+
+  deleteEntryTitle: '記録を削除',
+  deleteSessionBody: name =>
+    `「${name}」とその全記録を削除します？取り消せません。`,
+  deleteSessionTitle: '対局を削除',
+  // --- quick hand dialog ---
+  directPointsMode: '点数直接入力',
   discarder: '放銃者',
   doraChip: key => DORA_CHIP[key],
+
   doraChipAria: (key, count) => `${DORA_CHIP[key]}ドラ ${String(count)} 枚`,
   doraPanelNote:
     '牌位置の「+」で表/裏ドラ表示牌を追加します。赤ドラと抜き北は入力から自動で数えます。',
@@ -58,18 +91,42 @@ export const ja: Messages = {
   doraRowRemove: '表示牌を削除',
   doraSummary: (visible, ura, aka) =>
     `表 ${String(visible)}/5 · 裏 ${String(ura)}/5 · 赤ドラ ${String(aka)}`,
+  edit: '編集',
+  // --- manual entry dialog ---
+  editEntryTitle: '記録を編集',
+  entryAdjustHint:
+    '修正は一部のプレイヤーだけを変更でき、合計は 0 でなくても構いません。',
+  entryBalanceRequired: sum =>
+    `点数と供託の合計は 0 である必要があります。現在は ${sum} です`,
+  entryLiveSum: sum => ` 現在の合計 ${sum}。`,
+  entryModeField: '入力方法',
+  entryNoteField: '説明',
+  entryNotePlaceholder: '例 東1局 ロン',
+  entryNoteRequired: '記録の説明を入力してください',
+  entryPointsInteger: name => `${name} の点数は整数で入力してください`,
+  entrySumHint:
+    '点数と供託の合計は 0 です。立直の供託は正の数、和了での回収は負の数で入力します。',
+  entryTypeField: '記録の種類',
+  fillInField: label => `${label}を入力してください`,
   fuBreakdownTitle: '符内訳',
   fuColumn: '符',
-  fuHan: (fu, han) => `${String(fu)}符 ${String(han)}飜`,
-  fuItemColumn: '項目',
 
+  fuField: '符数',
+  fuHan: (fu, han) => `${String(fu)}符 ${String(han)}飜`,
+  // --- hand entry details ---
+  fuHanCompact: (fu, han) => `${String(fu)}符${String(han)}飜`,
+  fuItemColumn: '項目',
   fuNoteChiitoitsu: '七対子は 25 符固定で切り上げなし',
   fuNoteOpenPinfu: '食い平和形は 30 符固定',
   fuNotePinfuTsumo: '平和ツモは 20 符固定',
   fuTotal: '合計',
+
+  gameEmptyBody:
+    '卓を作ると、各局の和了・流局・点数修正がここに記録され、順位と最終点がリアルタイムで表示されます。',
+  gameEmptyTitle: '対局がまだありません',
+  gamePlayerMissing: 'プレイヤーが見つかりません',
   hand: '手牌',
   handActionsMarkWinning: '和了牌に指定',
-
   handActionsRed: '赤5を切り替え',
   handActionsRemove: '削除',
   handClearWinning: '和了牌の指定を解除',
@@ -83,6 +140,8 @@ export const ja: Messages = {
   handTrayEmpty: '下の牌選択かキーボードで入力します。',
   handTrayHint: 'ドラッグで複数枚を選択し、吃・碰・槓や和了牌を指定できます。',
   handWinning: '和了牌',
+  hanField: '翻数',
+  hanUnit: '飜',
   hintChankanRinshan: '槍槓と嶺上開花は同時に成立しません',
   hintChiihouDealer: '地和は子だけ',
   hintHaiteiHoutei: '海底摸月と河底撈魚は同時に成立しません',
@@ -91,19 +150,23 @@ export const ja: Messages = {
   hintTenhouDealer: '天和は親だけ',
   hintTenhouHonba: '天和・地和は本場 0',
   honba: '本場',
+  honbaField: '本場数',
   inputIssues: '入力の問題',
   ippatsu: '一発',
-
   keyboardAppend: '順に牌を追加、例 123m',
   keyboardClear: '手牌と副露をクリア',
   keyboardFocus: '牌選択のフォーカスを移動',
+
   keyboardFootnote:
     'ダイアログや入力欄にフォーカスがある間はキーを奪いません。モバイルではキーボード不要です。',
   keyboardHelp: 'このヘルプの開閉',
   keyboardRed: '赤5を追加',
   keyboardRemoveLast: '最後の牌を削除',
   keyboardTitle: 'キーボードショートカット',
-
+  kindAdjust: '修正',
+  kindDraw: '流局',
+  kindHand: '和了',
+  kindRiichi: '立直',
   kita: '抜き北',
   limit: limit =>
     ({
@@ -117,8 +180,16 @@ export const ja: Messages = {
       yakuman: '役満',
     })[limit],
   localeSwitchLabel: '言語',
+  logAria: '記録一覧',
+  logCount: count => `全 ${String(count)} 件`,
+  logEmpty:
+    '記録がまだありません。「クイック和了」か「手動入力」で記録を始めます。',
+  logTitle: '記録',
+  manualEntryTitle: '手動入力',
   meldCalledFrom: '鳴牌元',
   meldChiFromKamicha: '上家（固定）',
+  methodField: '方法',
+  mustBeInteger: name => `${name}は整数で入力してください`,
   nav: route =>
     ({
       calculator: '点数計算',
@@ -126,14 +197,97 @@ export const ja: Messages = {
       reference: '役と点数表',
       settings: '設定',
     })[route],
+  // --- app shell ---
+  navAria: 'メインナビゲーション',
+  newSession: '対局を作成',
+
+  newShort: '新規',
+  newTotalField: '新しい合計点数',
   palette: '牌選択',
   paymentAll: amount => `${amount}オール`,
   paymentHonba: (honba, bonus) => `本場${String(honba)} +${String(bonus)}`,
+  paymentOfField: name => `${name} の支払い`,
   paymentSticks: (sticks, bonus) => `供託${String(sticks)} +${String(bonus)}`,
+  playerColumn: 'プレイヤー',
   playerCount: count => `${String(count)} 人`,
+  playerDefaultName: seat => `プレイヤー${String(seat)}`,
+  playerNameLabel: 'プレイヤー名',
+  playerNamesDuplicate: 'プレイヤー名は重複できません',
+  playerNamesRequired: 'すべてのプレイヤー名を入力してください',
+  playerSeatLabel: seat => `プレイヤー ${String(seat)}`,
+  pointsColumn: '点数',
   pointUnit: '点',
+  potDeltaField: '供託の増減',
+  potDeltaIntegerRequired: '供託の増減は整数で入力してください',
   problemAria: '計算の問題',
+  projectedColumn: '予想',
+  quickDiscarderField: '放銃者',
+  quickFuRange: '符数は 20～110 の範囲で入力してください',
+  quickHandTitle: 'クイック和了',
+  quickHanFuMode: '翻・符早見',
+  quickHanRange: max => `翻数は 1～${String(max)} の範囲で入力してください`,
+  quickHonba: '本場',
+  quickHonbaNegative: '本場数は 0 以上にしてください',
+  quickNeedsPlayers: (expected, found) =>
+    `翻・符早見には ${String(expected)} 名が必要ですが、現在の対局は ${String(found)} 名です`,
+  quickNoPayment: '支払いを 1 つ以上入力してください',
+  quickPaymentNegative: '支払いは負の数にできません',
+  quickPotShort: (need, pot) =>
+    `供託不足：${String(need)} 点必要ですが、供託は ${String(pot)} 点です`,
+  quickPreviewLabel: '記録：',
+  quickTsumoChild: '子ツモ',
+  quickTsumoDealer: '親ツモ',
+  quickYakumanHint: '13 飜から役満、26 飜でダブル役満です。',
+  rankColumn: '着',
+  rankLabel: rank => `${String(rank)}着`,
+  recordHandButton: '和了を記録',
+  recordHonba: '本場',
+  recordRoundSuffix: '場',
+  refColumnHan: '翻数',
+  refColumnName: '名称',
+  refColumnPoints: '点数',
+  refFuCountColumn: '符数',
+  refFuNote: (fu, note) => `* ${String(fu)}符：${note}`,
+  refFuNoteColumn: '備考',
+  refFuRuleColumn: '内容',
+  refFuTotalHint:
+    '合計は10符単位に切り上げ、支払いはそれぞれ100点単位に切り上げます。',
+  refKazoeNote:
+    '* 数え役満：13飜以上は役満として計算し、役満とは重複しません。',
+  refKiriageNote: '* 切り上げ満貫は採用しません：30符4飜7700、60符3飜11600。',
+  refManganNote: '* 4飜40符、3飜70符以上は満貫で打ち切り、表に反映済みです。',
+  refPanelFu: '符',
+  refPanelSanma: '三麻の違い',
+  refPanelScore: '点数表',
+  refPanelYaku: '役一覧',
+  refRonHint: 'ロン：放銃者が全額を支払います',
+  refSanmaNotes: [
+    { term: '牌数', value: '108枚（2m-8mなし）' },
+    { term: 'チー', value: 'なし' },
+    { term: '抜き北', value: 'ドラとして数え、役にはならない' },
+    { term: 'ツモ', value: '2家支払い（親2:子1）' },
+    { term: '本場', value: 'ロン +200' },
+    { term: '三槓子', value: '2翻' },
+    { term: 'ダブル役満', value: '国士・四暗刻・大四喜・純正九蓮' },
+  ],
+  refSearchAria: '役を絞り込む',
+  refSearchClear: 'クリア',
+  refSearchClearAria: '絞り込みを解除',
+  refSearchPlaceholder: '絞り込み：漢字・日本語・英語',
+  refSubnavAria: 'リファレンスのセクション',
+  refTsumoAllHint: 'ツモ：全員が支払います',
+  refTsumoSplitHint: 'ツモ：子/親',
+  refWindPairNote: '* 連風牌（場風と自風が同じ）の雀頭は4符です。',
+  refYakuClosed: '門前',
+  refYakuDescription: '説明',
+  refYakuMobileHint: '数字は門前/副露の翻数です。— は不可',
+  refYakuNameColumn: '役名',
+  refYakuOpen: '副露',
   remove: '削除',
+  rename: '名前変更',
+  renameActionShort: '名前変更',
+  renamePlayerTitle: 'プレイヤーの名前変更',
+  renameSessionTitle: '対局の名前変更',
   resultApply: '対局に記録',
   resultCopied: '結果をコピーしました',
   resultCopy: '結果をコピー',
@@ -145,10 +299,16 @@ export const ja: Messages = {
   resultShares: '支払内訳',
   resultTitle: '和了結果',
   resultWithPot: total => `供託込み合計 ${total}点`,
+  returnDiffColumn: '返し差',
+  returnScoreField: '返し',
+  returnScoreLabel: '返し',
+  returnScoreRequired: '返しは正の整数で入力してください',
   riichi: '立直',
   riichiDouble: 'ダブル',
   riichiNone: 'なし',
   riichiSticks: '供託',
+  riichiSticksField: '供託（立直棒）',
+  roundField: '局（空欄可）',
   roundWind: '場風',
   rule: 'ルール',
   ruleName: rule => (rule === 'sanma' ? '三麻' : '四麻'),
@@ -156,8 +316,58 @@ export const ja: Messages = {
     `${rule}に切り替えると、手牌・副露・ドラ表示牌をクリアします。`,
   ruleSwitchCancel: 'キャンセル',
   ruleSwitchConfirm: '切り替え',
-
+  save: '保存',
+  scoreIntegerRequired: '点数は整数で入力してください',
+  scoreUnchanged: '点数が変わっていません',
   seatWind: '自風',
+  sessionDefaultName: count => `対局 ${String(count)}`,
+  sessionListLabel: '対局リスト',
+  sessionNameLabel: '対局名',
+  sessionNamePlaceholder: '例 金曜会',
+  sessionNameRequired: '対局名を入力してください',
+  // --- settings page ---
+  settingsAboutText:
+    'リーチ麻雀の点数計算と対局記録です。四麻と三麻に対応し、点数は雀魂の段位戦ルールに従います。データはブラウザのローカルにのみ保存されます。',
+  settingsAboutTitle: 'このアプリについて',
+  settingsBackupContentAria: 'バックアップファイルの内容',
+  settingsBackupFileAria: 'バックアップファイルを選択',
+  settingsClearAll: 'すべてのデータを削除',
+  settingsClearBody: (sessions, entries, rule) =>
+    `${String(sessions)} 件の対局 / ${String(entries)} 件の記録を削除し、計算機の下書きを消して、デフォルトルールを${rule}に戻します。`,
+  settingsCleared: (sessions, entries) =>
+    `${String(sessions)} 件の対局 / ${String(entries)} 件の記録を削除しました`,
+  settingsCounts: (sessions, entries) =>
+    `現在 ${String(sessions)} 件の対局、${String(entries)} 件の記録です。`,
+  settingsDangerHint: rule =>
+    `すべての対局、設定、計算機の下書きを削除し、デフォルトルールを${rule}に戻します。取り消せません。`,
+  settingsDataTitle: 'データ管理',
+  settingsExport: '全データをエクスポート',
+  settingsExportCopied:
+    'バックアップをダウンロードし、クリップボードにコピーしました',
+  settingsExportFailed: reason => `ダウンロードに失敗しました：${reason}`,
+  settingsExportNoCopy:
+    'バックアップをダウンロードしましたが、クリップボードへのコピーに失敗しました',
+  settingsFileReadFailed: reason =>
+    `ファイルの読み込みに失敗しました：${reason}`,
+  settingsImport: 'データをインポート',
+  settingsImportConfirmTitle: 'インポートの確認',
+  settingsImported: (sessions, entries) =>
+    `${String(sessions)} 件の対局 / ${String(entries)} 件の記録をインポートしました`,
+  settingsImportHint:
+    'エクスポートした .json バックアップを選ぶか、内容を貼り付けてください。',
+  settingsLanguageHint: 'UIと用語は選択した言語に従います。',
+  settingsReplaceBody: (
+    currentSessions,
+    currentEntries,
+    newSessions,
+    newEntries,
+  ) =>
+    `現在の ${String(currentSessions)} 件の対局 / ${String(currentEntries)} 件の記録は、インポートする ${String(newSessions)} 件の対局 / ${String(newEntries)} 件の記録にすべて置き換えられます。`,
+  settingsReplaceImportButton: '置き換えてインポート',
+  settingsRepoHint: 'GitHub リポジトリ · ソースとフィードバック',
+  settingsRuleHint: '点数計算と新規対局の初期卓です。',
+  settingsRuleTitle: 'デフォルトルール',
+  settingsValidateButton: 'データを検証',
   shareDealer: '親',
   shareDiscarder: '放銃者',
   shareEach: '全員',
@@ -172,12 +382,48 @@ export const ja: Messages = {
   specialHoutei: '河底撈魚',
   specialRinshan: '嶺上開花',
   specialTenhou: '天和',
+  startScoreField: '持ち点',
+  startScoreLabel: '持ち点',
+  startScoreRequired: '持ち点は正の整数で入力してください',
   stepperDecrease: '減らす',
   stepperIncrease: '増やす',
+  storageWriteFailed:
+    'ユーザーデータをローカルストレージに保存できませんでした。ページを再読み込みすると最近の変更が失われます。',
+  // --- session store errors ---
+  storeDuplicateEntryId:
+    '同じ ID の記録が既に存在します。入力し直してください。',
+  storeDuplicateSessionId:
+    '同じ ID の対局が既に存在します。対局リストを開き直してください。',
+  storeEntryNotFound: 'この記録は既に存在しません。対局を開き直してください。',
+  storeInvalidSession: issues => `対局データの検証に失敗しました：${issues}。`,
+  storeNonZeroSum: sum =>
+    `点数の合計は 0 である必要があります。現在は ${sum} です。`,
+  storePlayerCount: (count, min, max) =>
+    `対局には ${String(min)}～${String(max)} 名のプレイヤーが必要です。現在は ${String(count)} 名です。`,
+  storePlayerNotFound: 'プレイヤーが見つかりません。対局を開き直してください。',
+  storePotUnderflow: (amount, pot) =>
+    `供託不足：この記録は ${amount} 点を引き取りますが、当時の供託は ${pot} 点です。先に供託を引き取った和了記録を削除してください。`,
+  storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
+  storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
+  storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
+  umaIntegerRequired: 'ウマは整数で入力してください',
+  umaLabel: 'ウマ',
+  umaThousandField: 'ウマ（千点）',
   waitLabel: '待ち',
   warningAria: 'ヒント',
   winGroup: '和了',
+  winMethodField: '和了方法',
   winMethodGroup: '和了方法',
+  winnerField: '和了者',
+  yakuGroupLabel: group =>
+    ({
+      '1han': '1飜',
+      '2han': '2飜',
+      '3han': '3飜',
+      '6han': '6飜',
+      special: '特殊',
+      yakuman: '役満',
+    })[group],
   yakuSectionTitle: '役とドラ',
   yakuSummary: (yakuHan, han) =>
     `役 ${String(yakuHan)} 飜 · 合計 ${String(han)} 飜`,

@@ -8,9 +8,10 @@ import type {
   ScoreInterpretation,
 } from '../../../core/types';
 import { createSession, addEntry, type Session } from '../../../store/sessions';
+import { handDetailLabel } from '../../game/entry-detail';
 import {
   applyBlockReason,
-  handRecordLabel,
+  handRecordDetail,
   playerDeltas,
   seatDeltasForHand,
   sessionBlockReason,
@@ -191,8 +192,8 @@ describe('seat deltas', () => {
   });
 });
 
-describe('handRecordLabel', () => {
-  it('joins round, method, yaku, fu/han and points in a fixed order', () => {
+describe('handRecordDetail', () => {
+  it('rebuilds the zh record label byte-for-byte', () => {
     const interpretation = interpretationOf('yonma', 'ron', {
       fu: 30,
       han: 2,
@@ -211,14 +212,46 @@ describe('handRecordLabel', () => {
       ],
     });
 
-    expect(handRecordLabel(handOf(), interpretation)).toBe(
-      '東场 荣和 断幺九、平和 30符2翻 2000点',
-    );
+    expect(
+      handDetailLabel(handRecordDetail(handOf(), interpretation), 'zh'),
+    ).toBe('東场 荣和 断幺九、平和 30符2翻 2000点');
+  });
+
+  it('renders the same hand fully in Japanese', () => {
+    const interpretation = interpretationOf('yonma', 'ron', {
+      fu: 30,
+      han: 2,
+      limit: undefined,
+      payment: computeRonPayment({
+        basicPoints: 500,
+        from: 'west',
+        honba: 0,
+        riichiSticks: 0,
+        rule: 'yonma',
+        winnerSeat: 'south',
+      }),
+      yaku: [
+        { han: 1, name: 'tanyao' },
+        { han: 1, name: 'pinfu' },
+      ],
+    });
+
+    expect(
+      handDetailLabel(handRecordDetail(handOf(), interpretation), 'ja'),
+    ).toBe('東場 ロン 断幺九、平和 30符2飜 2000点');
   });
 
   it('shows the limit tier instead of the han count and keeps honba', () => {
-    expect(
-      handRecordLabel(handOf({ honba: 2 }), interpretationOf('yonma', 'ron')),
-    ).toBe('東场 荣和 断幺九 满贯 2本场 8000点');
+    const detail = handRecordDetail(
+      handOf({ honba: 2 }),
+      interpretationOf('yonma', 'ron'),
+    );
+
+    expect(handDetailLabel(detail, 'zh')).toBe(
+      '東场 荣和 断幺九 满贯 2本场 8000点',
+    );
+    expect(handDetailLabel(detail, 'ja')).toBe(
+      '東場 ロン 断幺九 満貫 2本場 8000点',
+    );
   });
 });

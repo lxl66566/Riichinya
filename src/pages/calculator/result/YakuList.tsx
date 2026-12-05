@@ -26,40 +26,44 @@ function YakuList(props: YakuListProps): JSX.Element {
           )}
         </span>
       </div>
-      <ul class="calc-yaku-list">
+      <ul class="flex flex-col gap-0.5">
         <For each={props.interpretation.yaku}>
           {hit => {
-            const badge = yakuBadge(hit, locale());
+            // The For body runs once per hit, so the badge stays a function
+            // to keep the locale read reactive across a language switch.
+            const badge = () => yakuBadge(hit, locale());
             return (
-              <li class="calc-yaku">
-                <span class="calc-yaku-names">
-                  <span class="calc-yaku-ja">{badge.name}</span>
+              <li class="flex items-center justify-between gap-2 border-b border-[var(--surface-sunken)] py-[3px] last:border-b-0">
+                <span class="flex min-w-0 flex-wrap items-baseline gap-1">
+                  <span class="text-sm font-semibold">{badge().name}</span>
                 </span>
                 <span
                   class={cx(
-                    'calc-yaku-han',
-                    badge.multiplier > 0 && 'calc-yaku-han--yakuman',
+                    'shrink-0 rounded-[var(--radius-pill)] px-2 py-px text-xs font-semibold tabular-nums',
+                    badge().multiplier > 0
+                      ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                      : 'bg-[var(--surface-sunken)] text-[var(--text-muted)]',
                   )}
                 >
-                  {badge.han}
+                  {badge().han}
                 </span>
               </li>
             );
           }}
         </For>
       </ul>
-      <ul aria-label={t().yakuSectionTitle} class="calc-dora">
+      <ul aria-label={t().yakuSectionTitle} class="flex flex-wrap gap-1.5">
         <For each={doraChips(props.interpretation.dora, locale())}>
           {chip => (
             <li
               aria-label={t().doraChipAria(chip.key, chip.count)}
               class={cx(
-                'calc-dora-chip',
-                chip.count === 0 && 'calc-dora-chip--empty',
+                'inline-flex items-baseline gap-1 rounded-[var(--radius-pill)] bg-[var(--surface-sunken)] px-2 py-0.5 text-xs tabular-nums',
+                chip.count === 0 && 'opacity-45',
               )}
             >
-              <span class="calc-dora-label">{chip.label}</span>
-              <span class="calc-dora-count">{String(chip.count)}</span>
+              <span class="text-[var(--text-muted)]">{chip.label}</span>
+              <span class="font-bold">{String(chip.count)}</span>
             </li>
           )}
         </For>

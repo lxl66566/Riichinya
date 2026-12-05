@@ -1,4 +1,11 @@
 /** Limit labels and the colour ramp shared with the reference score table. */
+import {
+  BAIMAN_BASE,
+  HANEMAN_BASE,
+  MANGAN_BASE,
+  SANBAIMAN_BASE,
+  YAKUMAN_BASE,
+} from '../../../core/rules';
 import type { LimitId } from '../../../core/types';
 import type { Locale } from '../../../i18n/locale';
 import { limitLabel as termLimitLabel } from '../../../i18n/terms';
@@ -23,22 +30,22 @@ export function limitLabel(
 
 /** Ramp tier of a base-point value, used by the result badge and the 点数表. */
 export function limitTone(basicPoints: number): LimitTone {
-  if (basicPoints >= 16000) {
+  if (basicPoints >= YAKUMAN_BASE * 2) {
     return 'double-yakuman';
   }
-  if (basicPoints >= 8000) {
+  if (basicPoints >= YAKUMAN_BASE) {
     return 'yakuman';
   }
-  if (basicPoints >= 6000) {
+  if (basicPoints >= SANBAIMAN_BASE) {
     return 'sanbaiman';
   }
-  if (basicPoints >= 4000) {
+  if (basicPoints >= BAIMAN_BASE) {
     return 'baiman';
   }
-  if (basicPoints >= 3000) {
+  if (basicPoints >= HANEMAN_BASE) {
     return 'haneman';
   }
-  if (basicPoints >= 2000) {
+  if (basicPoints >= MANGAN_BASE) {
     return 'mangan';
   }
   return 'plain';

@@ -1,3 +1,4 @@
+import type { YakuName } from 'riichi-score';
 /**
  * Session scoring domain: immutable values plus a persisted Solid signal.
  *
@@ -13,9 +14,11 @@
 import * as v from 'valibot';
 
 import { RIICHI_STICK_VALUE } from '../core/payments';
-import type { RuleKind } from '../core/types';
+import type { Direction, LimitId, RuleKind, WinMethod } from '../core/types';
 import {
+  copyStoredRaw,
   createPersistentSignal,
+  inspectStored,
   type PersistentSignal,
   saveStored,
   type StorageLike,
@@ -32,7 +35,38 @@ export { RIICHI_STICK_VALUE };
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
+export interface CalculatorHandDetail {
+  fu: number;
+  han: number;
+  honba: number;
+  /** Present when the score hit a limit tier; replaces fu/han in the label. */
+  limit?: LimitId;
+  /** Received points including honba and the stick pot. */
+  points: number;
+  /** Round wind of the scored hand; the label renders it as 東场/東場. */
+  roundWind: Direction;
+  source: 'calculator';
+  winMethod: WinMethod;
+  /** Yaku ids in scored order; labels render their Japanese names. */
+  yaku: YakuName[];
+}
+
 export type EntryKind = 'adjust' | 'draw' | 'hand' | 'riichi';
+
+/** Structured record of a hand entry; lets the log re-render in the UI locale. */
+export type HandEntryDetail = CalculatorHandDetail | QuickHandDetail;
+
+export interface QuickHandDetail {
+  fu?: number;
+  han?: number;
+  honba: number;
+  /** Round marker as typed into the quick-hand dialog; empty when blank. */
+  roundText: string;
+  source: 'quick';
+  winMethod: WinMethod;
+  /** True when the winner is the dealer; splits the tsumo label. */
+  winnerIsDealer: boolean;
+}
 
 export interface RulePreset {
   returnScore: number;
@@ -60,6 +94,8 @@ export interface SessionEntry {
    * with `potDelta`; an adjustment corrects the table and may be unbalanced.
    */
   deltas: Record<string, number>;
+  /** Structured hand record; the log renders it in the UI locale when set. */
+  detail?: HandEntryDetail;
   id: string;
   kind: EntryKind;
   label: string;
@@ -86,27 +122,120 @@ export const RULE_PLAYER_COUNT: Record<RuleKind, number> = {
 
 const playerSchema = v.object({ id: v.string(), name: v.string() });
 
+// Points and timestamps must stay safe integers, because JSON.stringify
+// serializes Infinity to null, which would break the schema on the next load.
+const integerSchema = v.pipe(v.number(), v.safeInteger());
+
+const LIMIT_IDS = [
+  'baiman',
+  'double-yakuman',
+  'haneman',
+  'mangan',
+  'quadruple-yakuman',
+  'sanbaiman',
+  'triple-yakuman',
+  'yakuman',
+] as const satisfies readonly LimitId[];
+
+/** Every yaku the catalog knows, so a stored id still parses. */
+export const DETAIL_YAKU_IDS = [
+  'chankan',
+  'chanta',
+  'chiihou',
+  'chiitoitsu',
+  'chinitsu',
+  'chinroutou',
+  'chuuren-poutou',
+  'chun',
+  'daisangen',
+  'daisuushii',
+  'double-riichi',
+  'haitei',
+  'haku',
+  'hatsu',
+  'honitsu',
+  'honroutou',
+  'houtei',
+  'iipeiko',
+  'ippatsu',
+  'ittsuu',
+  'junchan',
+  'kokushi-musou',
+  'menzen-tsumo',
+  'pinfu',
+  'riichi',
+  'rinshan-kaihou',
+  'round-wind',
+  'ryanpeikou',
+  'ryuuiisou',
+  'sanankou',
+  'sankantsu',
+  'sanshoku',
+  'sanshoku-doukou',
+  'seat-wind',
+  'shousangen',
+  'shousuushii',
+  'suuankou',
+  'suukantsu',
+  'tanyao',
+  'tenhou',
+  'toitoi',
+  'tsuuiisou',
+] as const satisfies readonly YakuName[];
+
+const handDetailSchema = v.variant('source', [
+  v.object({
+    fu: integerSchema,
+    han: integerSchema,
+    honba: integerSchema,
+    limit: v.optional(v.picklist(LIMIT_IDS)),
+    points: integerSchema,
+    roundWind: v.picklist(['east', 'north', 'south', 'west']),
+    source: v.literal('calculator'),
+    winMethod: v.picklist(['ron', 'tsumo']),
+    yaku: v.array(v.picklist(DETAIL_YAKU_IDS)),
+  }),
+  v.pipe(
+    v.object({
+      fu: v.optional(integerSchema),
+      han: v.optional(integerSchema),
+      honba: integerSchema,
+      roundText: v.string(),
+      source: v.literal('quick'),
+      winMethod: v.picklist(['ron', 'tsumo']),
+      winnerIsDealer: v.boolean(),
+    }),
+    // Quick hands carry fu and han together or leave both out, so a label
+    // never renders half of the pair.
+    v.check(
+      detail => (detail.fu === undefined) === (detail.han === undefined),
+      'fu and han must be set together',
+    ),
+  ),
+]);
+
 // `potDelta` is optional with a default so data stored before the pot existed
 // still loads as an empty pot.
 const entrySchema = v.object({
-  createdAt: v.number(),
-  deltas: v.record(v.string(), v.number()),
+  createdAt: integerSchema,
+  deltas: v.record(v.string(), integerSchema),
+  detail: v.optional(handDetailSchema),
   id: v.string(),
   kind: v.picklist(['adjust', 'draw', 'hand', 'riichi']),
   label: v.string(),
-  potDelta: v.optional(v.number(), 0),
+  potDelta: v.optional(integerSchema, 0),
 });
 
 const sessionSchema = v.object({
-  createdAt: v.number(),
+  createdAt: integerSchema,
   entries: v.array(entrySchema),
   id: v.string(),
   name: v.string(),
   players: v.array(playerSchema),
-  returnScore: v.number(),
+  returnScore: integerSchema,
   rule: v.picklist(['sanma', 'yonma']),
-  startScore: v.number(),
-  uma: v.array(v.number()),
+  startScore: integerSchema,
+  uma: v.array(integerSchema),
 });
 
 export const sessionsSchema = v.array(sessionSchema);
@@ -125,7 +254,10 @@ export interface CreateSessionInput {
 }
 
 export type EntryPatch = Partial<
-  Pick<SessionEntry, 'createdAt' | 'deltas' | 'kind' | 'label' | 'potDelta'>
+  Pick<
+    SessionEntry,
+    'createdAt' | 'deltas' | 'detail' | 'kind' | 'label' | 'potDelta'
+  >
 >;
 
 export interface RankedTotal {
@@ -140,7 +272,10 @@ export interface RankedTotal {
 /** Rejection reason of a store edit; the codes are stable, the message is for logs. */
 export type SessionFailure =
   | { amount: number; code: 'potUnderflow'; entryId: string; pot: number }
+  | { code: 'duplicateEntryId'; entryId: string }
+  | { code: 'duplicateSessionId'; sessionId: string }
   | { code: 'entryNotFound'; entryId: string }
+  | { code: 'invalidSession'; issues: string[] }
   | { code: 'nonZeroSum'; entryId: string; sum: number }
   | { code: 'playerCount'; count: number }
   | { code: 'playerNotFound'; playerId: string }
@@ -155,7 +290,6 @@ export interface SessionsStore extends PersistentSignal<Session[]> {
   deleteSession(sessionId: string): void;
   renamePlayer(sessionId: string, playerId: string, name: string): void;
   renameSession(sessionId: string, name: string): void;
-  replaceEntries(sessionId: string, entries: readonly SessionEntry[]): void;
   /** Replaces the whole list; the import flow calls this after validation. */
   replaceSessions(sessions: readonly Session[]): void;
   updateEntry(sessionId: string, entryId: string, patch: EntryPatch): void;
@@ -189,7 +323,10 @@ export function addEntry(session: Session, entry: SessionEntry): Session {
 }
 
 /** Final ranking with uma/oka applied; needs the full table for the rule. */
-export function computeStandings(session: Session): StandingsResult {
+export function computeStandings(
+  session: Session,
+  ranked: readonly RankedTotal[] = rankPlayers(session),
+): StandingsResult {
   const expected = RULE_PLAYER_COUNT[session.rule];
   const actual = session.players.length;
   if (actual !== expected) {
@@ -198,7 +335,7 @@ export function computeStandings(session: Session): StandingsResult {
       ok: false,
     };
   }
-  const standings = rankPlayers(session).map(row => {
+  const standings = ranked.map(row => {
     const uma = (session.uma[row.rank - 1] ?? 0) * UMA_UNIT;
     return { ...row, final: row.total - session.returnScore + uma, uma };
   });
@@ -256,7 +393,19 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
       update(sessionId, session => addEntry(session, entry));
     },
     addSession: session => {
-      persisted.set(previous => [...previous, session]);
+      assertSessionsSchema([session]);
+      const issues = sessionIssues(session);
+      if (issues.length > 0) {
+        throw new SessionError([{ code: 'invalidSession', issues }]);
+      }
+      persisted.set(previous => {
+        if (previous.some(existing => existing.id === session.id)) {
+          throw new SessionError([
+            { code: 'duplicateSessionId', sessionId: session.id },
+          ]);
+        }
+        return [...previous, session];
+      });
     },
     deleteEntry: (sessionId, entryId) => {
       update(sessionId, session => deleteEntry(session, entryId));
@@ -276,10 +425,12 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     renameSession: (sessionId, name) => {
       update(sessionId, session => renameSession(session, name));
     },
-    replaceEntries: (sessionId, entries) => {
-      update(sessionId, session => replaceEntries(session, entries));
-    },
     replaceSessions: sessions => {
+      assertSessionsSchema(sessions);
+      const issues = sessionsIssues(sessions);
+      if (issues.length > 0) {
+        throw new SessionError([{ code: 'invalidSession', issues }]);
+      }
       persisted.set([...sessions]);
     },
     updateEntry: (sessionId, entryId, patch) => {
@@ -304,6 +455,19 @@ export function entryFailures(
   entry: SessionEntry,
 ): SessionFailure[] {
   return entryFailuresAgainst(session, entry, session.entries);
+}
+
+/**
+ * Random id for sessions, players and entries. `crypto.randomUUID` needs a
+ * secure context, so plain-HTTP hosting falls back to `getRandomValues` hex.
+ */
+export function newId(): string {
+  if (typeof crypto === 'object' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** Running totals per player id, starting from `startScore`. */
@@ -357,15 +521,6 @@ export function renameSession(session: Session, name: string): Session {
   return { ...session, name };
 }
 
-/** Swaps the whole entry list, e.g. after an undo or an import. */
-export function replaceEntries(
-  session: Session,
-  entries: readonly SessionEntry[],
-): Session {
-  assertValidEntries(session, entries);
-  return { ...session, entries: sortEntries(entries) };
-}
-
 /** Problem list for a whole session; empty when consistent. */
 export function sessionIssues(session: Session): string[] {
   const issues: string[] = [];
@@ -387,7 +542,12 @@ export function sessionIssues(session: Session): string[] {
       `session ${session.id} has ${String(session.uma.length)} uma slots, expected ${String(expected)}`,
     );
   }
+  const entryIds = new Set<string>();
   for (const entry of session.entries) {
+    if (entryIds.has(entry.id)) {
+      issues.push(`session ${session.id} repeats entry id ${entry.id}`);
+    }
+    entryIds.add(entry.id);
     issues.push(...entryFailures(session, entry).map(failureMessage));
   }
   return issues;
@@ -396,6 +556,20 @@ export function sessionIssues(session: Session): string[] {
 /** Points in the riichi-stick pot; validation keeps it non-negative. */
 export function sessionPot(session: Session): number {
   return session.entries.reduce((total, entry) => total + entry.potDelta, 0);
+}
+
+/** Problem list for a stored session list, including repeated session ids. */
+export function sessionsIssues(sessions: readonly Session[]): string[] {
+  const issues: string[] = [];
+  const ids = new Set<string>();
+  for (const session of sessions) {
+    if (ids.has(session.id)) {
+      issues.push(`repeated session id ${session.id}`);
+    }
+    ids.add(session.id);
+    issues.push(...sessionIssues(session));
+  }
+  return issues;
 }
 
 export function updateEntry(
@@ -415,41 +589,96 @@ export function updateEntry(
   return { ...session, entries: sortEntries(entries) };
 }
 
+/**
+ * Schema check at the store boundary. `sessionIssues` guards semantics; a
+ * value the schema refuses would otherwise enter the signal and fail every
+ * debounced flush, so `addSession` and `replaceSessions` reject it first.
+ */
+function assertSessionsSchema(sessions: readonly Session[]): void {
+  const parsed = v.safeParse(sessionsSchema, sessions);
+  if (!parsed.success) {
+    throw new SessionError([
+      { code: 'invalidSession', issues: [v.summarize(parsed.issues)] },
+    ]);
+  }
+}
+
 /** Rejects the candidate list as a whole, so the pot is checked in replay order. */
 function assertValidEntries(
   session: Session,
   entries: readonly SessionEntry[],
 ): void {
-  const failures = entries.flatMap(entry =>
-    entryFailuresAgainst(session, entry, entries),
+  const failures: SessionFailure[] = [];
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    // Id-addressed edits would hit every copy at once, so a repeated id is
+    // rejected here instead of being quarantined at the next load.
+    if (ids.has(entry.id)) {
+      failures.push({ code: 'duplicateEntryId', entryId: entry.id });
+    }
+    ids.add(entry.id);
+  }
+  failures.push(
+    ...entries.flatMap(entry => entryFailuresAgainst(session, entry, entries)),
   );
   if (failures.length > 0) {
     throw new SessionError(failures);
   }
 }
 
-/** Replay order of the pot: ascending `createdAt`, then id for same-time entries. */
+/**
+ * A sessions payload this build cannot load (unreadable, newer version or
+ * schema-mismatching) never reaches `dropInvalidSessions`, because `loadStored`
+ * already fell back to an empty list. Copies the raw stored text to the dropped
+ * key before the store's first write can overwrite it, so the data survives.
+ */
+function backupRejectedPayload(options: StorageOptions): void {
+  const inspection = inspectStored(
+    SESSIONS_STORAGE_NAME,
+    sessionsSchema,
+    options,
+  );
+  if (inspection.state !== 'rejected') {
+    return;
+  }
+  const backedUp = copyStoredRaw(
+    SESSIONS_STORAGE_NAME,
+    DROPPED_SESSIONS_STORAGE_NAME,
+    options,
+  );
+  console.warn(
+    `[sessions] stored sessions cannot be loaded (${inspection.reason}); ${backedUp ? `raw copy kept in ${storageKey(DROPPED_SESSIONS_STORAGE_NAME)}` : 'the raw backup copy failed'}`,
+  );
+}
+
+/** Entry order: ascending `createdAt`, then id for same-time entries. */
 function compareEntries(a: SessionEntry, b: SessionEntry): number {
   return a.createdAt - b.createdAt || a.id.localeCompare(b.id);
 }
 
 /**
- * Drops stored sessions that fail `sessionIssues`; their entries would silently
- * lose deltas of players the session no longer holds. The dropped payload is
- * copied to its own key before the active list is rewritten, so a user can
- * still recover it from storage.
+ * Drops stored sessions that fail `sessionIssues` or repeat an id already
+ * kept; their entries would silently lose deltas of players the session no
+ * longer holds, and id-addressed edits would hit every copy at once. The
+ * dropped payload is copied to its own key before the active list is
+ * rewritten, so a user can still recover it from storage. The dropped key
+ * holds only the latest run: each load overwrites the previous backup,
+ * including the raw copy saved by `backupRejectedPayload`.
  */
 function dropInvalidSessions(
   persisted: PersistentSignal<Session[]>,
   options: StorageOptions,
 ): void {
+  backupRejectedPayload(options);
   const loaded = persisted.value();
   const valid: Session[] = [];
   const dropped: Session[] = [];
+  const ids = new Set<string>();
   for (const session of loaded) {
-    if (sessionIssues(session).length > 0) {
+    if (sessionIssues(session).length > 0 || ids.has(session.id)) {
       dropped.push(session);
     } else {
+      ids.add(session.id);
       valid.push(session);
     }
   }
@@ -516,8 +745,14 @@ function entryFailuresAgainst(
 /** English log text of one failure; user-facing copy lives in the game page. */
 function failureMessage(failure: SessionFailure): string {
   switch (failure.code) {
+    case 'duplicateEntryId':
+      return `repeated entry id: ${failure.entryId}`;
+    case 'duplicateSessionId':
+      return `session id already stored: ${failure.sessionId}`;
     case 'entryNotFound':
       return `entry not found: ${failure.entryId}`;
+    case 'invalidSession':
+      return `session rejected by validation: ${failure.issues.join('; ')}`;
     case 'nonZeroSum':
       return `entry ${failure.entryId} deltas and pot delta sum to ${String(failure.sum)}, expected 0`;
     case 'playerCount':
@@ -535,10 +770,6 @@ function failureMessage(failure: SessionFailure): string {
   }
 }
 
-function newId(): string {
-  return crypto.randomUUID();
-}
-
 /** Pot after replaying every entry that precedes `entry`; the entry itself is skipped by id. */
 function potBefore(
   entries: readonly SessionEntry[],
@@ -553,9 +784,9 @@ function potBefore(
   return pot;
 }
 
-/** Ascending `createdAt`; the stable sort keeps insertion order for ties. */
+/** Single entry ordering, shared by display and pot replay (see `compareEntries`). */
 function sortEntries(entries: readonly SessionEntry[]): SessionEntry[] {
-  return entries.toSorted((a, b) => a.createdAt - b.createdAt);
+  return entries.toSorted(compareEntries);
 }
 
 let shared: SessionsStore | undefined;

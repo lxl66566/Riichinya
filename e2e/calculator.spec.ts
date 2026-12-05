@@ -240,6 +240,29 @@ test('switches between interpretations of the same hand', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('updates yaku names after a live language switch', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, PINFU_KEYS);
+  await choose(page, '自风', '南');
+  await choose(page, '和了方法', '自摸');
+
+  const zhYaku = yakuPanel(page);
+  await expect(zhYaku).toContainText('门前清自摸和');
+
+  // The header switch keeps the calculator mounted, so the yaku badges must
+  // re-render without a remount.
+  await page.getByRole('button', { name: '日本語' }).click();
+  const jaYaku = page.getByRole('region', { name: '役とドラ' });
+  await expect(jaYaku).toContainText('門前清自摸和');
+  await expect(jaYaku).not.toContainText('门前清自摸和');
+
+  // Back to Chinese for the steps after this spec within the same flow.
+  await page.getByRole('button', { name: '中文' }).click();
+  await expect(zhYaku).toContainText('门前清自摸和');
+
+  expectNoPageErrors(errors);
+});
+
 test('records the scored hand into a session', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');

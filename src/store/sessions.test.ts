@@ -1,22 +1,24 @@
 import * as v from 'valibot';
 import { describe, expect, it, vi } from 'vitest';
 
+import { YAKU_META } from '../core/yaku-catalog';
 import { FakeStorage } from './fake-storage';
-import { loadStored, saveStored } from './persistence';
+import { loadStored, saveStored, storageKey } from './persistence';
 import {
   addEntry,
   computeStandings,
   createSession,
   createSessionsStore,
   deleteEntry,
+  DETAIL_YAKU_IDS,
   DROPPED_SESSIONS_STORAGE_NAME,
   type EntryKind,
   entryFailures,
+  newId,
   playerTotals,
   rankPlayers,
   renamePlayer,
   renameSession,
-  replaceEntries,
   type Session,
   type SessionEntry,
   SessionError,
@@ -212,7 +214,7 @@ describe('entry guards', () => {
     ]);
   });
 
-  it('sorts entries by createdAt and keeps insertion order for ties', () => {
+  it('sorts entries by createdAt and breaks ties by id', () => {
     const session = yonmaSession();
     const later = seatEntry(
       session,
@@ -220,17 +222,19 @@ describe('entry guards', () => {
       [1500, -1500, 0, 0],
       CREATED_AT + 20,
     );
-    const earlier = seatEntry(
-      session,
-      'draw',
-      [1000, -1000, 0, 0],
-      CREATED_AT + 10,
-    );
-    const tied = seatEntry(session, 'draw', [500, -500, 0, 0], CREATED_AT + 10);
+    const earlier = {
+      ...seatEntry(session, 'draw', [1000, -1000, 0, 0], CREATED_AT + 10),
+      id: 'entry-a',
+    };
+    const tied = {
+      ...seatEntry(session, 'draw', [500, -500, 0, 0], CREATED_AT + 10),
+      id: 'entry-b',
+    };
 
+    // Insertion order opposes the id order, so the tiebreak is what sorts them.
     const withEntries = addEntry(
-      addEntry(addEntry(session, later), earlier),
-      tied,
+      addEntry(addEntry(session, later), tied),
+      earlier,
     );
     expect(withEntries.entries.map(entry => entry.id)).toEqual([
       earlier.id,
@@ -278,7 +282,6 @@ describe('riichi pot', () => {
     expect(() => addEntry(declared, overdraw)).toThrow(
       /takes 2000 from a pot of 1000/,
     );
-    expect(() => replaceEntries(declared, [overdraw])).toThrow(SessionError);
     expect(entryFailures(declared, overdraw)).toEqual([
       { amount: 2000, code: 'potUnderflow', entryId: overdraw.id, pot: 1000 },
     ]);
@@ -321,6 +324,120 @@ describe('riichi pot', () => {
     expect(parsed[0]?.entries[0]?.potDelta).toBe(0);
     expect(sessionIssues(parsed[0] ?? session)).toEqual([]);
   });
+
+  it('round-trips a hand entry detail through the schema', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(
+      session,
+      'hand',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    const withDetail: SessionEntry = {
+      ...entry,
+      detail: {
+        fu: 40,
+        han: 1,
+        honba: 0,
+        points: 1300,
+        roundWind: 'east',
+        source: 'calculator',
+        winMethod: 'ron',
+        yaku: ['riichi'],
+      },
+    };
+
+    const parsed = v.parse(sessionsSchema, [
+      { ...session, entries: [withDetail] },
+    ]);
+    expect(parsed[0]?.entries[0]?.detail).toEqual(withDetail.detail);
+  });
+
+  it('accepts a stored detail for every yaku the catalog knows', () => {
+    expect([...DETAIL_YAKU_IDS].toSorted()).toEqual(
+      Object.keys(YAKU_META).toSorted(),
+    );
+  });
+
+  it('accepts a quick detail with both fu and han or with neither', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(
+      session,
+      'hand',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    const withBoth: SessionEntry = {
+      ...entry,
+      detail: {
+        fu: 30,
+        han: 3,
+        honba: 0,
+        roundText: '東1局',
+        source: 'quick',
+        winMethod: 'ron',
+        winnerIsDealer: false,
+      },
+    };
+    const withNeither: SessionEntry = {
+      ...entry,
+      detail: {
+        honba: 0,
+        roundText: '東1局',
+        source: 'quick',
+        winMethod: 'ron',
+        winnerIsDealer: false,
+      },
+    };
+
+    expect(
+      v.safeParse(sessionsSchema, [{ ...session, entries: [withBoth] }])
+        .success,
+    ).toBe(true);
+    expect(
+      v.safeParse(sessionsSchema, [{ ...session, entries: [withNeither] }])
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects a quick detail that carries only fu or only han', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(
+      session,
+      'hand',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    const fuOnly: SessionEntry = {
+      ...entry,
+      detail: {
+        fu: 30,
+        honba: 0,
+        roundText: '東1局',
+        source: 'quick',
+        winMethod: 'ron',
+        winnerIsDealer: false,
+      },
+    };
+    const hanOnly: SessionEntry = {
+      ...entry,
+      detail: {
+        han: 3,
+        honba: 0,
+        roundText: '東1局',
+        source: 'quick',
+        winMethod: 'ron',
+        winnerIsDealer: false,
+      },
+    };
+
+    expect(
+      v.safeParse(sessionsSchema, [{ ...session, entries: [fuOnly] }]).success,
+    ).toBe(false);
+    expect(
+      v.safeParse(sessionsSchema, [{ ...session, entries: [hanOnly] }]).success,
+    ).toBe(false);
+  });
 });
 
 describe('session edits', () => {
@@ -347,7 +464,7 @@ describe('session edits', () => {
       [2000, -2000, 0, 0],
       CREATED_AT + 20,
     );
-    const withEntries = replaceEntries(session, [first, second]);
+    const withEntries = addEntry(addEntry(session, first), second);
 
     const updated = updateEntry(withEntries, second.id, {
       createdAt: CREATED_AT,
@@ -505,5 +622,191 @@ describe('stored sessions', () => {
     expect(stored.map(session => session.id)).toEqual([valid.id]);
     store.dispose();
     vi.restoreAllMocks();
+  });
+
+  it('flags repeated entry ids, which id-addressed edits would hit together', () => {
+    const session = yonmaSession();
+    const first = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 10,
+    );
+    const repeated: SessionEntry = {
+      ...seatEntry(session, 'draw', [500, -500, 0, 0], CREATED_AT + 20),
+      id: first.id,
+    };
+
+    expect(sessionIssues({ ...session, entries: [first, repeated] })).toEqual([
+      `session ${session.id} repeats entry id ${first.id}`,
+    ]);
+  });
+
+  it('drops a stored session that repeats an id already kept', () => {
+    const storage = new FakeStorage();
+    const original = yonmaSession();
+    const repeated: Session = { ...yonmaSession(), id: original.id };
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [original, repeated], {
+      storage,
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const store = createSessionsStore(storage);
+    expect(store.value().map(session => session.id)).toEqual([original.id]);
+    const backup = loadStored(
+      DROPPED_SESSIONS_STORAGE_NAME,
+      sessionsSchema,
+      [],
+      { storage },
+    );
+    expect(backup.map(session => session.id)).toEqual([repeated.id]);
+
+    store.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it('backs up an unloadable stored payload before the first write overwrites it', () => {
+    const storage = new FakeStorage();
+    const raw = JSON.stringify({ data: [{ id: 1 }], version: 1 });
+    storage.setItem(storageKey(SESSIONS_STORAGE_NAME), raw);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const store = createSessionsStore(storage);
+    expect(store.value()).toEqual([]);
+    expect(storage.getItem(storageKey(DROPPED_SESSIONS_STORAGE_NAME))).toBe(
+      raw,
+    );
+
+    // The first mutation overwrites the sessions key; the raw copy survives.
+    store.addSession(yonmaSession());
+    store.flush();
+    expect(storage.getItem(storageKey(SESSIONS_STORAGE_NAME))).not.toBe(raw);
+    expect(storage.getItem(storageKey(DROPPED_SESSIONS_STORAGE_NAME))).toBe(
+      raw,
+    );
+
+    store.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it('rejects a session that fails sessionIssues instead of persisting it', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const invalid: Session = { ...yonmaSession(), uma: [15, 5, -5] };
+
+    expect(() => {
+      store.addSession(invalid);
+    }).toThrow(SessionError);
+    expect(store.value()).toEqual([]);
+    store.flush();
+    expect(
+      loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], { storage }),
+    ).toEqual([]);
+
+    store.dispose();
+  });
+
+  it('rejects a session whose id is already stored', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const session = yonmaSession();
+    store.addSession(session);
+
+    expect(() => {
+      store.addSession(session);
+    }).toThrow(SessionError);
+    expect(store.value()).toHaveLength(1);
+
+    store.dispose();
+  });
+
+  it('rejects an entry whose id repeats one already stored', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const session = yonmaSession();
+    store.addSession(session);
+    const entry = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+
+    store.addEntry(session.id, entry);
+    expect(() => {
+      store.addEntry(session.id, { ...entry, createdAt: CREATED_AT + 2 });
+    }).toThrow(SessionError);
+    expect(store.value()[0]?.entries).toHaveLength(1);
+
+    store.dispose();
+  });
+
+  it('rejects a store write whose fields fail the schema', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const fractional: Session = { ...yonmaSession(), startScore: 25000.5 };
+
+    expect(() => {
+      store.addSession(fractional);
+    }).toThrow(SessionError);
+    expect(() => {
+      store.replaceSessions([fractional]);
+    }).toThrow(SessionError);
+    expect(store.value()).toEqual([]);
+    store.flush();
+    expect(
+      loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], { storage }),
+    ).toEqual([]);
+
+    store.dispose();
+  });
+
+  it('rejects a replacement list that fails validation', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const session = yonmaSession();
+
+    expect(() => {
+      store.replaceSessions([session, { ...session, uma: [] }]);
+    }).toThrow(SessionError);
+    expect(() => {
+      store.replaceSessions([session, session]);
+    }).toThrow(SessionError);
+    expect(store.value()).toEqual([]);
+
+    store.dispose();
+  });
+
+  it('refuses score fields that are not safe integers', () => {
+    const session = yonmaSession();
+
+    expect(
+      v.safeParse(sessionsSchema, [
+        { ...session, startScore: Number.POSITIVE_INFINITY },
+      ]).success,
+    ).toBe(false);
+    expect(
+      v.safeParse(sessionsSchema, [{ ...session, returnScore: 25000.5 }])
+        .success,
+    ).toBe(false);
+  });
+
+  it('falls back to getRandomValues when randomUUID is unavailable', () => {
+    let counter = 0;
+    vi.stubGlobal('crypto', {
+      getRandomValues: (array: Uint8Array): Uint8Array => {
+        counter += 1;
+        array.fill(counter);
+        return array;
+      },
+    });
+    const fallbackFirst = newId();
+    const fallbackSecond = newId();
+    vi.unstubAllGlobals();
+
+    expect(fallbackFirst).toMatch(/^[0-9a-f]{32}$/);
+    expect(fallbackSecond).toMatch(/^[0-9a-f]{32}$/);
+    expect(fallbackFirst).not.toBe(fallbackSecond);
+    expect(newId()).not.toBe(newId());
   });
 });

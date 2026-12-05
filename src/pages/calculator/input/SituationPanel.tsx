@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from 'solid-js';
+import { createMemo, For, Show, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import NumberStepper from '../../../components/ui/NumberStepper';
@@ -61,8 +61,9 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
-  const optionState = (key: SituationOption) =>
-    situationOptionStates(props.value)[key];
+  // One map for every chip and hint so the factory runs once per hand change.
+  const states = createMemo(() => situationOptionStates(props.value));
+  const optionState = (key: SituationOption) => states()[key];
   const blocked = (key: SituationOption, active: boolean): boolean =>
     (props.disabled ?? false) || (optionState(key).disabled && !active);
   const hintText = (hint: SituationHint): string =>
@@ -77,7 +78,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
   const hints = (): string[] =>
     [
       ...new Set(
-        Object.values(situationOptionStates(props.value))
+        Object.values(states())
           .map(state => (state.disabled ? state.hint : undefined))
           .filter((hint): hint is SituationHint => hint !== undefined),
       ),
@@ -263,7 +264,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         </p>
       </Show>
 
-      <details class="calc-situation-more">
+      <details>
         <summary class="cursor-pointer text-xs font-semibold text-[var(--text-muted)]">
           {t().situationSpecial} / {t().situationYakuman}
         </summary>

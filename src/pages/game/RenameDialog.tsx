@@ -1,7 +1,8 @@
-import { Show, createSignal, type JSX } from 'solid-js';
+import { Show, createEffect, createSignal, type JSX } from 'solid-js';
 
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
+import { useMessages } from '../../i18n/use-messages';
 import { TextField } from './Fields';
 
 export interface RenameDialogProps {
@@ -17,13 +18,21 @@ export interface RenameDialogProps {
 
 /** Renames a session or one of its players. */
 function RenameDialog(props: RenameDialogProps): JSX.Element {
+  const t = useMessages();
   const [name, setName] = createSignal(props.initialName);
   const [error, setError] = createSignal('');
+
+  // A store rejection describes the input as it was submitted; any later
+  // edit makes it stale.
+  createEffect(() => {
+    name();
+    setError('');
+  });
 
   const submit = () => {
     const next = name().trim();
     if (next === '') {
-      setError(`请填写${props.label}`);
+      setError(t().fillInField(props.label));
       return;
     }
     const failure = props.onRename(next);
@@ -39,9 +48,9 @@ function RenameDialog(props: RenameDialogProps): JSX.Element {
       actions={
         <>
           <Button onClick={props.onClose} variant="ghost">
-            取消
+            {t().cancel}
           </Button>
-          <Button onClick={submit}>保存</Button>
+          <Button onClick={submit}>{t().save}</Button>
         </>
       }
       onClose={props.onClose}

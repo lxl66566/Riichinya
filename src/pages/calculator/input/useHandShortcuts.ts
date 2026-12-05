@@ -27,8 +27,8 @@ const ARROWS: Record<string, number> = {
 /**
  * Desktop keyboard entry: `123m` appends a run, `0p` a red five, Backspace
  * removes the last tile, Delete clears, arrows move focus through the palette.
- * Keys are ignored while a dialog or text field owns focus, so mobile and
- * assistive input keep native behaviour.
+ * Keys are ignored while a dialog is open or a text field owns focus, so
+ * mobile and assistive input keep native behaviour.
  */
 export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   const [buffer, setBuffer] = createSignal('');
@@ -71,7 +71,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
       return;
     }
-    if (ownsFocus(event.target)) {
+    if (ownsFocus(event.target) || anyDialogOpen()) {
       return;
     }
     const key = event.key;
@@ -134,6 +134,11 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
       setHelpOpen(true);
     },
   };
+}
+
+/** True while any modal surface is open, even when focus stays on the body. */
+function anyDialogOpen(): boolean {
+  return document.querySelector('dialog[open], [role="dialog"]') !== null;
 }
 
 function movePaletteFocus(step: number): void {

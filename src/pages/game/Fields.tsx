@@ -29,7 +29,7 @@ export function PointsField(props: PointsFieldProps): JSX.Element {
         autocomplete="off"
         class="game-input"
         inputmode="text"
-        onChange={event => {
+        onInput={event => {
           props.onChange(normalizeIntegerText(event.currentTarget.value));
         }}
         pattern="[+\-]?[0-9]*"
@@ -47,7 +47,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
       <span class="game-field-label">{props.label}</span>
       <input
         class="game-input"
-        onChange={event => {
+        onInput={event => {
           props.onChange(event.currentTarget.value);
         }}
         placeholder={props.placeholder}

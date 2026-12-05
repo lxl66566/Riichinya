@@ -3,6 +3,7 @@ import { For, Show, createMemo, type JSX } from 'solid-js';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { cx } from '../../components/ui/cx';
+import { useMessages } from '../../i18n/use-messages';
 import { type Session } from '../../store/sessions';
 import { boardRows } from './board';
 import { formatPoints, signedPoints } from './deltas';
@@ -18,6 +19,7 @@ export interface ScoreBoardProps {
 }
 
 function ScoreBoard(props: ScoreBoardProps): JSX.Element {
+  const t = useMessages();
   const board = createMemo(() => boardRows(props.session));
   const rows = () => board().rows;
 
@@ -30,7 +32,7 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
         size="sm"
         variant="ghost"
       >
-        立直
+        {t().riichi}
       </Button>
       <Button
         onClick={() => {
@@ -39,7 +41,7 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
         size="sm"
         variant="ghost"
       >
-        改分
+        {t().correctScoreAction}
       </Button>
       <Button
         onClick={() => {
@@ -48,7 +50,7 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
         size="sm"
         variant="ghost"
       >
-        改名
+        {t().renameActionShort}
       </Button>
     </>
   );
@@ -56,48 +58,59 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
   return (
     <section class="game-section">
       <header class="game-section-head">
-        <h2 class="game-section-title">当前分数</h2>
+        <h2 class="game-section-title">{t().currentScores}</h2>
         <span class="game-section-hint">
-          返点 {formatPoints(props.session.returnScore)}
+          {t().returnScoreLabel} {formatPoints(props.session.returnScore)}
         </span>
       </header>
 
       <Show when={!board().full}>
-        <p class="game-warning">
-          当前 {String(rows().length)}/{String(props.session.uma.length)}{' '}
-          人，马点与预计要等满桌后才会显示。
+        <p class="rounded-[var(--radius-md)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-sunken)] px-3 py-2 text-[13px]">
+          {t().boardWaiting(rows().length, props.session.uma.length)}
         </p>
       </Show>
 
-      <div class="game-cards">
+      <div class="grid gap-2 min-[720px]:hidden">
         <For each={rows()}>
           {row => (
             <article
               class={cx(
-                'game-card',
-                row.rank === 1 && 'game-card--first',
-                row.last && 'game-card--last',
+                'flex flex-col gap-1.5 rounded-[var(--radius-md)] border p-3',
+                row.rank === 1
+                  ? 'border-[var(--accent)]'
+                  : 'border-[var(--border)]',
+                row.last
+                  ? 'bg-[var(--surface-sunken)]'
+                  : 'bg-[var(--surface-raised)]',
               )}
             >
-              <div class="game-card-head">
-                <div class="game-card-id">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-2">
                   <Badge tone={row.rank === 1 ? 'accent' : 'neutral'}>
-                    {row.rank}位
+                    {t().rankLabel(row.rank)}
                   </Badge>
-                  <span class="game-card-name">{row.playerName}</span>
+                  <span class="text-[15px] font-semibold wrap-anywhere">
+                    {row.playerName}
+                  </span>
                 </div>
                 <div class="game-actions">{rowActions(row.playerId)}</div>
               </div>
-              <div class="game-card-total">{formatPoints(row.total)}</div>
-              <div class="game-card-meta">
-                <span>返点差 {signedPoints(row.relative)}</span>
+              <div class="text-2xl leading-[1.1] font-bold tabular-nums">
+                {formatPoints(row.total)}
+              </div>
+              <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[var(--text-muted)] tabular-nums">
+                <span>
+                  {t().returnDiffColumn} {signedPoints(row.relative)}
+                </span>
                 <Show when={row.uma !== undefined}>
-                  <span>马点 {signedPoints(row.uma ?? 0)}</span>
+                  <span>
+                    {t().umaLabel} {signedPoints(row.uma ?? 0)}
+                  </span>
                 </Show>
               </div>
               <Show when={row.projected !== undefined}>
-                <div class="game-card-projected">
-                  预计 {signedPoints(row.projected ?? 0)}
+                <div class="text-[13px] tabular-nums">
+                  {t().projectedColumn} {signedPoints(row.projected ?? 0)}
                 </div>
               </Show>
             </article>
@@ -105,19 +118,19 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
         </For>
       </div>
 
-      <div class="game-table-wrap">
-        <table class="game-table">
+      <div class="hidden min-[720px]:block">
+        <table class="w-full border-collapse text-sm tabular-nums [&_td]:border-b [&_td]:border-[var(--border)] [&_td]:p-2 [&_th]:border-b [&_th]:border-[var(--border)] [&_th]:p-2 [&_tr:last-child_td]:border-b-0">
           <thead>
             <tr>
-              <th class="game-col-left">位</th>
-              <th class="game-col-left">玩家</th>
-              <th>点数</th>
-              <th>返点差</th>
+              <th class="text-left">{t().rankColumn}</th>
+              <th class="text-left">{t().playerColumn}</th>
+              <th class="text-right">{t().pointsColumn}</th>
+              <th class="text-right">{t().returnDiffColumn}</th>
               <Show when={board().full}>
-                <th>马点</th>
-                <th>预计</th>
+                <th class="text-right">{t().umaLabel}</th>
+                <th class="text-right">{t().projectedColumn}</th>
               </Show>
-              <th>操作</th>
+              <th class="text-right">{t().actionColumn}</th>
             </tr>
           </thead>
           <tbody>
@@ -129,15 +142,17 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
                     row.last && 'game-row--last',
                   )}
                 >
-                  <td class="game-col-left">{row.rank}位</td>
-                  <td class="game-col-left">{row.playerName}</td>
-                  <td>{formatPoints(row.total)}</td>
-                  <td>{signedPoints(row.relative)}</td>
+                  <td class="text-left">{t().rankLabel(row.rank)}</td>
+                  <td class="text-left">{row.playerName}</td>
+                  <td class="text-right">{formatPoints(row.total)}</td>
+                  <td class="text-right">{signedPoints(row.relative)}</td>
                   <Show when={board().full}>
-                    <td>{signedPoints(row.uma ?? 0)}</td>
-                    <td>{signedPoints(row.projected ?? 0)}</td>
+                    <td class="text-right">{signedPoints(row.uma ?? 0)}</td>
+                    <td class="text-right">
+                      {signedPoints(row.projected ?? 0)}
+                    </td>
                   </Show>
-                  <td>
+                  <td class="text-right">
                     <div class="game-actions">{rowActions(row.playerId)}</div>
                   </td>
                 </tr>

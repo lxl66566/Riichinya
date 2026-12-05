@@ -33,13 +33,11 @@ import {
   tileCounts,
 } from './tiles';
 import type {
-  Direction,
   DoraCount,
   FuEntry,
   HandInput,
   MeldInput,
   Payment,
-  RuleKind,
   RuleOptions,
   ScoreInterpretation,
   ScoreResult,
@@ -111,7 +109,16 @@ export function validateHandInput(input: HandInput): HandValidation {
     ...input.doraIndicators,
     ...input.uraIndicators,
   ];
-  const physicalTiles = declaredTiles.filter(isTile);
+  // 拔北 shares the four physical 北 copies with the hand and the indicators.
+  const kitaInRange =
+    Number.isInteger(input.kita) && input.kita >= 0 && input.kita <= MAX_KITA;
+  if (!kitaInRange) {
+    fail(errors, 'kita-range', { kita: input.kita, max: MAX_KITA });
+  } else if (input.kita > 0 && input.rule !== 'sanma') {
+    fail(errors, 'kita-needs-sanma');
+  }
+  const kitaTiles = kitaInRange ? kitaNorths(input.kita) : [];
+  const physicalTiles = [...declaredTiles.filter(isTile), ...kitaTiles];
 
   // Closed tiles exclude the winning tile, so a kan-free hand holds 14 - 1.
   const capacity =
@@ -143,7 +150,8 @@ export function validateHandInput(input: HandInput): HandValidation {
     });
   }
 
-  // Indicators are separate physical tiles, so they share the four copies.
+  // Indicators and 拔北 are separate physical tiles, so they share the four
+  // copies with the hand.
   for (const [tile, count] of tileCounts(physicalTiles)) {
     if (count > MAX_TILE_COPIES) {
       fail(errors, 'tile-copy-limit', { count, tile });
@@ -175,7 +183,6 @@ export function validateHandInput(input: HandInput): HandValidation {
   if (!Number.isInteger(input.riichiSticks) || input.riichiSticks < 0) {
     fail(errors, 'riichi-stick-invalid', { sticks: input.riichiSticks });
   }
-  validateKita(input, handTiles, errors);
   validateRuleOptions(input.rules, errors);
   validateFlags(input, errors);
   validateWinMethod(input, errors);
@@ -185,12 +192,20 @@ export function validateHandInput(input: HandInput): HandValidation {
   if (input.uraIndicators.length > 0 && !input.riichi && !input.doubleRiichi) {
     fail(warnings, 'ura-needs-riichi');
   }
+  // Ura indicators sit beneath the dora indicators, one per flipped dora.
+  if (input.uraIndicators.length > input.doraIndicators.length) {
+    fail(warnings, 'ura-exceeds-dora', {
+      count: input.uraIndicators.length,
+      max: input.doraIndicators.length,
+    });
+  }
   return { errors, warnings };
 }
 
 /** 表/裏/赤/抜き北, recounted here because the library's dora math is 4p-only. */
 function countHandDora(input: HandInput): DoraCount {
-  const tiles = handTilesOf(input);
+  // A 3z indicator names 4z the dora tile, so extracted 北 count as well.
+  const tiles: Tile[] = [...handTilesOf(input), ...kitaNorths(input.kita)];
   const dora = countDora(input.doraIndicators, tiles, input.rule);
   const isRiichi = input.riichi || input.doubleRiichi;
   const ura = isRiichi ? countDora(input.uraIndicators, tiles, input.rule) : 0;
@@ -235,11 +250,9 @@ function isRunOfThree(tiles: Tile[]): boolean {
   );
 }
 
-/** The seat that discards before `seat`, the only source of a chi. */
-function previousSeat(seat: Direction, rule: RuleKind): Direction {
-  const seats = seatsFor(rule);
-  const index = seats.indexOf(seat);
-  return seats[(index - 1 + seats.length) % seats.length] ?? seat;
+/** The physical 北 tiles a `kita` count set aside; they count as dora tiles. */
+function kitaNorths(count: number): Tile[] {
+  return Array.from<Tile>({ length: count }).fill(NORTH);
 }
 
 function toFuEntry(listing: FuListing): FuEntry {
@@ -257,8 +270,14 @@ function toInterpretation(
     (total, hit) => total + limitMultiplier(hit.limit),
     0,
   );
-  // A yakuman pays a fixed amount, so dora is shown but never added on.
-  const han = yakumanMultiplier > 0 ? yakuHan : yakuHan + dora.total;
+  // A yakuman pays its fixed tier, so neither dora nor the ordinary yaku
+  // beside a yakuman reach the payment; `han` reports the tier alone
+  // (13 × stack), matching the 雀魂 result screen, and `yakuHan` keeps the full
+  // badge total. Payments read `yakumanMultiplier` through `basicPoints`.
+  const han =
+    yakumanMultiplier > 0
+      ? YAKUMAN_HAN * yakumanMultiplier
+      : yakuHan + dora.total;
   const fu = listing.fu;
   const basicPoints = basicPointsFor(han, fu, yakumanMultiplier, input.rules);
   const shared = {
@@ -371,13 +390,14 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
       meld.kind === 'ankan' ||
       meld.kind === 'shouminkan',
   );
+  // An ankan stays closed, so riichi survives beside ankans only.
+  const hasOpenMeld = input.melds.some(meld => meld.kind !== 'ankan');
+  if ((input.riichi || input.doubleRiichi || input.ippatsu) && hasOpenMeld) {
+    fail(errors, 'riichi-needs-closed-hand');
+  }
   // Rinshan draws the replacement tile of a kan, or of a 北 set aside in sanma.
   if (input.rinshan && !hasKan && !(input.rule === 'sanma' && input.kita > 0)) {
     fail(errors, 'rinshan-needs-kan');
-  }
-  // Chankan robs the fourth tile of a shouminkan.
-  if (input.chankan && !input.melds.some(meld => meld.kind === 'shouminkan')) {
-    fail(errors, 'chankan-needs-shouminkan');
   }
   // The last draw is not a discard and not a rinshan draw.
   if (input.haitei && input.houtei) {
@@ -386,12 +406,28 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   if (input.haitei && input.rinshan) {
     fail(errors, 'haitei-rinshan-conflict');
   }
+  // A kan upgrade is not a discard, so chankan cannot win on the last one.
+  if (input.houtei && input.chankan) {
+    fail(errors, 'houtei-chankan-conflict');
+  }
   // Tenhou is the dealer's first draw, chiihou a non-dealer's; neither has honba.
   if (input.tenhou && input.chiihou) {
     fail(errors, 'tenhou-chiihou-conflict');
   }
   if ((input.tenhou || input.chiihou) && input.honba > 0) {
     fail(errors, 'tenhou-honba-conflict');
+  }
+  // The first draw happens before any call, so no meld of any kind can exist.
+  if ((input.tenhou || input.chiihou) && input.melds.length > 0) {
+    fail(errors, 'tenhou-meld-conflict');
+  }
+  // The first tile comes from the wall, never a kan replacement tile.
+  if ((input.tenhou || input.chiihou) && input.rinshan) {
+    fail(errors, 'tenhou-rinshan-conflict');
+  }
+  // The first tile of the wall is never its last.
+  if ((input.tenhou || input.chiihou) && input.haitei) {
+    fail(errors, 'tenhou-haitei-conflict');
   }
   if ((input.tenhou || input.chiihou) && (input.riichi || input.doubleRiichi)) {
     fail(errors, 'tenhou-riichi-conflict');
@@ -403,28 +439,11 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   if (input.ippatsu && !input.riichi && !input.doubleRiichi) {
     fail(errors, 'ippatsu-needs-riichi');
   }
-}
-
-/** 北 set aside as kita and 北 held as tiles share the same four copies. */
-function validateKita(
-  input: HandInput,
-  handTiles: Tile[],
-  errors: HandValidationIssue[],
-): void {
-  if (
-    !Number.isInteger(input.kita) ||
-    input.kita < 0 ||
-    input.kita > MAX_KITA
-  ) {
-    fail(errors, 'kita-range', { kita: input.kita, max: MAX_KITA });
-    return;
-  }
-  if (input.kita > 0 && input.rule !== 'sanma') {
-    fail(errors, 'kita-needs-sanma');
-  }
-  const held = tileCounts(handTiles).get(NORTH) ?? 0;
-  if (input.kita + held > MAX_TILE_COPIES) {
-    fail(errors, 'kita-copy-limit', { count: input.kita + held });
+  // 一発 spans the draws of the riichi turn; extracting a 北 ends it. The
+  // winner's own ankan does not, because the library keeps an ankan hand
+  // closed and grants ippatsu on any closed hand.
+  if (input.ippatsu && input.kita > 0) {
+    fail(errors, 'ippatsu-kita-conflict');
   }
 }
 
@@ -473,9 +492,13 @@ function validateMeld(
       seat: meld.from,
     });
   } else if (meld.kind === 'chi') {
-    // A chi calls the discard the previous seat just made.
-    const kamicha = previousSeat(input.seatWind, input.rule);
-    if (meld.from !== kamicha) {
+    // A chi calls the discard the previous seat just made. `at` wraps, so the
+    // discarder before the first seat is the last seat. A seat outside the
+    // rule has no previous seat and is already reported as its own problem.
+    const seats = seatsFor(input.rule);
+    const seatIndex = seats.indexOf(input.seatWind);
+    const kamicha = seatIndex === -1 ? undefined : seats.at(seatIndex - 1);
+    if (kamicha !== undefined && meld.from !== kamicha) {
       fail(errors, 'chi-wrong-caller', {
         from: meld.from,
         kamicha,

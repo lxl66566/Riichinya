@@ -38,6 +38,8 @@ export interface PersistentSignal<T> {
   dispose(): void;
   /** Writes a pending value immediately; false when storage rejected it. */
   flush(): boolean;
+  /** True while the last flushed write was rejected; clears on the next success. */
+  readonly lastWriteFailed: Accessor<boolean>;
   set(next: ((previous: T) => T) | T): void;
   readonly value: Accessor<T>;
 }
@@ -61,6 +63,44 @@ interface Envelope {
 
 const warnedReasons = new Set<string>();
 
+/** Outcome of inspecting a stored value without falling back. */
+export type StoredInspection<T> =
+  | { reason: string; state: 'rejected' }
+  | { state: 'loaded'; value: T }
+  | { state: 'missing' };
+
+/**
+ * Copies the raw stored text of one namespaced key to another, unchanged;
+ * false when the source is absent or the backend rejects the copy. Lets a
+ * caller keep a verbatim copy of a payload it cannot load before overwriting
+ * the source.
+ */
+export function copyStoredRaw(
+  source: string,
+  target: string,
+  options: StorageOptions = {},
+): boolean {
+  const storage = resolveStorage(options);
+  if (!storage) {
+    return false;
+  }
+  let raw: null | string;
+  try {
+    raw = storage.getItem(storageKey(source));
+  } catch {
+    return false;
+  }
+  if (raw === null) {
+    return false;
+  }
+  try {
+    storage.setItem(storageKey(target), raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Loads a value once and keeps a signal that mirrors it back to storage.
  * Writes coalesce over `debounceMs`, so dragging a stepper produces one write.
@@ -74,6 +114,7 @@ export function createPersistentSignal<T>(
   const debounceMs = options.debounceMs ?? SAVE_DEBOUNCE_MS;
   const initial = loadStored(name, schema, fallback, options);
   const [value, setValue] = createSignal(initial);
+  const [writeFailed, setWriteFailed] = createSignal(false);
   let pending: undefined | { value: T };
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -83,11 +124,17 @@ export function createPersistentSignal<T>(
       timer = undefined;
     }
     const next = pending;
-    pending = undefined;
     if (!next) {
       return true;
     }
-    return saveStored(name, schema, next.value, options);
+    const ok = saveStored(name, schema, next.value, options);
+    setWriteFailed(!ok);
+    // A rejected write stays pending, so the next flush retries it instead of
+    // silently dropping the value while storage keeps the previous one.
+    if (ok) {
+      pending = undefined;
+    }
+    return ok;
   };
 
   const set = (next: ((previous: T) => T) | T): void => {
@@ -121,9 +168,59 @@ export function createPersistentSignal<T>(
       }
     },
     flush,
+    lastWriteFailed: writeFailed,
     set,
     value,
   };
+}
+
+/** Reads a stored value and reports whether this build could load it. */
+export function inspectStored<T>(
+  name: string,
+  schema: PayloadSchema<T>,
+  options: LoadOptions = {},
+): StoredInspection<T> {
+  const storage = resolveStorage(options);
+  if (!storage) {
+    return { state: 'missing' };
+  }
+  let raw: null | string;
+  try {
+    raw = storage.getItem(storageKey(name));
+  } catch {
+    return { state: 'missing' };
+  }
+  if (raw === null) {
+    return { state: 'missing' };
+  }
+  const envelope = readEnvelope(raw);
+  if (!envelope) {
+    return { reason: 'stored JSON is unreadable', state: 'rejected' };
+  }
+  if (envelope.version > STORAGE_VERSION) {
+    return {
+      reason: 'stored data comes from a newer version',
+      state: 'rejected',
+    };
+  }
+  let data = envelope.data;
+  if (envelope.version < STORAGE_VERSION) {
+    if (!options.migrate) {
+      return {
+        reason: `no migration from version ${String(envelope.version)}`,
+        state: 'rejected',
+      };
+    }
+    data = options.migrate(data, envelope.version);
+  }
+  const parsed = v.safeParse(schema, data);
+  if (!parsed.success) {
+    return {
+      reason: 'stored data does not match the schema',
+      state: 'rejected',
+    };
+  }
+  return { state: 'loaded', value: parsed.output };
 }
 
 /** Reads and validates one namespaced value, falling back on any problem. */
@@ -133,42 +230,14 @@ export function loadStored<T>(
   fallback: T,
   options: LoadOptions = {},
 ): T {
-  const storage = resolveStorage(options);
-  if (!storage) {
-    return fallback;
+  const inspection = inspectStored(name, schema, options);
+  if (inspection.state === 'loaded') {
+    return inspection.value;
   }
-  let raw: null | string;
-  try {
-    raw = storage.getItem(storageKey(name));
-  } catch {
-    return fallback;
+  if (inspection.state === 'rejected') {
+    warnOnce(name, inspection.reason);
   }
-  if (raw === null) {
-    return fallback;
-  }
-  const envelope = readEnvelope(raw);
-  if (!envelope) {
-    warnOnce(name, 'stored JSON is unreadable');
-    return fallback;
-  }
-  if (envelope.version > STORAGE_VERSION) {
-    warnOnce(name, 'stored data comes from a newer version');
-    return fallback;
-  }
-  let data = envelope.data;
-  if (envelope.version < STORAGE_VERSION) {
-    if (!options.migrate) {
-      warnOnce(name, `no migration from version ${String(envelope.version)}`);
-      return fallback;
-    }
-    data = options.migrate(data, envelope.version);
-  }
-  const parsed = v.safeParse(schema, data);
-  if (!parsed.success) {
-    warnOnce(name, 'stored data does not match the schema');
-    return fallback;
-  }
-  return parsed.output;
+  return fallback;
 }
 
 /** Validates and writes one namespaced value; returns false when it was rejected. */
@@ -185,11 +254,13 @@ export function saveStored<T>(
   }
   const storage = resolveStorage(options);
   if (!storage) {
+    warnOnce(name, 'storage is unavailable');
     return false;
   }
   const envelope: Envelope = { data: parsed.output, version: STORAGE_VERSION };
   try {
     storage.setItem(storageKey(name), JSON.stringify(envelope));
+    clearWarnedReasons(name);
     return true;
   } catch {
     warnOnce(name, 'storage rejected the write');
@@ -202,6 +273,19 @@ export function storageKey(
   version: number = STORAGE_VERSION,
 ): string {
   return `${STORAGE_PREFIX}:${name}:v${String(version)}`;
+}
+
+/**
+ * A successful write means the storage works again, so the reasons of this key
+ * are forgotten and recurring failures warn again instead of staying hidden.
+ */
+function clearWarnedReasons(name: string): void {
+  const prefix = `${name}:`;
+  for (const id of warnedReasons) {
+    if (id.startsWith(prefix)) {
+      warnedReasons.delete(id);
+    }
+  }
 }
 
 function readEnvelope(raw: string): Envelope | undefined {

@@ -2,8 +2,8 @@
  * Quick-hand arithmetic for the scorekeeper. Base points, limit tiers, rounding,
  * honba and the riichi stick pot all come from the scoring engine; this module
  * maps session seat indices onto engine seats and converts the engine's
- * direction-keyed deltas back into `Session.players` order. Labels stay here
- * because the engine has no notion of round markers.
+ * direction-keyed deltas back into `Session.players` order. Hand details stay
+ * here because the engine has no notion of round markers.
  */
 import {
   applyPayment,
@@ -23,7 +23,7 @@ import type {
   ScoreInterpretation,
   WinMethod,
 } from '../../core/types';
-import { RIICHI_STICK_VALUE } from '../../store/sessions';
+import { RIICHI_STICK_VALUE, type QuickHandDetail } from '../../store/sessions';
 
 /** 13 han is one yakuman and 26 is two; the quick table tops out there. */
 export const MAX_QUICK_HAN = YAKUMAN_HAN * 2;
@@ -59,6 +59,12 @@ export interface ManualPaymentInput {
   winnerSeat: number;
 }
 
+/** Input problem the quick-hand form reports to the UI in its own language. */
+export type QuickHandIssue =
+  | { code: 'noPayment' }
+  | { code: 'paymentNegative' }
+  | { code: 'potShort'; need: number; pot: number };
+
 export interface RonPaymentInput extends HanFuBase {
   discarderSeat: number;
   winMethod: 'ron';
@@ -68,34 +74,38 @@ export interface TsumoPaymentInput extends HanFuBase {
   winMethod: 'tsumo';
 }
 
+/** Carries a typed `issue` so the dialog can render localized copy. */
+export class QuickHandError extends Error {
+  readonly issue: QuickHandIssue;
+
+  constructor(issue: QuickHandIssue) {
+    super(`quick hand rejected: ${JSON.stringify(issue)}`);
+    this.issue = issue;
+    this.name = 'QuickHandError';
+  }
+}
+
 /** Rejects a stick count the pot cannot pay; the hand entry credits them back. */
 export function assertPotCovers(riichiSticks: number, pot: number): void {
   assertCount(riichiSticks, 'riichiSticks');
   const needed = riichiSticks * RIICHI_STICK_VALUE;
   if (needed > pot) {
-    throw new RangeError(
-      `供托不足：需取走 ${String(needed)} 点，当前供托 ${String(pot)} 点`,
-    );
+    throw new QuickHandError({ code: 'potShort', need: needed, pot });
   }
 }
 
-/** Audit label, e.g. `東1局 荣和 30符3翻` or `亲家自摸 40符4翻 2本場`. */
-export function handLabel(input: HandLabelInput): string {
-  const round = input.round?.trim() ?? '';
-  const win =
-    input.winMethod === 'ron'
-      ? '荣和'
-      : input.winnerSeat === input.dealerSeat
-        ? '亲家自摸'
-        : '闲家自摸';
-  const parts = [round, win];
-  if (input.fu !== undefined && input.han !== undefined) {
-    parts.push(`${String(input.fu)}符${String(input.han)}翻`);
-  }
-  if (input.honba > 0) {
-    parts.push(`${String(input.honba)}本場`);
-  }
-  return parts.filter(part => part !== '').join(' ');
+/** Structured record of the same hand, so the log can render it per locale. */
+export function handDetail(input: HandLabelInput): QuickHandDetail {
+  return {
+    honba: input.honba,
+    roundText: input.round?.trim() ?? '',
+    source: 'quick',
+    winMethod: input.winMethod,
+    winnerIsDealer: input.winnerSeat === input.dealerSeat,
+    ...(input.fu !== undefined && input.han !== undefined
+      ? { fu: input.fu, han: input.han }
+      : {}),
+  };
 }
 
 /** Deltas from the han/fu table, including honba and the riichi stick pot. */
@@ -215,7 +225,7 @@ function assertManualInput(input: ManualPaymentInput): void {
   let received = 0;
   for (const [seat, payment] of input.payments.entries()) {
     if (!Number.isInteger(payment) || payment < 0) {
-      throw new RangeError(`payment out of range: ${String(payment)}`);
+      throw new QuickHandError({ code: 'paymentNegative' });
     }
     if (seat === input.winnerSeat) {
       if (payment !== 0) {
@@ -226,7 +236,7 @@ function assertManualInput(input: ManualPaymentInput): void {
     received += payment;
   }
   if (received === 0) {
-    throw new RangeError('enter at least one payment');
+    throw new QuickHandError({ code: 'noPayment' });
   }
 }
 

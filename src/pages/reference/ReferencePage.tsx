@@ -1,5 +1,9 @@
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 
+import { cx } from '../../components/ui/cx';
+import SegmentedControl, {
+  type SegmentedOption,
+} from '../../components/ui/SegmentedControl';
 import { FU_SECTIONS } from '../../core/fu-table';
 import {
   buildFuScoreRows,
@@ -8,16 +12,16 @@ import {
   type ScoreAmounts,
   type ScoreCell,
   type TierScoreRow,
-  TIER_LABELS,
 } from '../../core/score-table';
 import type { WinMethod } from '../../core/types';
 import {
   YAKU_GROUPS,
-  YAKU_GROUP_LABELS,
   YAKU_ROWS,
   type YakuRow,
   yakuMeta,
 } from '../../core/yaku-catalog';
+import { limitLabel, winMethodLabel } from '../../i18n/terms';
+import { useLocale, useMessages } from '../../i18n/use-messages';
 import { limitToneClass } from '../calculator/result/limit';
 
 import './reference.css';
@@ -27,29 +31,6 @@ const HAN_COLUMNS: readonly number[] = [1, 2, 3, 4];
 const WIDE_SCREEN = '(width >= 48rem)';
 
 type PanelId = 'fu' | 'sanma' | 'score' | 'yaku';
-
-const PANELS: readonly { id: PanelId; label: string }[] = [
-  { id: 'score', label: '点数表' },
-  { id: 'fu', label: '符' },
-  { id: 'yaku', label: '役种表' },
-  { id: 'sanma', label: '三麻差异' },
-];
-
-interface SegmentOption<T extends string> {
-  label: string;
-  value: T;
-}
-
-/** Short bullets for the rule differences that change a 三麻 score. */
-const SANMA_NOTES: readonly { term: string; value: string }[] = [
-  { term: '牌数', value: '108张（无2m-8m）' },
-  { term: '吃', value: '无吃' },
-  { term: '拔北', value: '计宝牌，本身无役' },
-  { term: '自摸', value: '两家支付（亲2:子1 每份）' },
-  { term: '本场', value: '荣和 +200' },
-  { term: '三槓子', value: '2番' },
-  { term: '双倍役满', value: '国士・四暗刻・大四喜・纯正九莲' },
-];
 
 /** Payment to show for one score; tsumo on a non-dealer splits dealer/child. */
 function amountText(
@@ -74,7 +55,16 @@ function hanText(value: null | number): string {
   return value === null ? '—' : String(value);
 }
 
+/** Panels below the wide-screen mark swap through display utilities; `ref-panel` stays as the print-sheet hook. */
+const panelClass = (active: boolean): string =>
+  cx(
+    'ref-panel scroll-mt-[72px] md:block min-[720px]:scroll-mt-[calc(var(--header-h)+72px)]',
+    active ? 'block' : 'hidden',
+  );
+
 function ReferencePage(): JSX.Element {
+  const t = useMessages();
+  const locale = useLocale();
   const [panel, setPanel] = createSignal<PanelId>('score');
   const [dealer, setDealer] = createSignal(false);
   const [winMethod, setWinMethod] = createSignal<WinMethod>('ron');
@@ -82,6 +72,25 @@ function ReferencePage(): JSX.Element {
 
   const fuRows = buildFuScoreRows();
   const tierRows = buildTierScoreRows();
+
+  const panels = createMemo<readonly SegmentedOption<PanelId>[]>(() => [
+    { label: t().refPanelScore, value: 'score' },
+    { label: t().refPanelFu, value: 'fu' },
+    { label: t().refPanelYaku, value: 'yaku' },
+    { label: t().refPanelSanma, value: 'sanma' },
+  ]);
+  const dealerOptions = createMemo<
+    readonly SegmentedOption<'child' | 'dealer'>[]
+  >(() => [
+    { label: t().childShort, value: 'child' },
+    { label: t().dealerShort, value: 'dealer' },
+  ]);
+  const methodOptions = createMemo<readonly SegmentedOption<WinMethod>[]>(
+    () => [
+      { label: winMethodLabel('ron', locale()), value: 'ron' },
+      { label: winMethodLabel('tsumo', locale()), value: 'tsumo' },
+    ],
+  );
 
   const selectPanel = (id: PanelId) => {
     setPanel(id);
@@ -115,14 +124,22 @@ function ReferencePage(): JSX.Element {
 
   return (
     <div class="ref-page mx-auto w-full max-w-5xl px-3 pb-16">
-      <nav aria-label="参考页分区" class="ref-subnav">
-        <For each={PANELS}>
+      <nav
+        aria-label={t().refSubnavAria}
+        class="ref-subnav sticky top-0 z-4 flex [scrollbar-width:none] gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-raised)] py-2 min-[720px]:top-[var(--header-h)]"
+      >
+        <For each={panels()}>
           {item => (
             <button
-              aria-pressed={panel() === item.id}
-              class="ref-subnav-button"
+              aria-pressed={panel() === item.value}
+              class={cx(
+                'min-h-[var(--touch-target)] shrink-0 rounded-[var(--radius-md)] border px-3.5 text-sm transition-[background-color,color] duration-120',
+                panel() === item.value
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:bg-[var(--surface-sunken)] hover:text-[var(--text)]',
+              )}
               onClick={() => {
-                selectPanel(item.id);
+                selectPanel(item.value);
               }}
               type="button"
             >
@@ -132,60 +149,56 @@ function ReferencePage(): JSX.Element {
         </For>
       </nav>
 
-      <section
-        class="ref-panel"
-        classList={{ 'ref-panel-active': panel() === 'score' }}
-        id="reference-score"
-      >
-        <h2 class="ref-heading">点数表</h2>
-        <p class="ref-print-caption">
-          {`点数表（${dealer() ? '亲' : '子'}・${winMethod() === 'ron' ? '荣和' : '自摸'}）`}
+      <section class={panelClass(panel() === 'score')} id="reference-score">
+        <h2 class="ref-heading pt-3 text-base font-bold">
+          {t().refPanelScore}
+        </h2>
+        <p class="hidden py-1 text-sm font-bold text-black print:block">
+          {`${t().refPanelScore}（${dealer() ? t().dealerShort : t().childShort}・${winMethodLabel(winMethod(), locale())}）`}
         </p>
-        <div class="ref-filters">
-          <Segmented
+        <div class="ref-filters flex flex-wrap items-center gap-2 py-2">
+          <SegmentedControl
+            label={t().shareDealer}
             onChange={value => {
               setDealer(value === 'dealer');
             }}
-            options={[
-              { label: '子', value: 'child' },
-              { label: '亲', value: 'dealer' },
-            ]}
+            options={dealerOptions()}
             value={dealer() ? 'dealer' : 'child'}
           />
-          <Segmented
+          <SegmentedControl
+            label={t().winMethodField}
             onChange={value => {
               setWinMethod(value);
             }}
-            options={[
-              { label: '荣和', value: 'ron' },
-              { label: '自摸', value: 'tsumo' },
-            ]}
+            options={methodOptions()}
             value={winMethod()}
           />
-          <span class="ref-hint">
+          <span class="text-xs text-[var(--text-muted)]">
             {winMethod() === 'ron'
-              ? '荣和：放铳者支付全额'
+              ? t().refRonHint
               : dealer()
-                ? '自摸：每家支付'
-                : '自摸：子家/亲家'}
+                ? t().refTsumoAllHint
+                : t().refTsumoSplitHint}
           </span>
         </div>
 
-        <table class="ref-table ref-table--fixed">
+        <table class="ref-table table-fixed">
           <thead>
             <tr>
-              <th class="ref-fu-col">符</th>
-              <For each={HAN_COLUMNS}>{han => <th>{han}翻</th>}</For>
+              <th class="w-14">{t().fuColumn}</th>
+              <For each={HAN_COLUMNS}>
+                {han => <th>{`${String(han)}${t().hanUnit}`}</th>}
+              </For>
             </tr>
           </thead>
           <tbody>
             <For each={fuRows}>
               {row => (
                 <tr>
-                  <th class="ref-fu-col">
+                  <th class="w-14">
                     {row.fu}
                     <Show when={row.note}>
-                      <span class="ref-hint">*</span>
+                      <span class="text-xs text-[var(--text-muted)]">*</span>
                     </Show>
                   </th>
                   <For each={HAN_COLUMNS}>
@@ -196,7 +209,7 @@ function ReferencePage(): JSX.Element {
                           class={
                             cell
                               ? `ref-cell ${limitToneClass(cell.basicPoints)}`
-                              : 'ref-cell ref-cell--empty'
+                              : 'text-[var(--text-muted)]'
                           }
                         >
                           {cell
@@ -215,17 +228,17 @@ function ReferencePage(): JSX.Element {
         <table class="ref-table mt-3">
           <thead>
             <tr>
-              <th class="w-20">名称</th>
-              <th class="w-16">翻数</th>
-              <th>点数</th>
+              <th class="w-20">{t().refColumnName}</th>
+              <th class="w-16">{t().refColumnHan}</th>
+              <th>{t().refColumnPoints}</th>
             </tr>
           </thead>
           <tbody>
             <For each={tierRows}>
               {row => (
                 <tr>
-                  <th>{TIER_LABELS[row.tier]}</th>
-                  <td>{tierHanText(row)}</td>
+                  <th>{limitLabel(row.tier, locale())}</th>
+                  <td>{tierHanText(row, t().hanUnit)}</td>
                   <td class={`ref-cell ${limitToneClass(row.basicPoints)}`}>
                     {amountText(row, winMethod(), dealer())}
                   </td>
@@ -235,34 +248,26 @@ function ReferencePage(): JSX.Element {
           </tbody>
         </table>
 
-        <ul class="ref-notes">
+        <ul class="flex flex-col gap-1 pt-3 text-xs text-[var(--text-muted)]">
           <For each={fuRows.filter(row => row.note !== undefined)}>
-            {row => (
-              <li>
-                * {row.fu}符：{row.note}
-              </li>
-            )}
+            {row => <li>{t().refFuNote(row.fu, row.note ?? '')}</li>}
           </For>
-          <li>* 4翻40符、3翻70符以上按满贯封顶，表内已计入。</li>
-          <li>* 切り上げ満貫不采用：30符4翻7700、60符3翻11600。</li>
-          <li>* 连风牌（场风与自风相同）雀头按4符计。</li>
-          <li>* 数え役满：13翻以上按役满结算，不与役满叠加。</li>
+          <li>{t().refManganNote}</li>
+          <li>{t().refKiriageNote}</li>
+          <li>{t().refWindPairNote}</li>
+          <li>{t().refKazoeNote}</li>
         </ul>
       </section>
 
-      <section
-        class="ref-panel"
-        classList={{ 'ref-panel-active': panel() === 'fu' }}
-        id="reference-fu"
-      >
-        <h2 class="ref-heading">符</h2>
+      <section class={panelClass(panel() === 'fu')} id="reference-fu">
+        <h2 class="ref-heading pt-3 text-base font-bold">{t().refPanelFu}</h2>
         <table class="ref-table mt-2">
           <thead>
             <tr>
-              <th class="w-16">项目</th>
-              <th>条</th>
-              <th class="w-12">符数</th>
-              <th>备注</th>
+              <th class="w-16">{t().fuItemColumn}</th>
+              <th>{t().refFuRuleColumn}</th>
+              <th class="w-12">{t().refFuCountColumn}</th>
+              <th>{t().refFuNoteColumn}</th>
             </tr>
           </thead>
           <tbody>
@@ -281,12 +286,17 @@ function ReferencePage(): JSX.Element {
                       </Show>
                       <td>
                         {rule.label}
-                        <span class="ref-hint"> {rule.term}</span>
+                        <span class="text-xs text-[var(--text-muted)]">
+                          {' '}
+                          {rule.term}
+                        </span>
                       </td>
                       <td>
                         {rule.fixed ? String(rule.fu) : `+${String(rule.fu)}`}
                       </td>
-                      <td class="ref-hint">{rule.note}</td>
+                      <td class="text-xs text-[var(--text-muted)]">
+                        {rule.note}
+                      </td>
                     </tr>
                   )}
                 </For>
@@ -294,87 +304,91 @@ function ReferencePage(): JSX.Element {
             </For>
           </tbody>
         </table>
-        <p class="ref-hint pt-2">
-          合计向上取整到10符，支付各自向上取整到100点。
+        <p class="pt-2 text-xs text-[var(--text-muted)]">
+          {t().refFuTotalHint}
         </p>
       </section>
 
-      <section
-        class="ref-panel"
-        classList={{ 'ref-panel-active': panel() === 'yaku' }}
-        id="reference-yaku"
-      >
-        <h2 class="ref-heading">役种表</h2>
-        <div class="ref-search-row">
+      <section class={panelClass(panel() === 'yaku')} id="reference-yaku">
+        <h2 class="ref-heading pt-3 text-base font-bold">{t().refPanelYaku}</h2>
+        <div class="ref-search-row flex items-center gap-2 pt-2">
           <input
-            aria-label="筛选役种"
-            class="ref-search"
+            aria-label={t().refSearchAria}
+            class="min-h-[var(--touch-target)] flex-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2.5 text-sm text-[var(--text)]"
             onInput={event => {
               setQuery(event.currentTarget.value);
             }}
-            placeholder="筛选：汉字、日文、英文"
+            placeholder={t().refSearchPlaceholder}
             type="search"
             value={query()}
           />
           <Show when={query() !== ''}>
             <button
-              aria-label="清除筛选"
-              class="ref-search-clear"
+              aria-label={t().refSearchClearAria}
+              class="min-h-[var(--touch-target)] min-w-[var(--touch-target)] shrink-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-sunken)] px-2.5 text-[13px] text-[var(--text-muted)]"
               onClick={() => {
                 setQuery('');
               }}
               type="button"
             >
-              清除
+              {t().refSearchClear}
             </button>
           </Show>
         </div>
-        <div class="ref-yaku-head hidden gap-x-3 py-1 md:grid md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)]">
-          <span>役名</span>
-          <span class="text-center">门前</span>
-          <span class="text-center">副露</span>
-          <span>说明</span>
+        <div class="hidden gap-x-3 border-b border-[var(--border)] py-1 text-xs text-[var(--text-muted)] md:grid md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)]">
+          <span>{t().refYakuNameColumn}</span>
+          <span class="text-center">{t().refYakuClosed}</span>
+          <span class="text-center">{t().refYakuOpen}</span>
+          <span>{t().refYakuDescription}</span>
         </div>
-        <p class="ref-hint pt-1 md:hidden">数字为门前/副露翻数，—为不可</p>
+        <p class="pt-1 text-xs text-[var(--text-muted)] md:hidden">
+          {t().refYakuMobileHint}
+        </p>
         <For each={yakuGroups()}>
           {entry => (
             <>
-              <h3 class="ref-group-heading">
-                {YAKU_GROUP_LABELS[entry.group]}
+              <h3 class="pt-3 text-sm font-bold">
+                {t().yakuGroupLabel(entry.group)}
               </h3>
               <For each={entry.rows}>
                 {row => {
                   const meta = yakuMeta(row);
                   return (
-                    <div class="ref-yaku-row grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem] gap-x-2 py-1.5 md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)] md:gap-x-3">
+                    <div class="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem] gap-x-2 border-b border-[var(--border)] py-1.5 text-xs md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)] md:gap-x-3">
                       <div class="flex flex-wrap items-baseline gap-1">
-                        <span class="ref-yaku-name">{meta.ja}</span>
+                        <span class="text-sm font-semibold text-[var(--text)]">
+                          {meta.ja}
+                        </span>
                         <Show when={meta.zh !== meta.ja}>
-                          <span class="ref-yaku-zh">{meta.zh}</span>
+                          <span class="text-xs text-[var(--text-muted)]">
+                            {meta.zh}
+                          </span>
                         </Show>
                         <Show when={row.yakumanMultiplier > 0}>
                           <span
                             class={
                               row.yakumanMultiplier === 2
-                                ? 'ref-double-yakuman-badge'
-                                : 'ref-yakuman-badge'
+                                ? 'rounded-[var(--radius-sm)] bg-[var(--limit-double-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-double-yakuman-bg)]'
+                                : 'rounded-[var(--radius-sm)] bg-[var(--limit-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-yakuman-bg)]'
                             }
                           >
-                            {row.yakumanMultiplier === 2 ? '二倍役满' : '役满'}
+                            {row.yakumanMultiplier === 2
+                              ? t().limit('double-yakuman')
+                              : t().limit('yakuman')}
                           </span>
                         </Show>
                       </div>
-                      <div class="ref-yaku-han text-center">
+                      <div class="text-center text-xs text-[var(--text-muted)]">
                         {hanText(row.hanClosed)}
                       </div>
-                      <div class="ref-yaku-han text-center">
+                      <div class="text-center text-xs text-[var(--text-muted)]">
                         {hanText(row.hanOpen)}
                       </div>
                       <div class="col-span-3 md:col-span-1">
-                        <span class="ref-yaku-description">
+                        <span class="text-xs text-[var(--text-muted)]">
                           {meta.description}
                         </span>
-                        <span class="ref-yaku-stacking">
+                        <span class="text-xs text-[var(--text-muted)]">
                           {' · '}
                           {row.stacking}
                         </span>
@@ -388,17 +402,17 @@ function ReferencePage(): JSX.Element {
         </For>
       </section>
 
-      <section
-        class="ref-panel"
-        classList={{ 'ref-panel-active': panel() === 'sanma' }}
-        id="reference-sanma"
-      >
-        <h2 class="ref-heading">三麻差异</h2>
-        <ul class="ref-note-grid">
-          <For each={SANMA_NOTES}>
+      <section class={panelClass(panel() === 'sanma')} id="reference-sanma">
+        <h2 class="ref-heading pt-3 text-base font-bold">
+          {t().refPanelSanma}
+        </h2>
+        <ul class="grid grid-cols-[minmax(0,1fr)] gap-2 pt-3 min-[640px]:grid-cols-2">
+          <For each={t().refSanmaNotes}>
             {note => (
-              <li class="ref-note-card">
-                <span class="ref-note-term">{note.term}</span>
+              <li class="flex flex-wrap items-baseline gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 text-[13px] text-[var(--text)]">
+                <span class="shrink-0 font-semibold text-[var(--accent)]">
+                  {note.term}
+                </span>
                 <span>{note.value}</span>
               </li>
             )}
@@ -409,41 +423,16 @@ function ReferencePage(): JSX.Element {
   );
 }
 
-function Segmented<T extends string>(props: {
-  onChange: (value: T) => void;
-  options: readonly SegmentOption<T>[];
-  value: T;
-}): JSX.Element {
-  return (
-    <div class="ui-segmented">
-      <For each={props.options}>
-        {option => (
-          <button
-            aria-pressed={props.value === option.value}
-            class="ui-segmented-item"
-            onClick={() => {
-              props.onChange(option.value);
-            }}
-            type="button"
-          >
-            {option.label}
-          </button>
-        )}
-      </For>
-    </div>
-  );
-}
-
-function tierHanText(row: TierScoreRow): string {
+function tierHanText(row: TierScoreRow, hanUnit: string): string {
   if (row.hanMin === null) {
     return '—';
   }
   if (row.hanMax === null) {
-    return `${String(row.hanMin)}翻以上`;
+    return `${String(row.hanMin)}${hanUnit}以上`;
   }
   return row.hanMin === row.hanMax
-    ? `${String(row.hanMin)}翻`
-    : `${String(row.hanMin)}-${String(row.hanMax)}翻`;
+    ? `${String(row.hanMin)}${hanUnit}`
+    : `${String(row.hanMin)}-${String(row.hanMax)}${hanUnit}`;
 }
 
 export default ReferencePage;

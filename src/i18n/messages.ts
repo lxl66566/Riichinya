@@ -8,6 +8,7 @@
  */
 import type { RouteId } from '../app/router';
 import type { LimitId } from '../core/types';
+import type { YakuGroup } from '../core/yaku-catalog';
 import { ja } from './ja';
 import type { Locale } from './locale';
 import { zh } from './zh';
@@ -15,17 +16,19 @@ import { zh } from './zh';
 export type DoraChipKey = 'aka' | 'dora' | 'kita' | 'ura';
 
 export interface Messages {
+  // --- score board ---
+  actionColumn: string;
   // --- dora indicators ---
   // --- apply to session dialog ---
   applyBlockDiscarderMissing: (seat: string) => string;
   applyBlockedTag: string;
   applyBlockNeedsDiscarder: string;
   applyBlockPlayerCount: (found: number, expected: number) => string;
+
   applyBlockPotShort: (need: number, pot: number) => string;
-
   applyBlockRuleMismatch: (sessionRule: string, handRule: string) => string;
-  applyBlockSelectSession: string;
 
+  applyBlockSelectSession: string;
   applyBlockWinnerIsDiscarder: string;
   applyBlockWinnerMissing: (seat: string) => string;
   applyDiscarder: (seat: string, name: string) => string;
@@ -44,7 +47,10 @@ export interface Messages {
   appTitle: string;
   // --- hand input ---
   bestReading: (active: number, total: number) => string;
+  boardWaiting: (current: number, total: number) => string;
   cancel: string;
+  // --- reference page ---
+  childShort: string;
   /** 清空/删除 style verbs used by more than one card. */
   clear: string;
   close: string;
@@ -54,6 +60,28 @@ export interface Messages {
   copyNoYaku: string;
   copyReceipt: (total: number) => string;
   copyYaku: string;
+  // --- score correction dialog ---
+  correctAdjustHint: (points: string) => string;
+  // --- entry log ---
+  /** Label of a stored adjustment entry, e.g. `修正 · 甲`. */
+  correctionEntryLabel: (playerName: string) => string;
+  correctPreviewHint: string;
+  correctScoreAction: string;
+  correctScoreHint: (points: string) => string;
+  correctScoreTitle: (playerName: string) => string;
+  // --- shared actions ---
+  create: string;
+  // --- session create dialog ---
+  createSessionHint: string;
+  currentScores: string;
+  dealerShort: string;
+  // --- game page ---
+  deleteEntryBody: (label: string, summary: string) => string;
+  deleteEntryTitle: string;
+  deleteSessionBody: (name: string) => string;
+  deleteSessionTitle: string;
+  // --- quick hand dialog ---
+  directPointsMode: string;
   // --- situation ---
   discarder: string;
   doraChip: (key: DoraChipKey) => string;
@@ -65,18 +93,39 @@ export interface Messages {
   doraRowChange: (row: string) => string;
   doraRowRemove: string;
   doraSummary: (visible: number, ura: number, aka: number) => string;
+  edit: string;
+  // --- manual entry dialog ---
+  editEntryTitle: string;
+  entryAdjustHint: string;
+  entryBalanceRequired: (sum: string) => string;
+  entryLiveSum: (sum: string) => string;
+  entryModeField: string;
+  entryNoteField: string;
+
+  entryNotePlaceholder: string;
+  entryNoteRequired: string;
+  entryPointsInteger: (name: string) => string;
+  entrySumHint: string;
+  entryTypeField: string;
+  fillInField: (label: string) => string;
+
   fuBreakdownTitle: string;
   fuColumn: string;
+  fuField: string;
   fuHan: (fu: number, han: number) => string;
+  // --- hand entry details ---
+  /** `40符1翻` style of record labels, without the space of `fuHan`. */
+  fuHanCompact: (fu: number, han: number) => string;
   fuItemColumn: string;
-
   fuNoteChiitoitsu: string;
   fuNoteOpenPinfu: string;
   fuNotePinfuTsumo: string;
   fuTotal: string;
+  gameEmptyBody: string;
+  gameEmptyTitle: string;
+  gamePlayerMissing: string;
   hand: string;
   handActionsMarkWinning: string;
-
   handActionsRed: string;
   handActionsRemove: string;
   handClearWinning: string;
@@ -85,12 +134,18 @@ export interface Messages {
   handMeldHintSanmaNoChi: string;
   handPair: string;
   handRemaining: (count: number) => string;
+
   handSelection: (count: number) => string;
   handShapeTitle: string;
   handTrayEmpty: string;
   handTrayHint: string;
   handWinning: string;
+  hanField: string;
+  // --- han unit ---
+  /** Han unit of compact record labels and table columns: 翻 / 飜. */
+  hanUnit: string;
   hintChankanRinshan: string;
+
   hintChiihouDealer: string;
   hintHaiteiHoutei: string;
   hintIppatsuTenhou: string;
@@ -98,9 +153,9 @@ export interface Messages {
   hintTenhouDealer: string;
   hintTenhouHonba: string;
   honba: string;
+  honbaField: string;
   inputIssues: string;
   ippatsu: string;
-
   // --- keyboard help ---
   keyboardAppend: string;
   keyboardClear: string;
@@ -110,21 +165,109 @@ export interface Messages {
   keyboardRed: string;
   keyboardRemoveLast: string;
   keyboardTitle: string;
-
+  kindAdjust: string;
+  kindDraw: string;
+  kindHand: string;
+  kindRiichi: string;
   kita: string;
   limit: (limit: LimitId) => string;
   localeSwitchLabel: string;
+  logAria: string;
+  logCount: (count: number) => string;
+  logEmpty: string;
+  logTitle: string;
+  manualEntryTitle: string;
   meldCalledFrom: string;
   meldChiFromKamicha: string;
+  methodField: string;
+  mustBeInteger: (name: string) => string;
+
   nav: (route: RouteId) => string;
+  // --- app shell ---
+  navAria: string;
+  newSession: string;
+  newShort: string;
+  newTotalField: string;
   palette: string;
   paymentAll: (amount: string) => string;
   paymentHonba: (honba: number, bonus: number) => string;
+  paymentOfField: (name: string) => string;
   paymentSticks: (sticks: number, bonus: number) => string;
+  playerColumn: string;
   playerCount: (count: number) => string;
+  playerDefaultName: (seat: number) => string;
+  playerNameLabel: string;
+  playerNamesDuplicate: string;
+  playerNamesRequired: string;
+  playerSeatLabel: (seat: number) => string;
+  pointsColumn: string;
   pointUnit: string;
+  potDeltaField: string;
+  potDeltaIntegerRequired: string;
   problemAria: string;
+  projectedColumn: string;
+  quickDiscarderField: string;
+
+  quickFuRange: string;
+  quickHandTitle: string;
+  quickHanFuMode: string;
+  quickHanRange: (max: number) => string;
+  /** Honba counter of quick-hand records, zh keeps the Japanese 本場. */
+  quickHonba: string;
+  quickHonbaNegative: string;
+  quickNeedsPlayers: (expected: number, found: number) => string;
+  quickNoPayment: string;
+  quickPaymentNegative: string;
+  quickPotShort: (need: number, pot: number) => string;
+  quickPreviewLabel: string;
+  quickTsumoChild: string;
+  quickTsumoDealer: string;
+  quickYakumanHint: string;
+  rankColumn: string;
+  rankLabel: (rank: number) => string;
+  recordHandButton: string;
+  /** Honba counter of calculator records, zh keeps 本场. */
+  recordHonba: string;
+  /** Wind suffix of calculator record rounds: 场 / 場. */
+  recordRoundSuffix: string;
+  refColumnHan: string;
+  refColumnName: string;
+
+  refColumnPoints: string;
+  refFuCountColumn: string;
+  refFuNote: (fu: number, note: string) => string;
+  refFuNoteColumn: string;
+  refFuRuleColumn: string;
+  refFuTotalHint: string;
+  refKazoeNote: string;
+  refKiriageNote: string;
+  refManganNote: string;
+  refPanelFu: string;
+  refPanelSanma: string;
+
+  refPanelScore: string;
+  refPanelYaku: string;
+  refRonHint: string;
+  refSanmaNotes: readonly SanmaNote[];
+  refSearchAria: string;
+  refSearchClear: string;
+  refSearchClearAria: string;
+  refSearchPlaceholder: string;
+  refSubnavAria: string;
+  refTsumoAllHint: string;
+  refTsumoSplitHint: string;
+  refWindPairNote: string;
+  refYakuClosed: string;
+  refYakuDescription: string;
+
+  refYakuMobileHint: string;
+  refYakuNameColumn: string;
+  refYakuOpen: string;
   remove: string;
+  rename: string;
+  renameActionShort: string;
+  renamePlayerTitle: string;
+  renameSessionTitle: string;
   resultApply: string;
   resultCopied: string;
   resultCopy: string;
@@ -135,18 +278,71 @@ export interface Messages {
   resultShares: string;
   resultTitle: string;
   resultWithPot: (total: string) => string;
+  returnDiffColumn: string;
+  returnScoreField: string;
+  returnScoreLabel: string;
+  returnScoreRequired: string;
   riichi: string;
+
   riichiDouble: string;
   riichiNone: string;
   riichiSticks: string;
+  riichiSticksField: string;
+  roundField: string;
   roundWind: string;
   rule: string;
   ruleName: (rule: 'sanma' | 'yonma') => string;
   ruleSwitchBody: (rule: string) => string;
   ruleSwitchCancel: string;
   ruleSwitchConfirm: string;
+  save: string;
 
+  scoreIntegerRequired: string;
+  scoreUnchanged: string;
   seatWind: string;
+  sessionDefaultName: (count: number) => string;
+  sessionListLabel: string;
+  sessionNameLabel: string;
+
+  sessionNamePlaceholder: string;
+  sessionNameRequired: string;
+  // --- settings page ---
+  settingsAboutText: string;
+  settingsAboutTitle: string;
+  settingsBackupContentAria: string;
+  settingsBackupFileAria: string;
+  settingsClearAll: string;
+  settingsClearBody: (
+    sessions: number,
+    entries: number,
+    rule: string,
+  ) => string;
+  settingsCleared: (sessions: number, entries: number) => string;
+  settingsCounts: (sessions: number, entries: number) => string;
+
+  settingsDangerHint: (rule: string) => string;
+  settingsDataTitle: string;
+  settingsExport: string;
+  settingsExportCopied: string;
+  settingsExportFailed: (reason: string) => string;
+  settingsExportNoCopy: string;
+  settingsFileReadFailed: (reason: string) => string;
+  settingsImport: string;
+  settingsImportConfirmTitle: string;
+  settingsImported: (sessions: number, entries: number) => string;
+  settingsImportHint: string;
+  settingsLanguageHint: string;
+  settingsReplaceBody: (
+    currentSessions: number,
+    currentEntries: number,
+    newSessions: number,
+    newEntries: number,
+  ) => string;
+  settingsReplaceImportButton: string;
+  settingsRepoHint: string;
+  settingsRuleHint: string;
+  settingsRuleTitle: string;
+  settingsValidateButton: string;
   shareDealer: string;
   shareDiscarder: string;
   shareEach: string;
@@ -161,14 +357,44 @@ export interface Messages {
   specialHoutei: string;
   specialRinshan: string;
   specialTenhou: string;
+  startScoreField: string;
+
+  startScoreLabel: string;
+  startScoreRequired: string;
   stepperDecrease: string;
   stepperIncrease: string;
+  /** Storage banner shown while a sessions or settings write was rejected. */
+  storageWriteFailed: string;
+  // --- session store errors ---
+  storeDuplicateEntryId: string;
+  storeDuplicateSessionId: string;
+  storeEntryNotFound: string;
+  storeInvalidSession: (issues: string) => string;
+  storeNonZeroSum: (sum: string) => string;
+  storePlayerCount: (count: number, min: number, max: number) => string;
+  storePlayerNotFound: string;
+  storePotUnderflow: (amount: string, pot: string) => string;
+  storeSessionNotFound: string;
+  storeUncoveredPlayers: string;
+  storeUnknownPlayers: string;
+  umaIntegerRequired: string;
+  umaLabel: string;
+  umaThousandField: string;
   waitLabel: string;
   warningAria: string;
   winGroup: string;
+  /** Accessible label of the win-method segmented control: 和了方式 / 和了方法. */
+  winMethodField: string;
   winMethodGroup: string;
+  winnerField: string;
+  yakuGroupLabel: (group: YakuGroup) => string;
   yakuSectionTitle: string;
   yakuSummary: (yakuHan: number, han: number) => string;
+}
+
+export interface SanmaNote {
+  term: string;
+  value: string;
 }
 
 /** Full message set of one language. */

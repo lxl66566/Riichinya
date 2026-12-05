@@ -1,3 +1,5 @@
+import type { Locale } from '../../i18n/locale';
+import { messagesFor } from '../../i18n/messages';
 /** Presentation and validation helpers shared by the score board and the entry log. */
 import type { Session, SessionEntry } from '../../store/sessions';
 
@@ -11,10 +13,6 @@ export function correctionDelta(
   return newTotal - currentTotal;
 }
 
-export function correctionLabel(playerName: string): string {
-  return `修正 · ${playerName}`;
-}
-
 export function deltaTone(value: number): DeltaTone {
   const rounded = Math.round(value);
   if (rounded > 0) {
@@ -26,16 +24,31 @@ export function deltaTone(value: number): DeltaTone {
   return 'neutral';
 }
 
+/**
+ * Chip tone class of a delta. Static values feed the uno extractor, which
+ * scans JSX only, so this file needs an explicit include for the shortcut
+ * names below.
+ */
+// @unocss-include
+export const DELTA_CHIP_CLASS: Record<DeltaTone, string> = {
+  negative: 'game-chip--negative',
+  neutral: 'game-chip--neutral',
+  positive: 'game-chip--positive',
+};
+
 /** One-line deltas of an entry, e.g. `甲 +3,900 · 乙 -3,900 · 供托 +1,000`. */
 export function entryDeltaSummary(
   session: Session,
   entry: SessionEntry,
+  locale: Locale,
 ): string {
   const parts = session.players.map(
     player => `${player.name} ${signedPoints(entry.deltas[player.id] ?? 0)}`,
   );
   if (entry.potDelta !== 0) {
-    parts.push(`供托 ${signedPoints(entry.potDelta)}`);
+    parts.push(
+      `${messagesFor(locale).riichiSticks} ${signedPoints(entry.potDelta)}`,
+    );
   }
   return parts.join(' · ');
 }

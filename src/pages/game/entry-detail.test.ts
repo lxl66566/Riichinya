@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  type CalculatorHandDetail,
+  createSession,
+  type SessionEntry,
+} from '../../store/sessions';
+import { entryLogLabel, handDetailLabel } from './entry-detail';
+import { handDetail } from './hand-quick';
+
+const QUICK_RON = {
+  dealerSeat: 0,
+  fu: 30,
+  han: 3,
+  honba: 0,
+  round: '東1局',
+  winMethod: 'ron',
+  winnerSeat: 1,
+} as const;
+
+const CALCULATOR_DETAIL: CalculatorHandDetail = {
+  fu: 40,
+  han: 1,
+  honba: 0,
+  points: 1300,
+  roundWind: 'east',
+  source: 'calculator',
+  winMethod: 'ron',
+  yaku: ['riichi'],
+};
+
+describe('hand detail labels', () => {
+  it('rebuilds the zh quick-hand label byte-for-byte', () => {
+    expect(handDetailLabel(handDetail(QUICK_RON), 'zh')).toBe(
+      '東1局 荣和 30符3翻',
+    );
+  });
+
+  it('renders the same quick hand fully in Japanese', () => {
+    expect(handDetailLabel(handDetail(QUICK_RON), 'ja')).toBe(
+      '東1局 ロン 30符3飜',
+    );
+  });
+
+  it('splits the tsumo label by winner seat', () => {
+    const tsumoInput = {
+      ...QUICK_RON,
+      fu: 40,
+      han: 4,
+      honba: 2,
+      round: undefined,
+      winMethod: 'tsumo',
+      winnerSeat: 0,
+    } as const;
+    const dealer = handDetail(tsumoInput);
+    const child = handDetail({ ...tsumoInput, winnerSeat: 2 });
+
+    expect(handDetailLabel(dealer, 'zh')).toBe('亲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(dealer, 'ja')).toBe('親ツモ 40符4飜 2本場');
+    expect(handDetailLabel(child, 'zh')).toBe('闲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(child, 'ja')).toBe('子ツモ 40符4飜 2本場');
+  });
+
+  it('omits fu/han of a direct-payment quick hand', () => {
+    const detail = handDetail({
+      dealerSeat: 0,
+      honba: 0,
+      round: '南2局',
+      winMethod: 'ron',
+      winnerSeat: 1,
+    });
+
+    expect(handDetailLabel(detail, 'zh')).toBe('南2局 荣和');
+  });
+
+  it('rebuilds the zh calculator label byte-for-byte', () => {
+    expect(handDetailLabel(CALCULATOR_DETAIL, 'zh')).toBe(
+      '東场 荣和 立直 40符1翻 1300点',
+    );
+  });
+
+  it('renders the same calculator hand fully in Japanese', () => {
+    expect(handDetailLabel(CALCULATOR_DETAIL, 'ja')).toBe(
+      '東場 ロン 立直 40符1飜 1300点',
+    );
+  });
+
+  it('replaces fu/han with the limit tier and keeps honba', () => {
+    const detail: CalculatorHandDetail = {
+      ...CALCULATOR_DETAIL,
+      fu: 30,
+      han: 5,
+      honba: 2,
+      limit: 'mangan',
+      points: 8000,
+      yaku: ['tanyao'],
+    };
+
+    expect(handDetailLabel(detail, 'zh')).toBe(
+      '東场 荣和 断幺九 满贯 2本场 8000点',
+    );
+    expect(handDetailLabel(detail, 'ja')).toBe(
+      '東場 ロン 断幺九 満貫 2本場 8000点',
+    );
+  });
+});
+
+describe('entry log label', () => {
+  it('renders a detail entry in the UI locale', () => {
+    const entry: SessionEntry = {
+      createdAt: 1,
+      deltas: {},
+      detail: handDetail(QUICK_RON),
+      id: 'entry-hand',
+      kind: 'hand',
+      label: '東1局 荣和 30符3翻',
+      potDelta: 0,
+    };
+
+    expect(entryLogLabel(entry, 'zh')).toBe('東1局 荣和 30符3翻');
+    expect(entryLogLabel(entry, 'ja')).toBe('東1局 ロン 30符3飜');
+  });
+
+  it('falls back to the stored label of a legacy entry', () => {
+    const entry: SessionEntry = {
+      createdAt: 1,
+      deltas: {},
+      id: 'entry-legacy',
+      kind: 'hand',
+      label: '東1局 荣和 30符3翻',
+      potDelta: 0,
+    };
+
+    expect(entryLogLabel(entry, 'ja')).toBe('東1局 荣和 30符3翻');
+  });
+
+  it('renders a stored riichi label unchanged', () => {
+    const session = createSession({
+      createdAt: 1,
+      name: '测试',
+      playerNames: ['甲', '乙', '丙', '丁'],
+      rule: 'yonma',
+    });
+    const entry: SessionEntry = {
+      createdAt: 2,
+      deltas: { [session.players[0]?.id ?? '']: -1000 },
+      id: 'entry-riichi',
+      kind: 'riichi',
+      label: '立直 · 甲',
+      potDelta: 1000,
+    };
+
+    expect(entryLogLabel(entry, 'ja')).toBe('立直 · 甲');
+  });
+});

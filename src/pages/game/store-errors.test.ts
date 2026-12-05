@@ -22,8 +22,8 @@ function yonmaSession() {
 
 describe('store error copy', () => {
   it('keeps the text of errors the store did not type', () => {
-    expect(describeStoreError(new Error('boom'))).toBe('boom');
-    expect(describeStoreError('boom')).toBe('boom');
+    expect(describeStoreError(new Error('boom'), 'zh')).toBe('boom');
+    expect(describeStoreError('boom', 'zh')).toBe('boom');
   });
 
   it('explains a rejected delete of a riichi that a hand already took', () => {
@@ -59,8 +59,11 @@ describe('store error copy', () => {
       caught = error;
     }
     expect(caught).toBeInstanceOf(SessionError);
-    expect(describeStoreError(caught)).toBe(
+    expect(describeStoreError(caught, 'zh')).toBe(
       '供托不足：这条记录要取走 1,000 点，但当时供托只有 0 点；请先删除取走供托的和了记录。',
+    );
+    expect(describeStoreError(caught, 'ja')).toBe(
+      '供託不足：この記録は 1,000 点を引き取りますが、当時の供託は 0 点です。先に供託を引き取った和了記録を削除してください。',
     );
   });
 
@@ -69,12 +72,19 @@ describe('store error copy', () => {
       { code: 'nonZeroSum', entryId: 'entry-x', sum: -1200 },
     ]);
 
-    expect(describeStoreError(error)).toBe('点数合计必须为 0，当前为 -1,200。');
+    expect(describeStoreError(error, 'zh')).toBe(
+      '点数合计必须为 0，当前为 -1,200。',
+    );
   });
 
   it('maps every other failure code to Chinese text', () => {
     const texts = [
+      new SessionError([{ code: 'duplicateEntryId', entryId: 'e' }]),
+      new SessionError([{ code: 'duplicateSessionId', sessionId: 's' }]),
       new SessionError([{ code: 'entryNotFound', entryId: 'e' }]),
+      new SessionError([
+        { code: 'invalidSession', issues: ['session s has 5 players'] },
+      ]),
       new SessionError([{ code: 'playerCount', count: 1 }]),
       new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
       new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
@@ -82,11 +92,36 @@ describe('store error copy', () => {
       new SessionError([
         { code: 'unknownPlayers', entryId: 'e', playerIds: [] },
       ]),
-    ].map(error => describeStoreError(error));
+    ].map(error => describeStoreError(error, 'zh'));
 
     for (const text of texts) {
       expect(text).toMatch(/[\u4e00-\u9fa5]/);
     }
     expect(texts).toContain('对局需要 2–4 名玩家，当前为 1 名。');
+  });
+
+  it('maps every failure code to Japanese text', () => {
+    const texts = [
+      new SessionError([{ code: 'duplicateEntryId', entryId: 'e' }]),
+      new SessionError([{ code: 'duplicateSessionId', sessionId: 's' }]),
+      new SessionError([{ code: 'entryNotFound', entryId: 'e' }]),
+      new SessionError([
+        { code: 'invalidSession', issues: ['session s has 5 players'] },
+      ]),
+      new SessionError([{ code: 'playerCount', count: 1 }]),
+      new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
+      new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
+      new SessionError([{ code: 'uncoveredPlayers', entryId: 'e' }]),
+      new SessionError([
+        { code: 'unknownPlayers', entryId: 'e', playerIds: [] },
+      ]),
+    ].map(error => describeStoreError(error, 'ja'));
+
+    for (const text of texts) {
+      expect(text).toMatch(/[\u3040-\u309f\u30a0-\u30ff]/);
+    }
+    expect(texts).toContain(
+      '対局には 2～4 名のプレイヤーが必要です。現在は 1 名です。',
+    );
   });
 });

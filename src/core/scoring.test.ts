@@ -339,6 +339,17 @@ describe('yakuman', () => {
     expect(child.payment.fromPlayers).toBe(32000);
   });
 
+  it('excludes ordinary yaku from the han of a yakuman hand', () => {
+    const interpretation = bestOf(
+      handInput('19m19p19s1234567z1m', '1m', { riichi: true }),
+    );
+    expect(yakuNames(interpretation)).toEqual(['kokushi-musou', 'riichi']);
+    expect(interpretation.yakuHan).toBe(27);
+    expect(interpretation.han).toBe(26);
+    expect(interpretation.basicPoints).toBe(16000);
+    expect(interpretation.payment.ron?.amount).toBe(64000);
+  });
+
   it('ranks every interpretation by payout', () => {
     const result = score(handInput('111m222m333m444m55p', '5p'));
     expect(result.interpretations.length).toBeGreaterThan(1);
@@ -523,6 +534,43 @@ describe('sanma', () => {
     expect(interpretation.payment.fromPlayers).toBe(8000);
   });
 
+  it('counts extracted 北 as indicator dora of a 3z indicator', () => {
+    const interpretation = bestOf(
+      handInput('234p456p789p234s5p5p', '5p', {
+        doraIndicators: ['3z'],
+        kita: 2,
+        riichi: true,
+        rule: 'sanma',
+      }),
+    );
+    expect(interpretation.dora).toEqual({
+      aka: 0,
+      dora: 2,
+      kita: 2,
+      total: 4,
+      ura: 0,
+    });
+    expect(interpretation.han).toBe(interpretation.yakuHan + 4);
+  });
+
+  it('counts extracted 北 as ura dora of a 3z ura indicator', () => {
+    const interpretation = bestOf(
+      handInput('234p456p789p234s5p5p', '5p', {
+        kita: 2,
+        riichi: true,
+        rule: 'sanma',
+        uraIndicators: ['3z'],
+      }),
+    );
+    expect(interpretation.dora).toEqual({
+      aka: 0,
+      dora: 0,
+      kita: 2,
+      total: 4,
+      ura: 2,
+    });
+  });
+
   it('counts 北 and kan tiles as dora without changing the yaku', () => {
     const interpretation = bestOf(
       handInput('234s55s', '5s', {
@@ -565,12 +613,6 @@ describe('sanma', () => {
 
 describe('situations', () => {
   const KAN: MeldInput = { kind: 'ankan', tiles: ['1m', '1m', '1m', '1m'] };
-  const SHOUMINKAN: MeldInput = {
-    calledIndex: 3,
-    from: 'west',
-    kind: 'shouminkan',
-    tiles: ['1m', '1m', '1m', '1m'],
-  };
 
   it('accepts rinshan after a kan', () => {
     const interpretation = bestOf(
@@ -586,14 +628,21 @@ describe('situations', () => {
     ]);
   });
 
-  it('accepts chankan on a shouminkan', () => {
+  it('accepts chankan ron on a hand with no kan of its own', () => {
+    // Chankan robs another player's kan, never one in the winner's hand.
     const interpretation = bestOf(
-      handInput('234s567s999s55s', '5s', {
-        chankan: true,
-        melds: [SHOUMINKAN],
-      }),
+      handInput('234m456m678p34s55p5s', '5s', { chankan: true }),
     );
-    expect(yakuNames(interpretation)).toEqual(['chankan']);
+    expect(yakuNames(interpretation)).toContain('chankan');
+    expect(interpretation.han).toBe(3);
+  });
+
+  it('accepts a kokushi ron that robs an ankan', () => {
+    const interpretation = bestOf(
+      handInput('19m19p19s1234567z1m', '1m', { chankan: true }),
+    );
+    expect(yakuNames(interpretation)).toContain('kokushi-musou');
+    expect(interpretation.limit).toBe('double-yakuman');
   });
 
   it('accepts rinshan after a 北 set aside in sanma', () => {
@@ -829,7 +878,29 @@ describe('validation', () => {
           rule: 'sanma',
         }),
       ),
-    ).toContain('kita-copy-limit');
+    ).toContain('tile-copy-limit');
+  });
+
+  it('counts 拔北 among the four physical 北 copies', () => {
+    // Two 北 set aside, a 4z pair in hand and a 4z indicator is a fifth north.
+    expect(
+      codesOf(
+        handInput('123p456p789p555p44z', '5p', {
+          doraIndicators: ['4z'],
+          kita: 2,
+          rule: 'sanma',
+        }),
+      ),
+    ).toContain('tile-copy-limit');
+    // Four 北 set aside are legal when nothing else holds a north.
+    expect(
+      codesOf(
+        handInput('234p456p789p234s5p5p', '5p', {
+          kita: 4,
+          rule: 'sanma',
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('validates the round wind against the seats of the rule', () => {
@@ -851,7 +922,10 @@ describe('validation', () => {
     expect(errorsOf({ rinshan: true, winMethod: 'tsumo' })).toContain(
       'rinshan-needs-kan',
     );
-    expect(errorsOf({ chankan: true })).toContain('chankan-needs-shouminkan');
+    expect(errorsOf({ chankan: true })).toEqual([]);
+    expect(errorsOf({ chankan: true, houtei: true })).toContain(
+      'houtei-chankan-conflict',
+    );
     expect(
       errorsOf({ haitei: true, houtei: true, winMethod: 'tsumo' }),
     ).toContain('haitei-houtei-conflict');
@@ -888,6 +962,63 @@ describe('validation', () => {
     expect(errorsOf({ ippatsu: true })).toContain('ippatsu-needs-riichi');
   });
 
+  it('rejects tenhou and chiihou beside melds, rinshan and haitei', () => {
+    const ankan: MeldInput = { kind: 'ankan', tiles: ['1z', '1z', '1z', '1z'] };
+    expect(
+      codesOf(
+        handInput('234m456m678s5p5p', '5p', {
+          melds: [ankan],
+          seatWind: 'east',
+          tenhou: true,
+          winMethod: 'tsumo',
+        }),
+      ),
+    ).toContain('tenhou-meld-conflict');
+    expect(
+      codesOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          chiihou: true,
+          rinshan: true,
+          winMethod: 'tsumo',
+        }),
+      ),
+    ).toContain('tenhou-rinshan-conflict');
+    expect(
+      codesOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          haitei: true,
+          seatWind: 'east',
+          tenhou: true,
+          winMethod: 'tsumo',
+        }),
+      ),
+    ).toContain('tenhou-haitei-conflict');
+  });
+
+  it('cancels ippatsu when a 北 is set aside', () => {
+    expect(
+      codesOf(
+        handInput('234p456p789p234s5p5p', '5p', {
+          ippatsu: true,
+          kita: 1,
+          riichi: true,
+          rule: 'sanma',
+        }),
+      ),
+    ).toEqual(['ippatsu-kita-conflict']);
+  });
+
+  it('keeps ippatsu beside an own ankan', () => {
+    const interpretation = bestOf(
+      handInput('234m456m678s5p5p', '5p', {
+        ippatsu: true,
+        melds: [{ kind: 'ankan', tiles: ['1z', '1z', '1z', '1z'] }],
+        riichi: true,
+      }),
+    );
+    expect(yakuNames(interpretation)).toContain('ippatsu');
+  });
+
   it('rejects rule switches outside their possible values', () => {
     const rules: RuleOptions = {
       ...SOUL_RULES,
@@ -900,9 +1031,59 @@ describe('validation', () => {
     expect(errors).toContain('rule-switch-not-boolean');
   });
 
+  it('rejects riichi and ippatsu on an open hand', () => {
+    const pon: MeldInput = {
+      calledIndex: 0,
+      from: 'west',
+      kind: 'pon',
+      tiles: ['3p', '3p', '3p'],
+    };
+    expect(
+      codesOf(
+        handInput('234m456m678s5p5p', '5p', {
+          melds: [pon],
+          riichi: true,
+        }),
+      ),
+    ).toEqual(['riichi-needs-closed-hand']);
+    expect(
+      codesOf(
+        handInput('234m456m678s5p5p', '5p', {
+          ippatsu: true,
+          melds: [pon],
+        }),
+      ),
+    ).toEqual(['riichi-needs-closed-hand', 'ippatsu-needs-riichi']);
+  });
+
+  it('keeps riichi legal beside an ankan', () => {
+    const interpretation = bestOf(
+      handInput('234m456m678s5p5p', '5p', {
+        melds: [{ kind: 'ankan', tiles: ['1z', '1z', '1z', '1z'] }],
+        riichi: true,
+      }),
+    );
+    expect(yakuNames(interpretation)).toContain('riichi');
+  });
+
+  it('warns that ura indicators cannot outnumber the dora indicators', () => {
+    const { errors, warnings } = validateHandInput(
+      handInput('234m456m678p34s55p5s', '5s', {
+        doraIndicators: ['3s'],
+        riichi: true,
+        uraIndicators: ['3s', '4s'],
+      }),
+    );
+    expect(errors).toEqual([]);
+    expect(warnings.map(issue => issue.code)).toEqual(['ura-exceeds-dora']);
+  });
+
   it('warns that ura indicators need a riichi win', () => {
     const { errors, warnings } = validateHandInput(
-      handInput('234m456m678p34s55p5s', '5s', { uraIndicators: ['3s'] }),
+      handInput('234m456m678p34s55p5s', '5s', {
+        doraIndicators: ['3s'],
+        uraIndicators: ['3s'],
+      }),
     );
     expect(errors).toEqual([]);
     expect(warnings.map(issue => issue.code)).toEqual(['ura-needs-riichi']);

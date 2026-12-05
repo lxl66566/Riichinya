@@ -1,4 +1,4 @@
-import { createEffect, For, type JSX } from 'solid-js';
+import { createEffect, For, Show, type JSX } from 'solid-js';
 
 import LanguageSwitch from '../components/ui/LanguageSwitch';
 import { LOCALE_TAGS } from '../i18n/locale';
@@ -7,14 +7,14 @@ import CalculatorPage from '../pages/calculator/CalculatorPage';
 import GamePage from '../pages/game/GamePage';
 import ReferencePage from '../pages/reference/ReferencePage';
 import SettingsPage from '../pages/settings/SettingsPage';
+import { getSessionsStore } from '../store/sessions';
 import { getSettingsStore } from '../store/settings';
 import { createRoute, ROUTES, routeHash } from './router';
-
-const NAV_LABEL = '主导航';
 
 function App(): JSX.Element {
   const { route } = createRoute();
   const settings = getSettingsStore();
+  const sessions = getSessionsStore();
   const t = useMessages();
 
   createEffect(() => {
@@ -28,11 +28,13 @@ function App(): JSX.Element {
   });
 
   return (
-    <div class="app-shell">
-      <header class="app-header">
-        <div class="app-header-inner">
-          <h1 class="app-title">{t().appTitle}</h1>
-          <nav aria-label={NAV_LABEL} class="app-nav">
+    <div class="app-shell flex min-h-dvh flex-col">
+      <header class="app-header sticky top-0 z-10 hidden h-[var(--header-h)] border-b border-[var(--border)] bg-[var(--surface-raised)] min-[720px]:block">
+        <div class="mx-auto flex w-full max-w-[var(--shell-max-w)] items-center gap-6 px-4">
+          <h1 class="text-[17px] font-bold tracking-[0.02em] whitespace-nowrap">
+            {t().appTitle}
+          </h1>
+          <nav aria-label={t().navAria} class="flex gap-1">
             <For each={ROUTES}>
               {item => (
                 <a
@@ -49,8 +51,18 @@ function App(): JSX.Element {
         </div>
       </header>
 
-      <main class="app-main">
-        <div class="app-container">
+      <main class="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom))] min-[720px]:pb-0">
+        <div class="mx-auto w-full max-w-[var(--shell-max-w)] p-4 px-3 min-[720px]:px-4 min-[720px]:py-6">
+          {/* A failed write outlives the page, so the banner has no dismiss; it
+              clears itself when a later write succeeds. */}
+          <Show when={settings.lastWriteFailed() || sessions.lastWriteFailed()}>
+            <p
+              class="mb-3 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]"
+              role="alert"
+            >
+              {t().storageWriteFailed}
+            </p>
+          </Show>
           {route() === 'calculator' && <CalculatorPage />}
           {route() === 'game' && <GamePage />}
           {route() === 'reference' && <ReferencePage />}
@@ -59,25 +71,31 @@ function App(): JSX.Element {
       </main>
 
       <nav
-        aria-label={NAV_LABEL}
-        class="app-tabbar"
-        style={{
-          // One column per route; the shell stylesheet fixes the bar height, so
-          // a wrapped row would hide page content behind it.
-          'grid-template-columns': `repeat(${String(ROUTES.length)}, minmax(0, 1fr))`,
-        }}
+        aria-label={t().navAria}
+        class="app-tabbar fixed inset-x-0 bottom-0 z-10 grid justify-items-center gap-1 border-t border-[var(--border)] bg-[var(--surface-raised)] px-2 pt-1.5 pb-[calc(6px+var(--safe-bottom))] shadow-[var(--shadow-sm)] min-[720px]:hidden"
       >
-        <For each={ROUTES}>
-          {item => (
-            <a
-              aria-current={route() === item.id ? 'page' : undefined}
-              class="app-tabbar-link"
-              href={routeHash(item.id)}
-            >
-              {t().nav(item.id)}
-            </a>
-          )}
-        </For>
+        <div
+          class="grid w-full gap-1"
+          style={{
+            // One column per route; the shell stylesheet fixes the bar height, so
+            // a wrapped row would hide page content behind it.
+            'grid-template-columns': `repeat(${String(ROUTES.length)}, minmax(0, 1fr))`,
+          }}
+        >
+          <For each={ROUTES}>
+            {item => (
+              <a
+                aria-current={route() === item.id ? 'page' : undefined}
+                class="app-tabbar-link"
+                href={routeHash(item.id)}
+              >
+                {t().nav(item.id)}
+              </a>
+            )}
+          </For>
+        </div>
+        {/* The desktop header is hidden on phones, so the bar carries the switch. */}
+        <LanguageSwitch class="app-tabbar-lang" />
       </nav>
     </div>
   );

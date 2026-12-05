@@ -67,7 +67,9 @@
   --touch-target: 36px;
   --shell-max-w: 1024px;
   --header-h: 56px;
-  --tabbar-h: 60px;
+  /* Route row plus the compact language switch rendered inside the tab bar;
+     sized for the 44px touch targets of a coarse pointer. */
+  --tabbar-h: 104px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 

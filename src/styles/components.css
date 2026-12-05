@@ -1,49 +1,13 @@
 /*
- * Component styles for the app shell and the UI primitives in
- * `src/components/ui`. Components carry no external margins; parents lay them
- * out with flex/grid gaps.
+ * Component styles for the UI primitives in `src/components/ui` and the shell
+ * chrome. Layout and single-value styling live in uno utilities (uno.config.ts
+ * and the JSX class attributes); only rules that combine states
+ * (:hover/:disabled/[aria-pressed]), need dynamic tone names, or must cascade
+ * over `.tile` stay here. Components carry no external margins; parents lay
+ * them out with flex/grid gaps.
  */
 
-/* --- app shell --- */
-.app-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-}
-
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: none;
-  height: var(--header-h);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
-}
-
-.app-header-inner {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  width: 100%;
-  max-width: var(--shell-max-w);
-  margin-inline: auto;
-  padding-inline: 16px;
-}
-
-.app-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.app-nav {
-  display: flex;
-  gap: 4px;
-}
-
+/* --- shell chrome with state combinations --- */
 .app-nav-link {
   display: inline-flex;
   align-items: center;
@@ -67,29 +31,12 @@
   font-weight: 600;
 }
 
-.app-main {
-  flex: 1;
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom));
-}
-
-.app-container {
-  width: 100%;
-  max-width: var(--shell-max-w);
-  margin-inline: auto;
-  padding: 16px 12px;
-}
-
-.app-tabbar {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 10;
-  display: grid;
-  gap: 4px;
-  padding: 6px 8px calc(6px + var(--safe-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
+/* Compact second row; the 44px touch target stays on the route links. */
+.app-tabbar-lang .ui-segmented-item {
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: 14px;
+  font-size: 13px;
 }
 
 .app-tabbar-link {
@@ -108,24 +55,6 @@
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-}
-
-@media (min-width: 720px) {
-  .app-header {
-    display: block;
-  }
-
-  .app-main {
-    padding-bottom: 0;
-  }
-
-  .app-container {
-    padding: 24px 16px;
-  }
-
-  .app-tabbar {
-    display: none;
-  }
 }
 
 /* --- button --- */
@@ -229,7 +158,9 @@
   color: var(--success);
 }
 
-/* --- score-limit ramp --- */
+/* --- score-limit ramp ---
+ * Class names are built at runtime by limitToneClass, so the uno extractor
+ * cannot see them; they stay plain CSS. */
 .ui-limit--plain {
   background: var(--limit-plain-bg);
   color: var(--limit-plain-fg);
@@ -469,4 +400,16 @@
 
 button.tile:hover:not(:disabled) {
   transform: translateY(-2px);
+}
+
+/* Result-display tile variants; CSS keeps them above the `.tile` cascade. */
+.calc-tile--sideways {
+  transform: rotate(90deg) scale(0.92);
+  margin-inline: 2px;
+}
+
+.calc-tile--winning {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-tile);
 }

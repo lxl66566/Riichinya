@@ -26,23 +26,27 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
   return (
     <div
       aria-label={`${label()} ${props.meld.tiles.join(' ')}`}
-      class="calc-meld"
+      class="inline-flex flex-wrap items-center gap-0.5 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-1 py-0.5"
       role="group"
     >
-      <span class="calc-meld-kind">{label()}</span>
+      <span class="px-0.5 text-[11px] font-bold text-[var(--text-muted)]">
+        {label()}
+      </span>
       <For each={props.meld.tiles}>
         {tile => <TileView size="sm" tile={tile} />}
       </For>
       <Show when={isCalledMeld(props.meld.kind)}>
         <Show
           fallback={
-            <span class="calc-meld-from-text">{t().meldChiFromKamicha}</span>
+            <span class="text-[11px] text-[var(--text-muted)]">
+              {t().meldChiFromKamicha}
+            </span>
           }
           when={props.meld.kind !== 'chi'}
         >
           <select
             aria-label={t().meldCalledFrom}
-            class="calc-meld-from"
+            class="min-h-8 max-w-24 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[11px]"
             disabled={props.disabled ?? false}
             onChange={event => {
               const from = seatsFor(props.value.rule).find(
@@ -70,7 +74,7 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
       </Show>
       <button
         aria-label={`${label()} ${t().remove}`}
-        class="calc-meld-remove"
+        class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
         disabled={props.disabled ?? false}
         onClick={() => {
           props.onRemove(props.index);

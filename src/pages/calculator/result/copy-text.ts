@@ -3,7 +3,7 @@ import type { HandInput, ScoreInterpretation } from '../../../core/types';
 import type { Locale } from '../../../i18n/locale';
 import { messagesFor } from '../../../i18n/messages';
 import { winMethodLabel, yakuName } from '../../../i18n/terms';
-import { doraChips, fuEntryText, METHOD_NAMES, yakuBadge } from './labels';
+import { doraChips, fuEntryText, yakuBadge } from './labels';
 import { limitLabel } from './limit';
 import { paymentText } from './payment-text';
 
@@ -55,6 +55,3 @@ export function copyText(input: CopyTextInput): string {
   );
   return lines.join('\n');
 }
-
-/** Stored audit label keeps the Chinese method name; it is not UI copy. */
-export { METHOD_NAMES };

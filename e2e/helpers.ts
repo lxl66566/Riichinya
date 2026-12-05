@@ -15,12 +15,36 @@ export interface SessionSeed {
   rule?: RuleKind;
 }
 
+/** Structured hand record; mirrors the quick and calculator variants of `handDetailSchema`. */
+export type StoredHandDetail =
+  | {
+      fu: number;
+      han: number;
+      honba: number;
+      limit?: string;
+      points: number;
+      roundWind: 'east' | 'north' | 'south' | 'west';
+      source: 'calculator';
+      winMethod: 'ron' | 'tsumo';
+      yaku: string[];
+    }
+  | {
+      fu?: number;
+      han?: number;
+      honba: number;
+      roundText: string;
+      source: 'quick';
+      winMethod: 'ron' | 'tsumo';
+      winnerIsDealer: boolean;
+    };
+
 /** Persisted session shape; mirrors `sessionsSchema` in the store. */
 export interface StoredSession {
   createdAt: number;
   entries: {
     createdAt: number;
     deltas: Record<string, number>;
+    detail?: StoredHandDetail;
     id: string;
     kind: 'adjust' | 'draw' | 'hand' | 'riichi';
     label: string;
@@ -149,8 +173,8 @@ export function expectNoPageErrors(errors: readonly string[]): void {
 }
 
 /**
- * Fills a controlled field. The pages commit on the native `change` event, so
- * the field has to lose focus before the store sees the value.
+ * Fills a controlled field. The fields commit on the native `input` event;
+ * the blur keeps any focus-dependent behavior deterministic.
  */
 export async function fillField(
   locator: Locator,

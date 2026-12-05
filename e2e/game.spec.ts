@@ -153,6 +153,42 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
   expectNoPageErrors(errors);
 });
 
+test('renders the whole app in Japanese after the switch', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '周五牌局', playerNames: PLAYERS });
+  await page.getByRole('button', { name: '快速和了' }).click();
+  await page
+    .getByRole('dialog', { name: '快速和了' })
+    .getByRole('button', { name: '记录和了' })
+    .click();
+
+  // The header switch is the only one a desktop viewport renders.
+  await page
+    .getByRole('group', { name: '语言' })
+    .getByRole('button', { name: '日本語' })
+    .click();
+
+  // Game page: shell, board and the recorded hand all follow the language.
+  await expect(page.getByRole('heading', { name: '対局記録' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '現在の点数' })).toBeVisible();
+  const log = page.getByRole('list', { name: '記録一覧' });
+  await expect(log.getByRole('listitem')).toContainText('東1局 ロン 30符3飜');
+
+  const nav = page.getByRole('navigation', { name: 'メインナビゲーション' });
+  await nav.getByRole('link', { exact: true, name: '設定' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'デフォルトルール' }),
+  ).toBeVisible();
+
+  await nav.getByRole('link', { exact: true, name: '役と点数表' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '役一覧' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
 test('creates and deletes a 三麻 session', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');

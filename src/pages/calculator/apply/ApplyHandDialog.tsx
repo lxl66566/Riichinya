@@ -26,12 +26,15 @@ import {
   RIICHI_STICK_VALUE,
   type Session,
   sessionPot,
+  newId,
 } from '../../../store/sessions';
 import { getSettingsStore } from '../../../store/settings';
 import { formatPoints, signedPoints } from '../../game/deltas';
+import { handDetailLabel } from '../../game/entry-detail';
+import { describeStoreError } from '../../game/store-errors';
 import {
   applyBlockReason,
-  handRecordLabel,
+  handRecordDetail,
   playerDeltas,
   ruleName,
   seatDeltasForHand,
@@ -81,17 +84,27 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       ? t().applyBlockSelectSession
       : applyBlockReason(props.hand, session, winnerSeat(), locale());
   });
+  const deltas = createMemo(() => {
+    const session = selected();
+    return session === undefined || blockReason() !== undefined
+      ? undefined
+      : playerDeltas(
+          session,
+          seatDeltasForHand(
+            props.interpretation,
+            winnerSeat(),
+            props.hand.rule,
+          ),
+        );
+  });
   const preview = createMemo(() => {
     const session = selected();
-    if (session === undefined || blockReason() !== undefined) {
+    const deltaById = deltas();
+    if (session === undefined || deltaById === undefined) {
       return [];
     }
-    const deltas = playerDeltas(
-      session,
-      seatDeltasForHand(props.interpretation, winnerSeat(), props.hand.rule),
-    );
     return session.players.map(player => ({
-      delta: deltas[player.id] ?? 0,
+      delta: deltaById[player.id] ?? 0,
       player,
     }));
   });
@@ -131,23 +144,20 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
   const submit = (): void => {
     const session = selected();
-    if (session === undefined || blockReason() !== undefined) {
+    const deltaById = deltas();
+    if (session === undefined || deltaById === undefined) {
       return;
     }
     try {
+      const detail = handRecordDetail(props.hand, props.interpretation);
       store.addEntry(session.id, {
         createdAt: Date.now(),
-        deltas: playerDeltas(
-          session,
-          seatDeltasForHand(
-            props.interpretation,
-            winnerSeat(),
-            props.hand.rule,
-          ),
-        ),
-        id: crypto.randomUUID(),
+        deltas: deltaById,
+        detail,
+        id: newId(),
         kind: 'hand',
-        label: handRecordLabel(props.hand, props.interpretation),
+        // The stored label is the zh rendering of the same detail.
+        label: handDetailLabel(detail, 'zh'),
         potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
       });
       setRecorded(true);
@@ -157,7 +167,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       });
     } catch (caught) {
       setFeedback({
-        text: caught instanceof Error ? caught.message : String(caught),
+        text: describeStoreError(caught, locale()),
         tone: 'danger',
       });
     }
@@ -179,21 +189,28 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       open
       title={t().applyTitle}
     >
-      <div class="calc-apply">
+      <div class="flex max-h-[62dvh] flex-col gap-3.5 overflow-y-auto">
         <Show
           fallback={
-            <p class="calc-apply-empty">
+            <p class="text-sm text-[var(--text-muted)]">
               {t().applyNoSessionsBefore}
-              <a href={routeHash('game')}>{t().applyNoSessionsLink}</a>
+              <a
+                class="text-[var(--accent)] underline"
+                href={routeHash('game')}
+              >
+                {t().applyNoSessionsLink}
+              </a>
               {t().applyNoSessionsAfter}
             </p>
           }
           when={sessions().length > 0}
         >
-          <label class="calc-field">
-            <span class="calc-field-label">{t().applySessionField}</span>
+          <label class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-[13px] text-[var(--text-muted)]">
+              {t().applySessionField}
+            </span>
             <select
-              class="calc-select"
+              class="box-border min-h-[var(--touch-target)] w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-2"
               onChange={event => {
                 chooseSession(event.currentTarget.value);
               }}
@@ -210,10 +227,12 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             </select>
           </label>
 
-          <label class="calc-field">
-            <span class="calc-field-label">{t().applyWinnerField}</span>
+          <label class="flex min-w-0 flex-col gap-1.5">
+            <span class="text-[13px] text-[var(--text-muted)]">
+              {t().applyWinnerField}
+            </span>
             <select
-              class="calc-select"
+              class="box-border min-h-[var(--touch-target)] w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-2"
               disabled={selected() === undefined}
               onChange={event => {
                 const seat = seats().find(
@@ -235,7 +254,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             </select>
           </label>
 
-          <p class="calc-apply-line">
+          <p class="text-xs text-[var(--text-muted)]">
             <Show
               fallback={t().applyNoDiscarder}
               when={props.hand.winMethod === 'ron'}
@@ -253,7 +272,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
           <Show when={pot()}>
             {value => (
-              <p class="calc-apply-line">
+              <p class="text-xs text-[var(--text-muted)]">
                 {value().after === value().before
                   ? t().applyPot(formatPoints(value().before))
                   : t().applyPotAfter(
@@ -266,18 +285,24 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
           <Show when={blockReason()}>
             {reason => (
-              <p class="calc-apply-reason" role="alert">
+              <p
+                class="rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]"
+                role="alert"
+              >
                 {reason()}
               </p>
             )}
           </Show>
 
           <Show when={preview().length > 0}>
-            <div aria-label={t().resultShares} class="calc-apply-preview">
+            <div
+              aria-label={t().resultShares}
+              class="flex flex-wrap gap-1.5 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5"
+            >
               <For each={preview()}>
                 {item => (
-                  <span class="calc-apply-chip">
-                    <span class="calc-apply-chip-name">{item.player.name}</span>
+                  <span class="inline-flex items-baseline gap-1 rounded-[var(--radius-pill)] bg-[var(--surface-raised)] px-2 py-[3px] text-xs tabular-nums">
+                    <span class="opacity-80">{item.player.name}</span>
                     <span>{signedPoints(item.delta)}</span>
                   </span>
                 )}
@@ -291,8 +316,8 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             <p
               class={
                 value().tone === 'danger'
-                  ? 'calc-apply-feedback calc-apply-feedback--danger'
-                  : 'calc-apply-feedback calc-apply-feedback--success'
+                  ? 'text-[13px] text-[var(--danger)]'
+                  : 'text-[13px] text-[var(--success)]'
               }
               role={value().tone === 'danger' ? 'alert' : 'status'}
             >

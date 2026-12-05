@@ -3,6 +3,8 @@
  * Payments are per payer and identical for 四麻 and 三麻; only the number of
  * payers differs.
  */
+import { roundUpToHundred } from './payments';
+import { MANGAN_BASE } from './rules';
 import type { LimitId } from './types';
 
 export interface FuScoreRow {
@@ -68,8 +70,6 @@ const FU_NOTES: Readonly<Record<number, string>> = {
   25: '仅七対子',
 };
 
-const MANGAN_BASIC_POINTS = 2000;
-
 const TIER_ROWS: readonly Omit<TierScoreRow, keyof ScoreAmounts>[] = [
   { basicPoints: 2000, hanMax: 5, hanMin: 5, tier: 'mangan' },
   { basicPoints: 3000, hanMax: 7, hanMin: 6, tier: 'haneman' },
@@ -78,9 +78,6 @@ const TIER_ROWS: readonly Omit<TierScoreRow, keyof ScoreAmounts>[] = [
   { basicPoints: 8000, hanMax: null, hanMin: 13, tier: 'yakuman' },
   { basicPoints: 16000, hanMax: null, hanMin: null, tier: 'double-yakuman' },
 ];
-
-/** Every individual payment rounds up to the next 100. */
-const roundUpTo100 = (value: number): number => Math.ceil(value / 100) * 100;
 
 export function buildFuScoreRows(): readonly FuScoreRow[] {
   return FU_VALUES.map(fu => {
@@ -109,24 +106,24 @@ export function buildTierScoreRows(): readonly TierScoreRow[] {
 
 function amountsOf(basicPoints: number): ScoreAmounts {
   return {
-    childRon: roundUpTo100(4 * basicPoints),
+    childRon: roundUpToHundred(4 * basicPoints),
     childTsumo: {
-      dealer: roundUpTo100(2 * basicPoints),
-      nonDealer: roundUpTo100(basicPoints),
+      dealer: roundUpToHundred(2 * basicPoints),
+      nonDealer: roundUpToHundred(basicPoints),
     },
-    dealerRon: roundUpTo100(6 * basicPoints),
-    dealerTsumo: roundUpTo100(2 * basicPoints),
+    dealerRon: roundUpToHundred(6 * basicPoints),
+    dealerTsumo: roundUpToHundred(2 * basicPoints),
   };
 }
 
 function cellOf(han: number, fu: number): ScoreCell {
   const uncapped = fu * 2 ** (han + 2);
-  const basicPoints = Math.min(uncapped, MANGAN_BASIC_POINTS);
+  const basicPoints = Math.min(uncapped, MANGAN_BASE);
   const cell: ScoreCell = {
     basicPoints,
     fu,
     han,
     values: amountsOf(basicPoints),
   };
-  return uncapped > MANGAN_BASIC_POINTS ? { ...cell, limit: 'mangan' } : cell;
+  return uncapped > MANGAN_BASE ? { ...cell, limit: 'mangan' } : cell;
 }

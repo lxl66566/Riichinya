@@ -133,4 +133,17 @@ describe('importAll', () => {
     expect(result.ok ? '' : result.error).toContain('unknown players');
     expect(target.sessions).toEqual([]);
   });
+
+  it('rejects a list with repeated session ids', () => {
+    const target = new RecordingTarget();
+    const session = sampleSession();
+
+    const result = importAll(
+      exportAll({ sessions: [session, session], settings: defaultSettings }),
+      target,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.error).toContain('repeated session id');
+    expect(target.sessions).toEqual([]);
+  });
 });

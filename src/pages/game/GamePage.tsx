@@ -1,10 +1,18 @@
-import { Show, createMemo, createSignal, type JSX } from 'solid-js';
+import {
+  createEffect,
+  Show,
+  createMemo,
+  createSignal,
+  type JSX,
+} from 'solid-js';
 
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Tabs from '../../components/ui/Tabs';
+import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   getSessionsStore,
+  newId,
   playerTotals,
   RIICHI_STICK_VALUE,
   RULE_PLAYER_COUNT,
@@ -12,17 +20,15 @@ import {
   type SessionEntry,
   sessionPot,
 } from '../../store/sessions';
-
-import './game.css';
 import ConfirmDialog from './ConfirmDialog';
 import CorrectScoreDialog from './CorrectScoreDialog';
 import {
   correctionDelta,
-  correctionLabel,
   entryDeltaSummary,
   formatPoints,
   signedPoints,
 } from './deltas';
+import { entryLogLabel } from './entry-detail';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
@@ -46,6 +52,8 @@ type DialogState =
 function GamePage(): JSX.Element {
   const store = getSessionsStore();
   const sessions = store.value;
+  const t = useMessages();
+  const locale = useLocale();
   const [activeId, setActiveId] = createSignal<string | undefined>(undefined);
   const [dialog, setDialog] = createSignal<DialogState | undefined>(undefined);
   const [pageError, setPageError] = createSignal('');
@@ -53,6 +61,13 @@ function GamePage(): JSX.Element {
   const activeSession = createMemo<Session | undefined>(() => {
     const list = sessions();
     return list.find(session => session.id === activeId()) ?? list.at(-1);
+  });
+
+  // A page error belongs to the session it happened on; it clears when the
+  // active session changes or a store write lands.
+  createEffect(() => {
+    activeSession();
+    setPageError('');
   });
   const editTarget = createMemo(() => {
     const state = dialog();
@@ -100,7 +115,7 @@ function GamePage(): JSX.Element {
       setActiveId(session.id);
       closeDialog();
     } catch (caught) {
-      setPageError(describeStoreError(caught));
+      setPageError(describeStoreError(caught, locale()));
     }
   };
 
@@ -112,7 +127,7 @@ function GamePage(): JSX.Element {
       store.renameSession(session.id, name);
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
@@ -125,17 +140,21 @@ function GamePage(): JSX.Element {
       store.renamePlayer(session.id, playerId, name);
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
   const handleDeleteSession = (session: Session): string | undefined => {
     try {
+      // Stay on the tab beside the deleted session instead of the list tail.
+      const list = sessions();
+      const index = list.findIndex(item => item.id === session.id);
+      const neighbor = list[index - 1] ?? list[index + 1];
       store.deleteSession(session.id);
-      setActiveId(undefined);
+      setActiveId(neighbor?.id);
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
@@ -147,11 +166,11 @@ function GamePage(): JSX.Element {
       store.addEntry(session.id, {
         ...draft,
         createdAt: Date.now(),
-        id: crypto.randomUUID(),
+        id: newId(),
       });
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
@@ -164,7 +183,7 @@ function GamePage(): JSX.Element {
       store.updateEntry(session.id, entry.id, draft);
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
@@ -176,7 +195,7 @@ function GamePage(): JSX.Element {
       store.deleteEntry(session.id, entry.id);
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
@@ -189,13 +208,13 @@ function GamePage(): JSX.Element {
       store.addEntry(session.id, {
         createdAt: Date.now(),
         deltas: { [playerId]: -RIICHI_STICK_VALUE },
-        id: crypto.randomUUID(),
+        id: newId(),
         kind: 'riichi',
-        label: `立直 · ${player.name}`,
+        label: `${t().riichi} · ${player.name}`,
         potDelta: RIICHI_STICK_VALUE,
       });
     } catch (caught) {
-      setPageError(describeStoreError(caught));
+      setPageError(describeStoreError(caught, locale()));
     }
   };
 
@@ -207,67 +226,67 @@ function GamePage(): JSX.Element {
     const player = session.players.find(item => item.id === playerId);
     const currentTotal = playerTotals(session)[playerId];
     if (!player || currentTotal === undefined) {
-      return '找不到该玩家';
+      return t().gamePlayerMissing;
     }
     const delta = correctionDelta(currentTotal, newTotal);
     if (delta === 0) {
-      return '分数没有变化';
+      return t().scoreUnchanged;
     }
     try {
       store.addEntry(session.id, {
         createdAt: Date.now(),
         deltas: { [playerId]: delta },
-        id: crypto.randomUUID(),
+        id: newId(),
         kind: 'adjust',
-        label: correctionLabel(player.name),
+        label: t().correctionEntryLabel(player.name),
         potDelta: 0,
       });
       return undefined;
     } catch (caught) {
-      return describeStoreError(caught);
+      return describeStoreError(caught, locale());
     }
   };
 
   return (
-    <div class="game-page">
-      <header class="game-page-head">
-        <h1 class="game-page-title">对局记分</h1>
+    <div class="flex flex-col gap-4">
+      <header>
+        <h1 class="text-xl font-bold">{t().nav('game')}</h1>
       </header>
 
       <Show when={pageError() !== ''}>
-        <p class="game-error">{pageError()}</p>
+        <p class="rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]">
+          {pageError()}
+        </p>
       </Show>
 
       <Show
         fallback={
-          <div class="game-empty">
-            <h2 class="game-empty-title">还没有对局</h2>
-            <p class="game-empty-body">
-              建一桌后，每一局的和了、流局与分数修正都会记在这里，实时显示顺位与预计得点。
-            </p>
+          <div class="flex flex-col items-start gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--surface-raised)] p-6">
+            <h2 class="text-base font-bold">{t().gameEmptyTitle}</h2>
+            <p class="text-sm text-[var(--text-muted)]">{t().gameEmptyBody}</p>
             <Button
               onClick={() => {
                 setDialog({ kind: 'createSession' });
               }}
               size="lg"
             >
-              新建对局
+              {t().newSession}
             </Button>
           </div>
         }
         when={activeSession()}
       >
         {session => (
-          <div class="game-session">
-            <div class="game-session-bar">
+          <div class="flex flex-col gap-4">
+            <div class="flex items-center gap-2">
               <Tabs
                 active={session().id}
-                class="game-session-tabs"
+                class="min-w-0 flex-1"
                 items={sessions().map(item => ({
                   id: item.id,
                   label: item.name,
                 }))}
-                label="对局列表"
+                label={t().sessionListLabel}
                 onChange={setActiveId}
               />
               <Button
@@ -277,29 +296,32 @@ function GamePage(): JSX.Element {
                 size="sm"
                 variant="ghost"
               >
-                新建
+                {t().newShort}
               </Button>
             </div>
 
-            <section class="game-panel">
-              <div class="game-panel-head">
+            <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 shadow-[var(--shadow-sm)]">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 class="game-panel-title">{session().name}</h2>
-                  <div class="game-session-meta">
-                    <Badge tone="neutral">
-                      {session().rule === 'sanma' ? '三麻' : '四麻'}
-                    </Badge>
+                  <h2 class="text-base font-bold">{session().name}</h2>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--text-muted)] tabular-nums">
+                    <Badge tone="neutral">{t().ruleName(session().rule)}</Badge>
                     <span>
                       {session().players.length}/
-                      {RULE_PLAYER_COUNT[session().rule]} 人
-                    </span>
-                    <span>起手 {formatPoints(session().startScore)}</span>
-                    <span>返点 {formatPoints(session().returnScore)}</span>
-                    <span>
-                      供托 {String(sessionPot(session()) / RIICHI_STICK_VALUE)}
+                      {t().playerCount(RULE_PLAYER_COUNT[session().rule])}
                     </span>
                     <span>
-                      马点{' '}
+                      {t().startScoreLabel} {formatPoints(session().startScore)}
+                    </span>
+                    <span>
+                      {t().returnScoreLabel}{' '}
+                      {formatPoints(session().returnScore)}
+                    </span>
+                    <span>
+                      {t().riichiSticks} {potText(session())}
+                    </span>
+                    <span>
+                      {t().umaLabel}{' '}
                       {session()
                         .uma.map(value => signedPoints(value * 1000))
                         .join(' / ')}
@@ -314,7 +336,7 @@ function GamePage(): JSX.Element {
                     size="sm"
                     variant="ghost"
                   >
-                    重命名
+                    {t().rename}
                   </Button>
                   <Button
                     onClick={() => {
@@ -323,7 +345,7 @@ function GamePage(): JSX.Element {
                     size="sm"
                     variant="ghost"
                   >
-                    删除
+                    {t().remove}
                   </Button>
                 </div>
               </div>
@@ -349,7 +371,7 @@ function GamePage(): JSX.Element {
                 }}
                 size="lg"
               >
-                快速和了
+                {t().quickHandTitle}
               </Button>
               <Button
                 onClick={() => {
@@ -358,7 +380,7 @@ function GamePage(): JSX.Element {
                 size="lg"
                 variant="ghost"
               >
-                手动录入
+                {t().manualEntryTitle}
               </Button>
             </div>
 
@@ -389,10 +411,10 @@ function GamePage(): JSX.Element {
         {session => (
           <RenameDialog
             initialName={session().name}
-            label="对局名称"
+            label={t().sessionNameLabel}
             onClose={closeDialog}
             onRename={name => handleRenameSession(session(), name)}
-            title="重命名对局"
+            title={t().renameSessionTitle}
           />
         )}
       </Show>
@@ -401,12 +423,12 @@ function GamePage(): JSX.Element {
         {target => (
           <RenameDialog
             initialName={target().player.name}
-            label="玩家名称"
+            label={t().playerNameLabel}
             onClose={closeDialog}
             onRename={name =>
               handleRenamePlayer(target().session, target().player.id, name)
             }
-            title="重命名玩家"
+            title={t().renamePlayerTitle}
           />
         )}
       </Show>
@@ -416,11 +438,11 @@ function GamePage(): JSX.Element {
       >
         {session => (
           <ConfirmDialog
-            body={`删除「${session().name}」及其全部记录？此操作无法撤销。`}
-            confirmLabel="删除"
+            body={t().deleteSessionBody(session().name)}
+            confirmLabel={t().remove}
             onClose={closeDialog}
             onConfirm={() => handleDeleteSession(session())}
-            title="删除对局"
+            title={t().deleteSessionTitle}
           />
         )}
       </Show>
@@ -448,13 +470,16 @@ function GamePage(): JSX.Element {
       <Show when={deleteTarget()}>
         {target => (
           <ConfirmDialog
-            body={`删除「${target().entry.label}」？将同时撤回 ${entryDeltaSummary(target().session, target().entry)}。`}
-            confirmLabel="删除"
+            body={t().deleteEntryBody(
+              entryLogLabel(target().entry, locale()),
+              entryDeltaSummary(target().session, target().entry, locale()),
+            )}
+            confirmLabel={t().remove}
             onClose={closeDialog}
             onConfirm={() =>
               handleDeleteEntry(target().session, target().entry)
             }
-            title="删除记录"
+            title={t().deleteEntryTitle}
           />
         )}
       </Show>
@@ -486,6 +511,17 @@ function GamePage(): JSX.Element {
       </Show>
     </div>
   );
+}
+
+/**
+ * Sticks are the pot unit, but a manual entry can leave a pot that is not a
+ * whole number of sticks; such pots show as raw points instead.
+ */
+function potText(session: Session): string {
+  const pot = sessionPot(session);
+  return pot % RIICHI_STICK_VALUE === 0
+    ? String(pot / RIICHI_STICK_VALUE)
+    : formatPoints(pot);
 }
 
 export default GamePage;

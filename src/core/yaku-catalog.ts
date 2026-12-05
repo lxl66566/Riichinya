@@ -362,7 +362,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     hanClosed: 1,
     hanOpen: null,
     key: 'ippatsu',
-    stacking: '立直后一巡内；其间任何鸣牌、拔北取消',
+    stacking: '立直后一巡内；其间拔北取消，自家暗杠不取消',
     yakumanMultiplier: 0,
   },
   {

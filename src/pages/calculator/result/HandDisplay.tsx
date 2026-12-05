@@ -41,12 +41,12 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
           {t().waitLabel}: {waitLabel(props.interpretation.waitType, locale())}
         </span>
       </div>
-      <div class="calc-hand">
+      <div class="flex flex-wrap items-end gap-x-2.5 gap-y-1.5">
         <For each={props.interpretation.groups}>
           {group => (
             <div
               aria-label={`${GROUP_LABELS[group.type][locale()]} ${formatTiles([...group.tiles])}`}
-              class="calc-hand-group"
+              class="flex flex-wrap gap-0.5"
               role="group"
             >
               <For each={group.tiles}>
@@ -70,7 +70,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
           {pair => (
             <div
               aria-label={`${t().handPair} ${formatTiles([...pair().tiles])}`}
-              class="calc-hand-group"
+              class="flex flex-wrap gap-0.5"
               role="group"
             >
               <For each={pair().tiles}>
@@ -94,7 +94,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
           {tiles => (
             <div
               aria-label={`${t().hand} ${formatTiles([...tiles()])}`}
-              class="calc-hand-group"
+              class="flex flex-wrap gap-0.5"
               role="group"
             >
               <For each={tiles()}>

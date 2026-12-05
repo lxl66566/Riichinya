@@ -19,7 +19,6 @@ export type ValidationCode =
   | 'ankan-has-caller'
   | 'called-tile-out-of-range'
   | 'chankan-needs-ron'
-  | 'chankan-needs-shouminkan'
   | 'chi-not-a-run'
   | 'chi-wrong-caller'
   | 'chiihou-invalid'
@@ -30,10 +29,11 @@ export type ValidationCode =
   | 'haitei-rinshan-conflict'
   | 'hand-size'
   | 'honba-invalid'
+  | 'houtei-chankan-conflict'
   | 'houtei-needs-ron'
   | 'invalid-tile'
+  | 'ippatsu-kita-conflict'
   | 'ippatsu-needs-riichi'
-  | 'kita-copy-limit'
   | 'kita-needs-sanma'
   | 'kita-range'
   | 'meld-from-self'
@@ -43,6 +43,7 @@ export type ValidationCode =
   | 'meld-seat-not-in-rule'
   | 'meld-size'
   | 'red-five-limit'
+  | 'riichi-needs-closed-hand'
   | 'riichi-stick-invalid'
   | 'rinshan-needs-kan'
   | 'rinshan-needs-tsumo'
@@ -54,12 +55,16 @@ export type ValidationCode =
   | 'sanma-has-no-chi'
   | 'seat-not-in-rule'
   | 'tenhou-chiihou-conflict'
+  | 'tenhou-haitei-conflict'
   | 'tenhou-honba-conflict'
   | 'tenhou-invalid'
+  | 'tenhou-meld-conflict'
   | 'tenhou-riichi-conflict'
+  | 'tenhou-rinshan-conflict'
   | 'tile-copy-limit'
   | 'tile-not-in-rule'
   | 'tsumo-has-discarder'
+  | 'ura-exceeds-dora'
   | 'ura-indicator-limit'
   | 'ura-needs-riichi';
 
@@ -120,7 +125,6 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'called-tile-out-of-range': p =>
     `鸣牌张位置 ${text(p, 'index')} 不在 ${meldKind(p)}的 ${text(p, 'size')} 张牌内`,
   'chankan-needs-ron': () => '抢杠只能荣和',
-  'chankan-needs-shouminkan': () => '抢杠需要加杠',
   'chi-not-a-run': p => `${text(p, 'meld')} 不是顺子`,
   'chi-wrong-caller': p =>
     `${text(p, 'meld')} 只能吃上家 ${seatOf(p, 'kamicha')}，当前来自 ${seatOf(p, 'from')}`,
@@ -134,10 +138,11 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'hand-size': p =>
     `和了需要 14 张牌，当前 ${text(p, 'found')} 张，副露 ${text(p, 'melds')} 组`,
   'honba-invalid': p => `本场数是非负整数，当前 ${text(p, 'honba')}`,
+  'houtei-chankan-conflict': () => '河底与抢杠不能同时成立',
   'houtei-needs-ron': () => '河底只能荣和',
   'invalid-tile': p => `牌记谱 ${text(p, 'tile')} 无效`,
+  'ippatsu-kita-conflict': () => '拔北会取消一发',
   'ippatsu-needs-riichi': () => '一发需要立直',
-  'kita-copy-limit': p => `拔北与手牌共有 ${text(p, 'count')} 张北，最多 4 张`,
   'kita-needs-sanma': () => '只有三麻能拔北',
   'kita-range': p => `拔北数量为 0-${text(p, 'max')}，当前 ${text(p, 'kita')}`,
   'meld-from-self': p => `不能鸣自己的舍牌：${text(p, 'meld')}`,
@@ -151,6 +156,7 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
     `${meldKind(p)}需要 ${text(p, 'expected')} 张牌，当前 ${text(p, 'found')} 张`,
   'red-five-limit': p =>
     `${text(p, 'tile')} 赤牌有 ${text(p, 'count')} 张，只有 1 张`,
+  'riichi-needs-closed-hand': () => '立直与一发需要门清手，暗杠不算副露',
   'riichi-stick-invalid': p => `供托数是非负整数，当前 ${text(p, 'sticks')}`,
   'rinshan-needs-kan': () => '岭上开花需要杠，或三麻的拔北',
   'rinshan-needs-tsumo': () => '岭上只能自摸',
@@ -164,13 +170,19 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'sanma-has-no-chi': p => `三麻没有吃：${text(p, 'meld')}`,
   'seat-not-in-rule': p => `${rule(p)}没有 ${seat(p)} 家`,
   'tenhou-chiihou-conflict': () => '天和与地和不能同时成立',
+  'tenhou-haitei-conflict': () => '天和与地和是第一张自摸牌，不能同时是海底',
   'tenhou-honba-conflict': () => '天和与地和需要 0 本场',
   'tenhou-invalid': () => '天和是庄家第一巡自摸',
+  'tenhou-meld-conflict': () =>
+    '天和与地和是第一巡自摸，之前不能有任何鸣牌（含暗杠）',
   'tenhou-riichi-conflict': () => '天和与地和不能立直',
+  'tenhou-rinshan-conflict': () => '天和与地和是第一张自摸牌，不是岭上牌',
   'tile-copy-limit': p =>
     `${text(p, 'tile')} 出现 ${text(p, 'count')} 张，最多 4 张`,
   'tile-not-in-rule': p => `${rule(p)}没有 ${text(p, 'tile')}`,
   'tsumo-has-discarder': () => '自摸没有放铳家',
+  'ura-exceeds-dora': p =>
+    `里宝牌指示牌最多与表宝牌的 ${text(p, 'max')} 张相同，当前 ${text(p, 'count')} 张`,
   'ura-indicator-limit': p =>
     `里宝牌指示牌最多 ${text(p, 'max')} 张，当前 ${text(p, 'count')} 张`,
   'ura-needs-riichi': () => '立直和了才翻里宝牌',
@@ -185,7 +197,6 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
     'called-tile-out-of-range': p =>
       `Called tile index ${text(p, 'index')} is outside a ${text(p, 'kind')} of ${text(p, 'size')} tiles.`,
     'chankan-needs-ron': () => 'Chankan is a ron win.',
-    'chankan-needs-shouminkan': () => 'Chankan robs a shouminkan.',
     'chi-not-a-run': p => `${text(p, 'meld')} is not a sequence.`,
     'chi-wrong-caller': p =>
       `${text(p, 'meld')} can only chi from ${text(p, 'kamicha')}, called from ${text(p, 'from')}.`,
@@ -203,11 +214,12 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       `A winning hand has 14 tiles, found ${text(p, 'found')} with ${text(p, 'melds')} melds.`,
     'honba-invalid': p =>
       `Honba is a non-negative count; found ${text(p, 'honba')}.`,
+    'houtei-chankan-conflict': () =>
+      'Houtei and chankan are mutually exclusive.',
     'houtei-needs-ron': () => 'Houtei is a ron win.',
     'invalid-tile': p => `Invalid tile: ${text(p, 'tile')}.`,
+    'ippatsu-kita-conflict': () => 'Setting a 北 aside cancels ippatsu.',
     'ippatsu-needs-riichi': () => 'Ippatsu needs a riichi declaration.',
-    'kita-copy-limit': p =>
-      `${text(p, 'count')} 北 between the declared kita and the hand; only four exist.`,
     'kita-needs-sanma': () => 'Kita can only be declared in sanma.',
     'kita-range': p =>
       `Kita is a count of 0-${text(p, 'max')}; found ${text(p, 'kita')}.`,
@@ -225,6 +237,8 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       `A ${text(p, 'kind')} is ${text(p, 'expected')} tiles; found ${text(p, 'found')}.`,
     'red-five-limit': p =>
       `${text(p, 'count')} red fives of ${text(p, 'tile')}; one exists.`,
+    'riichi-needs-closed-hand': () =>
+      'Riichi and ippatsu need a closed hand; an ankan stays closed.',
     'riichi-stick-invalid': p =>
       `Riichi sticks are a non-negative count; found ${text(p, 'sticks')}.`,
     'rinshan-needs-kan': () =>
@@ -244,14 +258,22 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       `Seat ${text(p, 'seat')} does not exist in ${text(p, 'rule')}.`,
     'tenhou-chiihou-conflict': () =>
       'Tenhou and chiihou are mutually exclusive.',
+    'tenhou-haitei-conflict': () =>
+      'Tenhou and chiihou win the first wall tile, never its last.',
     'tenhou-honba-conflict': () => 'Tenhou and chiihou need honba 0.',
     'tenhou-invalid': () => 'Tenhou is the dealer winning on the first draw.',
+    'tenhou-meld-conflict': () =>
+      'Tenhou and chiihou win on the first draw, before any call (an ankan included).',
     'tenhou-riichi-conflict': () => 'Tenhou and chiihou cannot declare riichi.',
+    'tenhou-rinshan-conflict': () =>
+      'Tenhou and chiihou win the first wall tile, never a kan replacement.',
     'tile-copy-limit': p =>
       `${text(p, 'count')} copies of ${text(p, 'tile')}; only four exist.`,
     'tile-not-in-rule': p =>
       `${text(p, 'tile')} is not used in ${text(p, 'rule')}.`,
     'tsumo-has-discarder': () => 'A tsumo win has no discarder.',
+    'ura-exceeds-dora': p =>
+      `${text(p, 'count')} ura indicators; they sit beneath the ${text(p, 'max')} dora indicators.`,
     'ura-indicator-limit': p =>
       `${text(p, 'count')} ura indicators; a hand flips ${text(p, 'max')} at most.`,
     'ura-needs-riichi': () =>

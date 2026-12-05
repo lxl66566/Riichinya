@@ -8,7 +8,7 @@ import type {
 } from '../../../core/types';
 import { YAKU_META } from '../../../core/yaku-catalog';
 import type { Locale } from '../../../i18n/locale';
-import { messagesFor } from '../../../i18n/messages';
+import { messagesFor, type DoraChipKey } from '../../../i18n/messages';
 import { fuLabel } from '../../../i18n/terms';
 import { limitLabel } from './limit';
 
@@ -17,14 +17,6 @@ export interface DoraChip {
   key: DoraChipKey;
   label: string;
 }
-
-export type DoraChipKey = 'aka' | 'dora' | 'kita' | 'ura';
-
-/** Chinese method names used in stored record labels. */
-export const METHOD_NAMES: Record<WinMethod, string> = {
-  ron: '荣和',
-  tsumo: '自摸',
-};
 
 export interface YakuBadge {
   /** Han badge text, or the yakuman tier for a yakuman hit. */
@@ -86,10 +78,11 @@ export function fuEntryText(
 /** Names plus the badge a yaku listing renders. */
 export function yakuBadge(hit: YakuHit, locale: Locale): YakuBadge {
   const meta = YAKU_META[hit.name];
+  const t = messagesFor(locale);
   return {
     han:
       hit.limit === undefined
-        ? `${String(hit.han)}翻`
+        ? `${String(hit.han)}${t.hanUnit}`
         : (limitLabel(hit.limit, locale) ?? ''),
     multiplier: limitMultiplier(hit.limit),
     name: locale === 'ja' ? meta.ja : meta.zh,

@@ -4,6 +4,7 @@
  * table; the preset of that rule seeds the score fields once.
  */
 import type { RuleKind } from '../../core/types';
+import type { Messages } from '../../i18n/messages';
 import { MAX_PLAYERS, RULE_PRESETS } from '../../store/sessions';
 
 export interface SessionFormSeed extends SessionPresetFields {
@@ -22,12 +23,12 @@ export interface SessionPresetFields {
 export function seedSessionForm(
   rule: RuleKind,
   existingCount: number,
+  t: Messages,
 ): SessionFormSeed {
   return {
-    name: `对局 ${String(existingCount + 1)}`,
-    playerNames: Array.from(
-      { length: MAX_PLAYERS },
-      (_, seat) => `玩家${String(seat + 1)}`,
+    name: t.sessionDefaultName(existingCount + 1),
+    playerNames: Array.from({ length: MAX_PLAYERS }, (_, seat) =>
+      t.playerDefaultName(seat + 1),
     ),
     ...sessionPresetFields(rule),
   };

@@ -1,4 +1,4 @@
-import { createMemo, untrack, type JSX } from 'solid-js';
+import { createMemo, onCleanup, untrack, type JSX } from 'solid-js';
 
 import { scoreHand } from '../../core/scoring';
 import type { HandInput, ScoreResult } from '../../core/types';
@@ -8,11 +8,14 @@ import type { HandState } from './input/hand';
 import HandInputPanel from './input/HandInputPanel';
 import ResultPanel from './result/ResultPanel';
 
-import './calculator.css';
-
 function CalculatorPage(): JSX.Element {
   const settings = getSettingsStore();
   const draft = createHandInputDraft(untrack(() => settings.value().rule));
+  // Pages remount on route change; dropping the draft's persistence listeners
+  // keeps each visit from leaking them.
+  onCleanup(() => {
+    draft.dispose();
+  });
 
   const input = (): HandInput => toHandInput(draft.value());
   const issues = createMemo(() =>
@@ -31,9 +34,9 @@ function CalculatorPage(): JSX.Element {
   });
 
   return (
-    <div class="calc-page">
-      <div class="calc-layout">
-        <div class="calc-input">
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div class="min-w-0">
           <HandInputPanel
             onChange={next => {
               draft.set(next);

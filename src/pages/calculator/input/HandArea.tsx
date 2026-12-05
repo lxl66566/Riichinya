@@ -2,6 +2,7 @@ import {
   For,
   Show,
   createEffect,
+  createMemo,
   createSignal,
   onCleanup,
   onMount,
@@ -98,6 +99,19 @@ function HandArea(props: HandAreaProps): JSX.Element {
 
   createEffect(positionSelectionBar);
 
+  // Keyboard shortcuts mutate the tray without going through the pick
+  // handlers; stale indexes would point at wrong tiles, so the pick resets
+  // whenever the concealed tiles change. The memo keeps the array identity, so
+  // sibling draft edits (honba, dora, melds) do not clear an active pick.
+  const closedTiles = createMemo(() => props.value.closedTiles);
+  createEffect((previous: readonly Tile[] | undefined) => {
+    const tiles = closedTiles();
+    if (previous !== undefined) {
+      setSelection([]);
+    }
+    return tiles;
+  });
+
   onMount(() => {
     window.addEventListener('resize', positionSelectionBar);
   });
@@ -128,7 +142,7 @@ function HandArea(props: HandAreaProps): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <div
-        class="calc-tray-wrap"
+        class="relative"
         ref={node => {
           trayWrap = node;
         }}
@@ -179,12 +193,14 @@ function HandArea(props: HandAreaProps): JSX.Element {
               !winningSet()
             }
           >
-            <span class="calc-tray-empty">{t().handTrayEmpty}</span>
+            <span class="self-center text-xs text-[var(--text-muted)]">
+              {t().handTrayEmpty}
+            </span>
           </Show>
           <Show when={winningSet()}>
             <span
               aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
-              class="calc-tray-win"
+              class="inline-flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] p-0.5 outline-2 outline-offset-1 outline-[var(--accent)]"
               role="group"
             >
               <TileView
@@ -194,7 +210,7 @@ function HandArea(props: HandAreaProps): JSX.Element {
               />
               <button
                 aria-label={t().handClearWinning}
-                class="calc-meld-remove"
+                class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
                 disabled={props.disabled}
                 onClick={() => {
                   props.onClearWinning();
@@ -228,7 +244,7 @@ function HandArea(props: HandAreaProps): JSX.Element {
             }}
             role="group"
           >
-            <span class="calc-selection-count">
+            <span class="text-xs font-bold text-[var(--accent)]">
               {t().handSelection(selection().length)}
             </span>
             <Show when={selection().length === 1}>
@@ -298,13 +314,15 @@ function HandArea(props: HandAreaProps): JSX.Element {
               {t().cancel}
             </Button>
             <Show when={meldHints().length > 0}>
-              <span class="calc-selection-hint">{meldHints().join('；')}</span>
+              <span class="text-[11px] text-[var(--text-muted)]">
+                {meldHints().join('；')}
+              </span>
             </Show>
           </div>
         </Show>
       </div>
 
-      <p class="calc-tray-hint">
+      <p class="min-h-[18px] text-xs text-[var(--text-muted)]">
         {selection().length === 0 ? t().handTrayHint : undefined}
       </p>
     </div>
@@ -333,7 +351,11 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
     <button
       aria-label={tileName(props.tile, props.locale)}
       aria-pressed={props.selected}
-      class={cx('calc-tray-tile', props.selected && 'calc-tray-tile--selected')}
+      class={cx(
+        'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+        props.selected &&
+          'outline-2 outline-[var(--accent)] outline-offset-2 -translate-y-0.5',
+      )}
       data-tray-index={props.index}
       disabled={props.disabled}
       onClick={() => {
@@ -352,7 +374,7 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
     >
       <TileView size="sm" tile={props.tile} />
       <Show when={props.selected}>
-        <span class="calc-sr">{t().handSelection(1)}</span>
+        <span class="sr-only">{t().handSelection(1)}</span>
       </Show>
     </button>
   );

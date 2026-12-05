@@ -5,10 +5,10 @@ import { cx } from './cx';
 export interface NumberStepperProps {
   class?: string;
   /** Accessible name of the − button; appended to `label`. */
-  decreaseLabel?: string;
+  decreaseLabel: string;
   disabled?: boolean;
   /** Accessible name of the + button; appended to `label`. */
-  increaseLabel?: string;
+  increaseLabel: string;
   /** Accessible name of the stepper itself. */
   label: string;
   max: number;
@@ -36,7 +36,7 @@ function NumberStepper(props: NumberStepperProps): JSX.Element {
       role="group"
     >
       <button
-        aria-label={`${props.label} ${props.decreaseLabel ?? '减少'}`}
+        aria-label={`${props.label} ${props.decreaseLabel}`}
         class="ui-stepper-button"
         disabled={(props.disabled ?? false) || props.value <= props.min}
         onClick={() => {
@@ -53,7 +53,7 @@ function NumberStepper(props: NumberStepperProps): JSX.Element {
         )}
       </span>
       <button
-        aria-label={`${props.label} ${props.increaseLabel ?? '增加'}`}
+        aria-label={`${props.label} ${props.increaseLabel}`}
         class="ui-stepper-button"
         disabled={(props.disabled ?? false) || props.value >= props.max}
         onClick={() => {

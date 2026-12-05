@@ -84,7 +84,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
 
       <div class="flex items-center gap-0.5">
         <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
-          {locale() === 'ja' ? '字' : '字'}
+          字
         </span>
         <For each={HONOR_TILES}>
           {tile => (

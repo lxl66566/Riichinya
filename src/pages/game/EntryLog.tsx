@@ -2,12 +2,15 @@ import { For, Show, createMemo, type JSX } from 'solid-js';
 
 import Badge, { type BadgeTone } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import { cx } from '../../components/ui/cx';
+import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   type EntryKind,
   type Session,
   type SessionEntry,
 } from '../../store/sessions';
-import { deltaTone, signedPoints } from './deltas';
+import { DELTA_CHIP_CLASS, deltaTone, signedPoints } from './deltas';
+import { entryLogLabel } from './entry-detail';
 
 export interface EntryLogProps {
   onDelete: (entry: SessionEntry) => void;
@@ -16,46 +19,48 @@ export interface EntryLogProps {
 }
 
 interface KindBadge {
-  label: string;
+  label: 'kindAdjust' | 'kindDraw' | 'kindHand' | 'kindRiichi';
   tone: BadgeTone;
 }
 
 const KIND_BADGES: Record<EntryKind, KindBadge> = {
-  adjust: { label: '修正', tone: 'danger' },
-  draw: { label: '流局', tone: 'neutral' },
-  hand: { label: '和了', tone: 'success' },
-  riichi: { label: '立直', tone: 'accent' },
+  adjust: { label: 'kindAdjust', tone: 'danger' },
+  draw: { label: 'kindDraw', tone: 'neutral' },
+  hand: { label: 'kindHand', tone: 'success' },
+  riichi: { label: 'kindRiichi', tone: 'accent' },
 };
 
 function EntryLog(props: EntryLogProps): JSX.Element {
+  const t = useMessages();
+  const locale = useLocale();
   const entries = createMemo(() => props.session.entries.toReversed());
 
   return (
     <section class="game-section">
       <header class="game-section-head">
-        <h2 class="game-section-title">记录</h2>
-        <span class="game-section-hint">共 {entries().length} 条</span>
+        <h2 class="game-section-title">{t().logTitle}</h2>
+        <span class="game-section-hint">{t().logCount(entries().length)}</span>
       </header>
 
       <Show
         fallback={
-          <p class="game-log-empty">
-            还没有记录，用「快速和了」或「手动录入」开始记分。
-          </p>
+          <p class="text-[13px] text-[var(--text-muted)]">{t().logEmpty}</p>
         }
         when={entries().length > 0}
       >
-        <ol aria-label="记分记录" class="game-log">
+        <ol aria-label={t().logAria} class="flex flex-col gap-2">
           <For each={entries()}>
             {entry => (
-              <li class="game-log-row">
-                <div class="game-log-head">
+              <li class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5">
+                <div class="flex min-w-0 items-center gap-2">
                   <Badge tone={KIND_BADGES[entry.kind].tone}>
-                    {KIND_BADGES[entry.kind].label}
+                    {t()[KIND_BADGES[entry.kind].label]}
                   </Badge>
-                  <span class="game-log-label">{entry.label}</span>
+                  <span class="font-semibold wrap-anywhere">
+                    {entryLogLabel(entry, locale())}
+                  </span>
                 </div>
-                <div class="game-log-actions">
+                <div class="flex gap-1">
                   <Button
                     onClick={() => {
                       props.onEdit(entry);
@@ -63,7 +68,7 @@ function EntryLog(props: EntryLogProps): JSX.Element {
                     size="sm"
                     variant="ghost"
                   >
-                    编辑
+                    {t().edit}
                   </Button>
                   <Button
                     onClick={() => {
@@ -72,18 +77,21 @@ function EntryLog(props: EntryLogProps): JSX.Element {
                     size="sm"
                     variant="ghost"
                   >
-                    删除
+                    {t().remove}
                   </Button>
                 </div>
-                <div class="game-chips">
+                <div class="col-span-full flex flex-wrap gap-1.5">
                   <For each={props.session.players}>
                     {player => {
                       const delta = entry.deltas[player.id] ?? 0;
                       return (
                         <span
-                          class={`game-chip game-chip--${deltaTone(delta)}`}
+                          class={cx(
+                            'game-chip',
+                            DELTA_CHIP_CLASS[deltaTone(delta)],
+                          )}
                         >
-                          <span class="game-chip-name">{player.name}</span>
+                          <span class="opacity-80">{player.name}</span>
                           <span>{signedPoints(delta)}</span>
                         </span>
                       );
@@ -91,9 +99,12 @@ function EntryLog(props: EntryLogProps): JSX.Element {
                   </For>
                   <Show when={entry.potDelta !== 0}>
                     <span
-                      class={`game-chip game-chip--${deltaTone(entry.potDelta)}`}
+                      class={cx(
+                        'game-chip',
+                        DELTA_CHIP_CLASS[deltaTone(entry.potDelta)],
+                      )}
                     >
-                      <span class="game-chip-name">供托</span>
+                      <span class="opacity-80">{t().riichiSticks}</span>
                       <span>{signedPoints(entry.potDelta)}</span>
                     </span>
                   </Show>

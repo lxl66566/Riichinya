@@ -56,12 +56,12 @@ function ResultCard(props: ResultCardProps): JSX.Element {
   };
 
   return (
-    <header class="calc-result-head">
-      <div class="calc-announcement">
-        <span class="calc-method">
+    <header class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-sm font-bold text-[var(--text-muted)]">
           {winMethodLabel(props.hand.winMethod, locale())}
         </span>
-        <span class="calc-amount">
+        <span class="text-base font-bold tabular-nums">
           {payment().amount}
           {t().pointUnit}
         </span>
@@ -69,7 +69,7 @@ function ResultCard(props: ResultCardProps): JSX.Element {
           {text => (
             <span
               class={cx(
-                'calc-limit',
+                'rounded-[var(--radius-pill)] px-2.5 py-0.5 text-xs font-bold',
                 limitToneClass(props.interpretation.basicPoints),
               )}
             >
@@ -78,16 +78,16 @@ function ResultCard(props: ResultCardProps): JSX.Element {
           )}
         </Show>
       </div>
-      <div class="calc-headline">
-        <span class="calc-headline-number">
+      <div class="flex items-baseline gap-1 leading-none">
+        <span class="text-[40px] font-extrabold tracking-[-0.02em] tabular-nums">
           {formatPoints(props.interpretation.payment.fromPlayers)}
         </span>
-        <span class="calc-headline-unit">{t().pointUnit}</span>
+        <span class="text-sm text-[var(--text-muted)]">{t().pointUnit}</span>
       </div>
-      <p aria-live="polite" class="calc-sr">
+      <p aria-live="polite" class="sr-only">
         {announced()}
       </p>
-      <ul class="calc-notes">
+      <ul class="flex flex-wrap gap-x-2 gap-y-1 text-xs text-[var(--text-muted)] tabular-nums">
         <Show when={payment().honba}>{text => <li>{text()}</li>}</Show>
         <Show when={payment().sticks}>{text => <li>{text()}</li>}</Show>
         <Show when={props.interpretation.payment.riichiStickBonus > 0}>
@@ -99,14 +99,12 @@ function ResultCard(props: ResultCardProps): JSX.Element {
         </Show>
         <li>{t().fuHan(props.interpretation.fu, props.interpretation.han)}</li>
       </ul>
-      <ul aria-label={t().resultShares} class="calc-shares">
+      <ul aria-label={t().resultShares} class="flex flex-wrap gap-x-2 gap-y-1">
         <For each={payment().shares}>
           {share => (
-            <li class="calc-share">
-              <span class="calc-share-label">{shareLabel(share)}</span>
-              <span class="calc-share-amount">
-                {formatPoints(share.amount)}
-              </span>
+            <li class="inline-flex items-baseline gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-sunken)] px-2 py-[3px] text-xs tabular-nums">
+              <span class="text-[var(--text-muted)]">{shareLabel(share)}</span>
+              <span class="font-bold">{formatPoints(share.amount)}</span>
             </li>
           )}
         </For>

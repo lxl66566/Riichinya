@@ -1,6 +1,7 @@
 import {
   For,
   Show,
+  createEffect,
   createMemo,
   createSignal,
   untrack,
@@ -8,26 +9,38 @@ import {
 } from 'solid-js';
 
 import Button from '../../components/ui/Button';
+import { cx } from '../../components/ui/cx';
 import Dialog from '../../components/ui/Dialog';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
 import { seatCount } from '../../core/rules';
 import type { WinMethod } from '../../core/types';
+import type { Messages } from '../../i18n/messages';
+import { winMethodLabel } from '../../i18n/terms';
+import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   RIICHI_STICK_VALUE,
   type Session,
   sessionPot,
+  type QuickHandDetail,
 } from '../../store/sessions';
-import { deltaTone, parseIntegerInput, signedPoints } from './deltas';
+import {
+  DELTA_CHIP_CLASS,
+  deltaTone,
+  parseIntegerInput,
+  signedPoints,
+} from './deltas';
+import { handDetailLabel } from './entry-detail';
 import type { EntryDraft } from './EntryDialog';
 import { PointsField, TextField } from './Fields';
 import {
   assertPotCovers,
   hanFuDeltas,
-  handLabel,
+  handDetail,
   MAX_QUICK_HAN,
   manualDeltas,
+  QuickHandError,
   toPlayerDeltas,
 } from './hand-quick';
 
@@ -44,22 +57,14 @@ type PreviewResult = QuickHandPreview | { error: string };
 
 interface QuickHandPreview {
   deltas: number[];
-  label: string;
+  detail: QuickHandDetail;
   potDelta: number;
 }
 
-const METHOD_OPTIONS: readonly SegmentedOption<WinMethod>[] = [
-  { label: '荣和', value: 'ron' },
-  { label: '自摸', value: 'tsumo' },
-];
-
-const MODE_OPTIONS: readonly SegmentedOption<PaymentMode>[] = [
-  { label: '番/符 早見', value: 'hanFu' },
-  { label: '直接点数', value: 'manual' },
-];
-
 /** Adds a hand from the table without opening the full calculator. */
 function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
+  const t = useMessages();
+  const locale = useLocale();
   const [winnerSeat, setWinnerSeat] = createSignal(0);
   const [dealerSeat, setDealerSeat] = createSignal(0);
   const [method, setMethod] = createSignal<WinMethod>('ron');
@@ -74,6 +79,19 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
     untrack(() => props.session.players.map(() => '0')),
   );
   const [error, setError] = createSignal('');
+
+  const methodOptions = createMemo<readonly SegmentedOption<WinMethod>[]>(
+    () => [
+      { label: winMethodLabel('ron', locale()), value: 'ron' },
+      { label: winMethodLabel('tsumo', locale()), value: 'tsumo' },
+    ],
+  );
+  const modeOptions = createMemo<readonly SegmentedOption<PaymentMode>[]>(
+    () => [
+      { label: t().quickHanFuMode, value: 'hanFu' },
+      { label: t().directPointsMode, value: 'manual' },
+    ],
+  );
 
   const seatOptions = (excludeSeat?: number): SegmentedOption<string>[] =>
     props.session.players.map((player, seat) => ({
@@ -100,14 +118,25 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
     try {
       const winner = winnerSeat();
       const dealer = dealerSeat();
-      const sticks = requireInteger(sticksText(), '供托');
+      const sticks = requireInteger(sticksText(), t().riichiSticks, t());
       assertPotCovers(sticks, sessionPot(props.session));
       const potDelta = 0 - sticks * RIICHI_STICK_VALUE;
+      const labelInput = {
+        dealerSeat: dealer,
+        honba: 0,
+        round: round(),
+        winMethod: method(),
+        winnerSeat: winner,
+      };
       if (mode() === 'manual') {
         const entered = props.session.players.map((player, seat) =>
           seat === winner
             ? 0
-            : requireInteger(payments()[seat] ?? '0', `${player.name} 的支付`),
+            : requireInteger(
+                payments()[seat] ?? '0',
+                t().paymentOfField(player.name),
+                t(),
+              ),
         );
         return {
           deltas: manualDeltas({
@@ -116,34 +145,28 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
             riichiSticks: sticks,
             winnerSeat: winner,
           }),
-          label: handLabel({
-            dealerSeat: dealer,
-            honba: 0,
-            round: round(),
-            winMethod: method(),
-            winnerSeat: winner,
-          }),
+          detail: handDetail(labelInput),
           potDelta,
         };
       }
 
-      const han = requireInteger(hanText(), '番数');
-      const fu = requireInteger(fuText(), '符数');
-      const honba = requireInteger(honbaText(), '本场数');
+      const han = requireInteger(hanText(), t().hanField, t());
+      const fu = requireInteger(fuText(), t().fuField, t());
+      const honba = requireInteger(honbaText(), t().honbaField, t());
       const expectedPlayers = seatCount(props.session.rule);
       if (props.session.players.length !== expectedPlayers) {
         throw new Error(
-          `番/符早见需要 ${String(expectedPlayers)} 名玩家，当前对局有 ${String(props.session.players.length)} 名`,
+          t().quickNeedsPlayers(expectedPlayers, props.session.players.length),
         );
       }
       if (han < 1 || han > MAX_QUICK_HAN) {
-        throw new Error(`番数需在 1–${String(MAX_QUICK_HAN)} 之间`);
+        throw new Error(t().quickHanRange(MAX_QUICK_HAN));
       }
       if (fu < 20 || fu > 110) {
-        throw new Error('符数需在 20–110 之间');
+        throw new Error(t().quickFuRange);
       }
       if (honba < 0) {
-        throw new Error('本场数不能为负');
+        throw new Error(t().quickHonbaNegative);
       }
       const common = {
         dealerSeat: dealer,
@@ -164,21 +187,11 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           : hanFuDeltas({ ...common, winMethod: 'tsumo' });
       return {
         deltas,
-        label: handLabel({
-          dealerSeat: dealer,
-          fu,
-          han,
-          honba,
-          round: round(),
-          winMethod: method(),
-          winnerSeat: winner,
-        }),
+        detail: handDetail({ ...labelInput, fu, han, honba }),
         potDelta,
       };
     } catch (caught) {
-      return {
-        error: caught instanceof Error ? caught.message : String(caught),
-      };
+      return { error: quickIssueText(caught, t()) };
     }
   });
 
@@ -201,6 +214,13 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
     }));
   });
 
+  // A store rejection describes the input as it was submitted; any later edit
+  // makes it stale, and the preview already reports live validation errors.
+  createEffect(() => {
+    preview();
+    setError('');
+  });
+
   const submit = () => {
     const data = previewData();
     if (!data) {
@@ -212,8 +232,10 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
         props.session.players.map(player => player.id),
         data.deltas,
       ),
+      detail: data.detail,
+      // The stored label is the zh rendering of the same detail.
       kind: 'hand',
-      label: data.label,
+      label: handDetailLabel(data.detail, 'zh'),
       potDelta: data.potDelta,
     });
     if (failure === undefined) {
@@ -228,49 +250,49 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       actions={
         <>
           <Button onClick={props.onClose} variant="ghost">
-            取消
+            {t().cancel}
           </Button>
           <Button disabled={previewData() === undefined} onClick={submit}>
-            记录和了
+            {t().recordHandButton}
           </Button>
         </>
       }
       onClose={props.onClose}
       open
-      title="快速和了"
+      title={t().quickHandTitle}
     >
       <div class="game-form">
         <div class="game-field">
-          <span class="game-field-label">和了者</span>
+          <span class="game-field-label">{t().winnerField}</span>
           <SegmentedControl
-            label="和了者"
+            label={t().winnerField}
             onChange={chooseWinner}
             options={seatOptions()}
             value={String(winnerSeat())}
           />
         </div>
         <div class="game-field">
-          <span class="game-field-label">方式</span>
+          <span class="game-field-label">{t().methodField}</span>
           <SegmentedControl
-            label="和了方式"
+            label={t().winMethodField}
             onChange={setMethod}
-            options={METHOD_OPTIONS}
+            options={methodOptions()}
             value={method()}
           />
         </div>
         <div class="game-field">
-          <span class="game-field-label">录入方式</span>
+          <span class="game-field-label">{t().entryModeField}</span>
           <SegmentedControl
-            label="录入方式"
+            label={t().entryModeField}
             onChange={setMode}
-            options={MODE_OPTIONS}
+            options={modeOptions()}
             value={mode()}
           />
         </div>
         <div class="game-field">
-          <span class="game-field-label">亲家</span>
+          <span class="game-field-label">{t().shareDealer}</span>
           <SegmentedControl
-            label="亲家"
+            label={t().shareDealer}
             onChange={value => {
               setDealerSeat(Number(value));
             }}
@@ -280,9 +302,9 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
         </div>
         <Show when={method() === 'ron'}>
           <div class="game-field">
-            <span class="game-field-label">放铳者</span>
+            <span class="game-field-label">{t().quickDiscarderField}</span>
             <SegmentedControl
-              label="放铳者"
+              label={t().quickDiscarderField}
               onChange={value => {
                 setDiscarderSeat(Number(value));
               }}
@@ -299,7 +321,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
                 {(player, seat) => (
                   <Show when={seat() !== winnerSeat()}>
                     <PointsField
-                      label={`${player.name} 支付`}
+                      label={t().paymentOfField(player.name)}
                       onChange={value => {
                         updatePayment(seat(), value);
                       }}
@@ -313,46 +335,60 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           when={mode() === 'hanFu'}
         >
           <div class="game-field-row">
-            <PointsField label="番数" onChange={setHanText} value={hanText()} />
-            <PointsField label="符数" onChange={setFuText} value={fuText()} />
             <PointsField
-              label="本场数"
+              label={t().hanField}
+              onChange={setHanText}
+              value={hanText()}
+            />
+            <PointsField
+              label={t().fuField}
+              onChange={setFuText}
+              value={fuText()}
+            />
+            <PointsField
+              label={t().honbaField}
               onChange={setHonbaText}
               value={honbaText()}
             />
           </div>
-          <p class="game-form-hint">13 翻起为役满，26 翻为二倍役满。</p>
+          <p class="game-form-hint">{t().quickYakumanHint}</p>
         </Show>
 
         <div class="game-field-row">
           <TextField
-            label="局（可留空）"
+            label={t().roundField}
             onChange={setRound}
             placeholder="東1局"
             value={round()}
           />
           <PointsField
-            label="供托（立直棒）"
+            label={t().riichiSticksField}
             onChange={setSticksText}
             value={sticksText()}
           />
         </div>
 
-        <div class="game-preview">
+        <div class="flex flex-col gap-1.5 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5">
           <Show
             fallback={<p class="game-form-error">{previewError()}</p>}
             when={previewData()}
           >
             {data => (
               <>
-                <p class="game-preview-label">记录：{data().label}</p>
-                <div class="game-chips">
+                <p class="text-[13px] font-semibold">
+                  {t().quickPreviewLabel}
+                  {handDetailLabel(data().detail, locale())}
+                </p>
+                <div class="flex flex-wrap gap-1.5">
                   <For each={previewChips()}>
                     {chip => (
                       <span
-                        class={`game-chip game-chip--${deltaTone(chip.delta)}`}
+                        class={cx(
+                          'game-chip',
+                          DELTA_CHIP_CLASS[deltaTone(chip.delta)],
+                        )}
                       >
-                        <span class="game-chip-name">{chip.player.name}</span>
+                        <span class="opacity-80">{chip.player.name}</span>
                         <span>{signedPoints(chip.delta)}</span>
                       </span>
                     )}
@@ -371,10 +407,25 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
   );
 }
 
-function requireInteger(text: string, name: string): number {
+/** Localized copy of a typed quick-hand rejection. */
+function quickIssueText(caught: unknown, t: Messages): string {
+  if (caught instanceof QuickHandError) {
+    switch (caught.issue.code) {
+      case 'noPayment':
+        return t.quickNoPayment;
+      case 'paymentNegative':
+        return t.quickPaymentNegative;
+      case 'potShort':
+        return t.quickPotShort(caught.issue.need, caught.issue.pot);
+    }
+  }
+  return caught instanceof Error ? caught.message : String(caught);
+}
+
+function requireInteger(text: string, name: string, t: Messages): number {
   const value = parseIntegerInput(text);
   if (value === undefined) {
-    throw new Error(`${name}必须是整数`);
+    throw new Error(t.mustBeInteger(name));
   }
   return value;
 }
