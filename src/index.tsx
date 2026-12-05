@@ -5,7 +5,9 @@
 import { render } from 'solid-js/web';
 
 import 'virtual:uno.css';
-import App from './App';
+import './styles/theme.css';
+import './styles/components.css';
+import App from './app/App';
 
 const root = document.querySelector('#root');
 

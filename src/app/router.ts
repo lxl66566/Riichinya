@@ -2,10 +2,28 @@ import { createSignal, onMount, type Accessor } from 'solid-js';
 
 export type RouteId = 'calculator' | 'game' | 'reference';
 
-export const ROUTES: readonly { id: RouteId; label: string }[] = [
-  { id: 'calculator', label: '点数计算' },
-  { id: 'game', label: '对局记分' },
-  { id: 'reference', label: '役种与点数表' },
+export interface RouteItem {
+  id: RouteId;
+  label: string;
+}
+
+/** Product name, shared by `index.html`, the shell heading and `document.title`. */
+export const APP_TITLE = '麻将算点器';
+
+/** Entry route; the bare hash and unknown hashes resolve here. */
+export const DEFAULT_ROUTE: RouteId = 'calculator';
+
+const ROUTE_ITEMS: Record<RouteId, RouteItem> = {
+  calculator: { id: 'calculator', label: '点数计算' },
+  game: { id: 'game', label: '对局记分' },
+  reference: { id: 'reference', label: '役种与点数表' },
+};
+
+/** Navigation order. */
+export const ROUTES: readonly RouteItem[] = [
+  ROUTE_ITEMS.calculator,
+  ROUTE_ITEMS.game,
+  ROUTE_ITEMS.reference,
 ];
 
 /** Hash routing keeps the build deployable on GitHub Pages without 404 rewrites. */
@@ -26,7 +44,7 @@ export function createRoute(): {
   });
 
   const navigate = (id: RouteId) => {
-    window.location.hash = `#/${id}`;
+    window.location.hash = routeHash(id);
   };
 
   return { navigate, route };
@@ -34,5 +52,16 @@ export function createRoute(): {
 
 export function routeFromHash(hash: string): RouteId {
   const id = hash.replace(/^#\/?/, '').split('/')[0];
-  return ROUTES.find(route => route.id === id)?.id ?? 'calculator';
+  return id === 'game' || id === 'reference' || id === 'calculator'
+    ? id
+    : DEFAULT_ROUTE;
+}
+
+/** Hash href of a route, used directly by the navigation links. */
+export function routeHash(id: RouteId): string {
+  return `#/${id}`;
+}
+
+export function routeItem(id: RouteId): RouteItem {
+  return ROUTE_ITEMS[id];
 }

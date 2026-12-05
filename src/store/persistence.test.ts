@@ -1,0 +1,194 @@
+import * as v from 'valibot';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { FakeStorage } from './fake-storage';
+import {
+  createPersistentSignal,
+  loadStored,
+  saveStored,
+  storageKey,
+} from './persistence';
+
+const pointsSchema = v.object({ points: v.number() });
+
+/** Version 0 stored the points as a string. */
+function migrateOlderPoints(
+  data: unknown,
+  fromVersion: number,
+): undefined | { points: number } {
+  if (fromVersion > 0) {
+    return undefined;
+  }
+  const { points } = data as { points: string };
+  return { points: Number(points) };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('loadStored', () => {
+  it('round-trips a valid value under a namespaced versioned key', () => {
+    const storage = new FakeStorage();
+
+    expect(
+      saveStored('round-trip', pointsSchema, { points: 42 }, { storage }),
+    ).toBe(true);
+    expect(storage.items.has('mahjong-calc:round-trip:v1')).toBe(true);
+    expect(
+      loadStored('round-trip', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({ points: 42 });
+    expect(storageKey('round-trip')).toBe('mahjong-calc:round-trip:v1');
+  });
+
+  it('returns the default for a missing key without logging', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored(
+        'missing',
+        pointsSchema,
+        { points: 7 },
+        { storage: new FakeStorage() },
+      ),
+    ).toEqual({ points: 7 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('falls back on unreadable JSON and logs the reason once', () => {
+    const storage = new FakeStorage();
+    storage.setItem(storageKey('broken-json'), '{"data": {');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored('broken-json', pointsSchema, { points: 1 }, { storage }),
+    ).toEqual({ points: 1 });
+    expect(
+      loadStored('broken-json', pointsSchema, { points: 1 }, { storage }),
+    ).toEqual({ points: 1 });
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('falls back when the payload fails the schema', () => {
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('wrong-shape'),
+      JSON.stringify({ data: { points: 'high' }, version: 1 }),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored('wrong-shape', pointsSchema, { points: 2 }, { storage }),
+    ).toEqual({ points: 2 });
+  });
+
+  it('ignores data written by a newer version', () => {
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('newer'),
+      JSON.stringify({ data: { points: 9 }, version: 2 }),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored('newer', pointsSchema, { points: 3 }, { storage }),
+    ).toEqual({
+      points: 3,
+    });
+  });
+
+  it('uses the migrate hook for older versions and discards without one', () => {
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('older'),
+      JSON.stringify({ data: { points: '12' }, version: 0 }),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored('older', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({
+      points: 0,
+    });
+    expect(
+      loadStored(
+        'older',
+        pointsSchema,
+        { points: 0 },
+        {
+          migrate: migrateOlderPoints,
+          storage,
+        },
+      ),
+    ).toEqual({ points: 12 });
+  });
+});
+
+describe('saveStored', () => {
+  it('refuses to store a value that fails the schema', () => {
+    const storage = new FakeStorage();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      saveStored(
+        'invalid-write',
+        pointsSchema,
+        { points: Number.NaN },
+        { storage },
+      ),
+    ).toBe(false);
+    expect(storage.items.size).toBe(0);
+  });
+});
+
+describe('createPersistentSignal', () => {
+  it('coalesces writes inside the debounce window', async () => {
+    vi.useFakeTimers();
+    const storage = new FakeStorage();
+    const signal = createPersistentSignal(
+      'debounced',
+      pointsSchema,
+      { points: 0 },
+      {
+        debounceMs: 150,
+        storage,
+      },
+    );
+
+    signal.set({ points: 1 });
+    signal.set({ points: 2 });
+    expect(signal.value()).toEqual({ points: 2 });
+
+    await vi.advanceTimersByTimeAsync(149);
+    expect(storage.getItem(storageKey('debounced'))).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(
+      loadStored('debounced', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({ points: 2 });
+
+    signal.dispose();
+  });
+
+  it('writes pending value on flush and keeps the signal in sync', () => {
+    const storage = new FakeStorage();
+    const signal = createPersistentSignal(
+      'flushed',
+      pointsSchema,
+      { points: 0 },
+      {
+        storage,
+      },
+    );
+
+    signal.set(previous => ({ points: previous.points + 5 }));
+    expect(signal.value()).toEqual({ points: 5 });
+    signal.flush();
+    expect(
+      loadStored('flushed', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({ points: 5 });
+
+    signal.dispose();
+  });
+});

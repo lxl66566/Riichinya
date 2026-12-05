@@ -79,6 +79,8 @@ export default tseslint.config(
             'createSignal',
             'createStore',
             'lazy',
+            // Declarative valibot schemas.
+            'v.*',
           ],
           allowSideEffectImports: ['**/*.css'],
         },

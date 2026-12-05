@@ -1,36 +1,66 @@
-import { type JSX, For } from 'solid-js';
+import { createEffect, For, type JSX } from 'solid-js';
 
 import CalculatorPage from '../pages/calculator/CalculatorPage';
 import GamePage from '../pages/game/GamePage';
 import ReferencePage from '../pages/reference/ReferencePage';
-import { createRoute, ROUTES } from './router';
+import { APP_TITLE, createRoute, ROUTES, routeHash, routeItem } from './router';
+
+const NAV_LABEL = '主导航';
 
 function App(): JSX.Element {
-  const { navigate, route } = createRoute();
+  const { route } = createRoute();
+
+  createEffect(() => {
+    // The calculator route is the product entry point and keeps the bare app
+    // title; deeper routes prefix their page name for history and bookmarks.
+    document.title =
+      route() === 'calculator'
+        ? APP_TITLE
+        : `${routeItem(route()).label} · ${APP_TITLE}`;
+  });
 
   return (
-    <div class="flex min-h-screen flex-col bg-gray-50 text-gray-900">
-      <nav class="flex gap-1 border-b border-gray-200 p-2">
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="app-header-inner">
+          <h1 class="app-title">{APP_TITLE}</h1>
+          <nav aria-label={NAV_LABEL} class="app-nav">
+            <For each={ROUTES}>
+              {item => (
+                <a
+                  aria-current={route() === item.id ? 'page' : undefined}
+                  class="app-nav-link"
+                  href={routeHash(item.id)}
+                >
+                  {item.label}
+                </a>
+              )}
+            </For>
+          </nav>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <div class="app-container">
+          {route() === 'calculator' && <CalculatorPage />}
+          {route() === 'game' && <GamePage />}
+          {route() === 'reference' && <ReferencePage />}
+        </div>
+      </main>
+
+      <nav aria-label={NAV_LABEL} class="app-tabbar">
         <For each={ROUTES}>
           {item => (
-            <button
-              class="rounded px-3 py-1.5 text-sm"
-              classList={{ 'bg-gray-900 text-white': route() === item.id }}
-              onClick={() => {
-                navigate(item.id);
-              }}
-              type="button"
+            <a
+              aria-current={route() === item.id ? 'page' : undefined}
+              class="app-tabbar-link"
+              href={routeHash(item.id)}
             >
               {item.label}
-            </button>
+            </a>
           )}
         </For>
       </nav>
-      <main class="flex-1 p-2">
-        {route() === 'calculator' && <CalculatorPage />}
-        {route() === 'game' && <GamePage />}
-        {route() === 'reference' && <ReferencePage />}
-      </main>
     </div>
   );
 }
