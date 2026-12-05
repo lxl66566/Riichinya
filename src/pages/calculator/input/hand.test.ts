@@ -249,9 +249,9 @@ describe('situation consistency', () => {
       ippatsu: true,
       riichiMode: 'none',
     });
-    expect(
-      validateHandInput(ippatsuOnly).map(issue => issue.message),
-    ).toContain('Ippatsu needs a riichi declaration.');
+    expect(validateHandInput(ippatsuOnly).map(issue => issue.code)).toContain(
+      'ippatsu-needs-riichi',
+    );
   });
 
   it('disables options that cannot combine with the current flags', () => {
@@ -296,16 +296,18 @@ describe('validateHandInput', () => {
   it('reports missing tiles, wrong callers and illegal flags', () => {
     const issues = validateHandInput(hand(['1m', '2m']));
     expect(issues.some(issue => issue.level === 'error')).toBe(true);
+    // The UI renders `message`, so it has to be the Chinese catalog text.
+    expect(issues[0]?.message).toBe('和了需要 14 张牌，当前 3 张，副露 0 组');
 
     const noCaller = { ...hand(COMPLETE), from: undefined };
-    expect(validateHandInput(noCaller).map(issue => issue.message)).toContain(
-      'A ron win needs the seat that discarded the winning tile.',
+    expect(validateHandInput(noCaller).map(issue => issue.code)).toContain(
+      'ron-needs-discarder',
     );
 
     const tsumoWithCaller = { ...hand(COMPLETE), winMethod: 'tsumo' as const };
     expect(
-      validateHandInput(tsumoWithCaller).map(issue => issue.message),
-    ).toContain('A tsumo win has no discarder.');
+      validateHandInput(tsumoWithCaller).map(issue => issue.code),
+    ).toContain('tsumo-has-discarder');
 
     const bothFlags = {
       ...hand(COMPLETE),
@@ -333,8 +335,8 @@ describe('validateHandInput', () => {
     const meld = buildMeld(input, 'chi', '3m');
     expect(meld).toBeDefined();
     const illegal = addMeld(input, { ...meld!, from: 'south' });
-    expect(validateHandInput(illegal).map(issue => issue.message)).toContain(
-      'chi 345m can only chi from north, called from south.',
+    expect(validateHandInput(illegal).map(issue => issue.code)).toContain(
+      'chi-wrong-caller',
     );
   });
 

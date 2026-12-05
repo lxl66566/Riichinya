@@ -9,14 +9,16 @@ import {
   addEntry,
   createSession,
   playerTotals,
+  RIICHI_STICK_VALUE,
   type SessionEntry,
+  sessionPot,
 } from '../../store/sessions';
 import { hanFuDeltas } from './hand-quick';
 
 const CREATED_AT = 1_700_000_000_000;
 
 /** Three han thirty fu child ron: riichi + pinfu + tanyao. */
-function winningHand(): HandInput {
+function winningHand(riichiSticks = 0): HandInput {
   const winningTile: Tile = '5s';
   const closedTiles = parseTiles('234m456m678p34s55p5s');
   const index = closedTiles.indexOf(winningTile);
@@ -36,7 +38,7 @@ function winningHand(): HandInput {
     kita: 0,
     melds: [],
     riichi: true,
-    riichiSticks: 0,
+    riichiSticks,
     rinshan: false,
     roundWind: 'east',
     rule: 'yonma',
@@ -78,6 +80,7 @@ describe('scored hand to session entry', () => {
       id: 'integration-entry',
       kind: 'hand',
       label: '東1局 ロン 30符3翻',
+      potDelta: 0,
     };
 
     const withEntry = addEntry(session, entry);
@@ -102,5 +105,66 @@ describe('scored hand to session entry', () => {
     expect(quickDeltas).toEqual(
       seatsFor('yonma').map(direction => engineDeltas[direction]),
     );
+  });
+
+  it('settles two declared sticks through a scored hand', () => {
+    const result = scoreHand(winningHand(2));
+    const interpretation = result.best;
+    if (!interpretation) {
+      throw new Error('expected a winning hand');
+    }
+    expect(interpretation.payment.riichiStickBonus).toBe(
+      2 * RIICHI_STICK_VALUE,
+    );
+
+    const session = createSession({
+      createdAt: CREATED_AT,
+      name: '供托集成',
+      playerNames: ['东风', '南风', '西风', '北风'],
+      rule: 'yonma',
+    });
+    const engineDeltas = applyPayment(interpretation, 'south', 'yonma');
+    const deltas: Record<string, number> = {};
+    seatsFor('yonma').forEach((direction, seat) => {
+      const player = session.players[seat];
+      if (!player) throw new Error(`missing player at seat ${String(seat)}`);
+      deltas[player.id] = engineDeltas[direction];
+    });
+
+    // Two players declared before the hand took both sticks out of the pot.
+    let potted = session;
+    for (const seat of [0, 3]) {
+      const player = session.players[seat];
+      if (!player) throw new Error(`missing player at seat ${String(seat)}`);
+      potted = addEntry(potted, {
+        createdAt: CREATED_AT + seat,
+        deltas: { [player.id]: -RIICHI_STICK_VALUE },
+        id: `riichi-${String(seat)}`,
+        kind: 'riichi',
+        label: `立直 · ${player.name}`,
+        potDelta: RIICHI_STICK_VALUE,
+      });
+    }
+    expect(sessionPot(potted)).toBe(2 * RIICHI_STICK_VALUE);
+
+    const potDelta = 0 - interpretation.payment.riichiStickBonus;
+    expect(Object.values(deltas).reduce((sum, delta) => sum + delta, 0)).toBe(
+      -potDelta,
+    );
+
+    const settled = addEntry(potted, {
+      createdAt: CREATED_AT + 10,
+      deltas,
+      id: 'pot-entry',
+      kind: 'hand',
+      label: '東1局 ロン 30符3翻 供托2',
+      potDelta,
+    });
+
+    expect(sessionPot(settled)).toBe(0);
+    const totals = playerTotals(settled);
+    expect(session.players.map(player => totals[player.id])).toEqual([
+      24000, 30900, 21100, 24000,
+    ]);
   });
 });

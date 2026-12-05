@@ -24,6 +24,7 @@ const KIND_BADGES: Record<EntryKind, KindBadge> = {
   adjust: { label: '修正', tone: 'danger' },
   draw: { label: '流局', tone: 'neutral' },
   hand: { label: '和了', tone: 'success' },
+  riichi: { label: '立直', tone: 'accent' },
 };
 
 function EntryLog(props: EntryLogProps): JSX.Element {
@@ -88,6 +89,14 @@ function EntryLog(props: EntryLogProps): JSX.Element {
                       );
                     }}
                   </For>
+                  <Show when={entry.potDelta !== 0}>
+                    <span
+                      class={`game-chip game-chip--${deltaTone(entry.potDelta)}`}
+                    >
+                      <span class="game-chip-name">供托</span>
+                      <span>{signedPoints(entry.potDelta)}</span>
+                    </span>
+                  </Show>
                 </div>
               </li>
             )}

@@ -46,6 +46,12 @@ import type {
   Tile,
   YakuHit,
 } from './types';
+import {
+  createValidationIssue,
+  type HandValidationIssue,
+  type ValidationCode,
+  type ValidationParams,
+} from './validation-messages';
 
 const TOTAL_HAND_TILES = 14;
 /** A meld takes three of the fourteen hand slots, a four-tile kan included. */
@@ -61,9 +67,9 @@ export { applyPayment };
 
 export interface HandValidation {
   /** Physically impossible input; `scoreHand` refuses to score it. */
-  errors: string[];
+  errors: HandValidationIssue[];
   /** Legal but unusual input that changes how a value is read. */
-  warnings: string[];
+  warnings: HandValidationIssue[];
 }
 
 /**
@@ -73,7 +79,13 @@ export interface HandValidation {
  */
 export function scoreHand(input: HandInput): ScoreResult {
   const { errors } = validateHandInput(input);
-  if (errors.length > 0) return { errors, interpretations: [], valid: false };
+  if (errors.length > 0) {
+    return {
+      errors: errors.map(issue => issue.message),
+      interpretations: [],
+      valid: false,
+    };
+  }
 
   const result = calculate(toLibraryInput(input));
   if (!result.valid) {
@@ -91,8 +103,8 @@ export function scoreHand(input: HandInput): ScoreResult {
 
 /** Problems in a hand input; `scoreHand` scores only an empty `errors` list. */
 export function validateHandInput(input: HandInput): HandValidation {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: HandValidationIssue[] = [];
+  const warnings: HandValidationIssue[] = [];
   const handTiles = handTilesOf(input);
   const declaredTiles: string[] = [
     ...handTiles,
@@ -105,61 +117,63 @@ export function validateHandInput(input: HandInput): HandValidation {
   const capacity =
     input.closedTiles.length + 1 + input.melds.length * TILES_PER_MELD;
   if (capacity !== TOTAL_HAND_TILES) {
-    errors.push(
-      `A winning hand has ${String(TOTAL_HAND_TILES)} tiles, found ${String(capacity)} with ${String(input.melds.length)} melds.`,
-    );
+    fail(errors, 'hand-size', { found: capacity, melds: input.melds.length });
   }
 
   for (const tile of declaredTiles) {
     if (!isTile(tile)) {
-      errors.push(`Invalid tile: ${tile}.`);
+      fail(errors, 'invalid-tile', { tile });
       continue;
     }
     if (!isTileAllowedIn(input.rule, tile)) {
-      errors.push(`${tile} is not used in ${input.rule}.`);
+      fail(errors, 'tile-not-in-rule', { rule: input.rule, tile });
     }
   }
 
   if (input.doraIndicators.length > MAX_INDICATORS) {
-    errors.push(
-      `${String(input.doraIndicators.length)} dora indicators; a hand flips ${String(MAX_INDICATORS)} at most.`,
-    );
+    fail(errors, 'dora-indicator-limit', {
+      count: input.doraIndicators.length,
+      max: MAX_INDICATORS,
+    });
   }
   if (input.uraIndicators.length > MAX_INDICATORS) {
-    errors.push(
-      `${String(input.uraIndicators.length)} ura indicators; a hand flips ${String(MAX_INDICATORS)} at most.`,
-    );
+    fail(errors, 'ura-indicator-limit', {
+      count: input.uraIndicators.length,
+      max: MAX_INDICATORS,
+    });
   }
 
   // Indicators are separate physical tiles, so they share the four copies.
   for (const [tile, count] of tileCounts(physicalTiles)) {
     if (count > MAX_TILE_COPIES) {
-      errors.push(`${String(count)} copies of ${tile}; only four exist.`);
+      fail(errors, 'tile-copy-limit', { count, tile });
     }
   }
 
   // One red five is printed per suit, so a second copy of either is impossible.
   for (const [tile, count] of tileCounts(physicalTiles.filter(isRedFive))) {
     if (count > 1) {
-      errors.push(`${String(count)} red fives of ${tile}; one exists.`);
+      fail(errors, 'red-five-limit', { count, tile });
     }
   }
 
   if (!seatsFor(input.rule).includes(input.seatWind)) {
-    errors.push(`Seat ${input.seatWind} does not exist in ${input.rule}.`);
+    fail(errors, 'seat-not-in-rule', {
+      rule: input.rule,
+      seat: input.seatWind,
+    });
   }
   if (!seatsFor(input.rule).includes(input.roundWind)) {
-    errors.push(
-      `Round wind ${input.roundWind} does not exist in ${input.rule}.`,
-    );
+    fail(errors, 'round-wind-not-in-rule', {
+      rule: input.rule,
+      wind: input.roundWind,
+    });
   }
   if (!Number.isInteger(input.honba) || input.honba < 0) {
-    errors.push(`Honba is a non-negative count; found ${String(input.honba)}.`);
+    fail(errors, 'honba-invalid', { honba: input.honba });
   }
   if (!Number.isInteger(input.riichiSticks) || input.riichiSticks < 0) {
-    errors.push(
-      `Riichi sticks are a non-negative count; found ${String(input.riichiSticks)}.`,
-    );
+    fail(errors, 'riichi-stick-invalid', { sticks: input.riichiSticks });
   }
   validateKita(input, handTiles, errors);
   validateRuleOptions(input.rules, errors);
@@ -169,7 +183,7 @@ export function validateHandInput(input: HandInput): HandValidation {
 
   // 裏ドラ is flipped only after a riichi win; the engine counts them as zero.
   if (input.uraIndicators.length > 0 && !input.riichi && !input.doubleRiichi) {
-    warnings.push('Ura indicators are revealed only after a riichi win.');
+    fail(warnings, 'ura-needs-riichi');
   }
   return { errors, warnings };
 }
@@ -183,6 +197,18 @@ function countHandDora(input: HandInput): DoraCount {
   const aka = countRedFives(tiles, input.rule);
   const kita = input.kita;
   return { aka, dora, kita, total: aka + dora + kita + ura, ura };
+}
+
+/**
+ * Reports one problem. `params` builds both the English `message` and the
+ * Chinese text the calculator renders, so they cannot drift apart.
+ */
+function fail(
+  issues: HandValidationIssue[],
+  code: ValidationCode,
+  params?: ValidationParams,
+): void {
+  issues.push(createValidationIssue(code, params));
 }
 
 /** Every physical tile of the hand, the fourth kan tile included. */
@@ -338,7 +364,7 @@ function toYakuHit(listing: YakuListing): YakuHit {
 }
 
 /** Situations that could not have happened in that combination. */
-function validateFlags(input: HandInput, errors: string[]): void {
+function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   const hasKan = input.melds.some(
     meld =>
       meld.kind === 'daiminkan' ||
@@ -347,35 +373,35 @@ function validateFlags(input: HandInput, errors: string[]): void {
   );
   // Rinshan draws the replacement tile of a kan, or of a 北 set aside in sanma.
   if (input.rinshan && !hasKan && !(input.rule === 'sanma' && input.kita > 0)) {
-    errors.push('Rinshan needs a kan, or a 北 set aside in sanma.');
+    fail(errors, 'rinshan-needs-kan');
   }
   // Chankan robs the fourth tile of a shouminkan.
   if (input.chankan && !input.melds.some(meld => meld.kind === 'shouminkan')) {
-    errors.push('Chankan robs a shouminkan.');
+    fail(errors, 'chankan-needs-shouminkan');
   }
   // The last draw is not a discard and not a rinshan draw.
   if (input.haitei && input.houtei) {
-    errors.push('Haitei and houtei are mutually exclusive.');
+    fail(errors, 'haitei-houtei-conflict');
   }
   if (input.haitei && input.rinshan) {
-    errors.push('Haitei and rinshan are mutually exclusive.');
+    fail(errors, 'haitei-rinshan-conflict');
   }
   // Tenhou is the dealer's first draw, chiihou a non-dealer's; neither has honba.
   if (input.tenhou && input.chiihou) {
-    errors.push('Tenhou and chiihou are mutually exclusive.');
+    fail(errors, 'tenhou-chiihou-conflict');
   }
   if ((input.tenhou || input.chiihou) && input.honba > 0) {
-    errors.push('Tenhou and chiihou need honba 0.');
+    fail(errors, 'tenhou-honba-conflict');
   }
   if ((input.tenhou || input.chiihou) && (input.riichi || input.doubleRiichi)) {
-    errors.push('Tenhou and chiihou cannot declare riichi.');
+    fail(errors, 'tenhou-riichi-conflict');
   }
   // Double riichi is the first-turn riichi; ippatsu is the one shot after one.
   if (input.doubleRiichi && !input.riichi) {
-    errors.push('Double riichi includes a riichi declaration.');
+    fail(errors, 'double-riichi-needs-riichi');
   }
   if (input.ippatsu && !input.riichi && !input.doubleRiichi) {
-    errors.push('Ippatsu needs a riichi declaration.');
+    fail(errors, 'ippatsu-needs-riichi');
   }
 }
 
@@ -383,87 +409,94 @@ function validateFlags(input: HandInput, errors: string[]): void {
 function validateKita(
   input: HandInput,
   handTiles: Tile[],
-  errors: string[],
+  errors: HandValidationIssue[],
 ): void {
   if (
     !Number.isInteger(input.kita) ||
     input.kita < 0 ||
     input.kita > MAX_KITA
   ) {
-    errors.push(
-      `Kita is a count of 0-${String(MAX_KITA)}; found ${String(input.kita)}.`,
-    );
+    fail(errors, 'kita-range', { kita: input.kita, max: MAX_KITA });
     return;
   }
   if (input.kita > 0 && input.rule !== 'sanma') {
-    errors.push('Kita can only be declared in sanma.');
+    fail(errors, 'kita-needs-sanma');
   }
   const held = tileCounts(handTiles).get(NORTH) ?? 0;
   if (input.kita + held > MAX_TILE_COPIES) {
-    errors.push(
-      `${String(input.kita + held)} 北 between the declared kita and the hand; only four exist.`,
-    );
+    fail(errors, 'kita-copy-limit', { count: input.kita + held });
   }
 }
 
 function validateMeld(
   meld: MeldInput,
   input: HandInput,
-  errors: string[],
+  errors: HandValidationIssue[],
 ): void {
   const label = `${meld.kind} ${formatTiles(meld.tiles)}`;
   const expectedSize = meld.kind === 'chi' || meld.kind === 'pon' ? 3 : 4;
   if (meld.tiles.length !== expectedSize) {
-    errors.push(
-      `A ${meld.kind} is ${String(expectedSize)} tiles; found ${String(meld.tiles.length)}.`,
-    );
+    fail(errors, 'meld-size', {
+      expected: expectedSize,
+      found: meld.tiles.length,
+      kind: meld.kind,
+    });
     return;
   }
 
   const tiles = sortTiles(meld.tiles).map(normalizeTile);
   if (meld.kind === 'chi') {
-    if (input.rule === 'sanma') errors.push(`Sanma has no chi: ${label}.`);
-    if (!isRunOfThree(tiles)) errors.push(`${label} is not a sequence.`);
+    if (input.rule === 'sanma')
+      fail(errors, 'sanma-has-no-chi', { meld: label });
+    if (!isRunOfThree(tiles)) fail(errors, 'chi-not-a-run', { meld: label });
   } else if (new Set(tiles).size !== 1) {
-    errors.push(`${label} is not a set of identical tiles.`);
+    fail(errors, 'meld-not-identical', { meld: label });
   }
 
   if (meld.kind === 'ankan') {
     if (meld.from !== undefined)
-      errors.push(`An ankan is never called: ${label}.`);
+      fail(errors, 'ankan-has-caller', { meld: label });
     if (meld.calledIndex !== undefined) {
-      errors.push(`An ankan has no called tile: ${label}.`);
+      fail(errors, 'ankan-has-called-tile', { meld: label });
     }
     return;
   }
 
   if (meld.from === undefined) {
-    errors.push(`A ${meld.kind} needs the seat it was called from: ${label}.`);
+    fail(errors, 'meld-needs-caller', { kind: meld.kind, meld: label });
   } else if (meld.from === input.seatWind) {
-    errors.push(`A player cannot call from their own discard: ${label}.`);
+    fail(errors, 'meld-from-self', { meld: label });
   } else if (!seatsFor(input.rule).includes(meld.from)) {
-    errors.push(`Seat ${meld.from} does not exist in ${input.rule}: ${label}.`);
+    fail(errors, 'meld-seat-not-in-rule', {
+      meld: label,
+      rule: input.rule,
+      seat: meld.from,
+    });
   } else if (meld.kind === 'chi') {
     // A chi calls the discard the previous seat just made.
     const kamicha = previousSeat(input.seatWind, input.rule);
     if (meld.from !== kamicha) {
-      errors.push(
-        `${label} can only chi from ${kamicha}, called from ${meld.from}.`,
-      );
+      fail(errors, 'chi-wrong-caller', {
+        from: meld.from,
+        kamicha,
+        meld: label,
+      });
     }
   }
 
   const { calledIndex } = meld;
   if (calledIndex === undefined) {
-    errors.push(`A ${meld.kind} needs the index of the called tile: ${label}.`);
+    fail(errors, 'meld-needs-called-tile', { kind: meld.kind, meld: label });
   } else if (
     !Number.isInteger(calledIndex) ||
     calledIndex < 0 ||
     calledIndex >= meld.tiles.length
   ) {
-    errors.push(
-      `Called tile index ${String(calledIndex)} is outside a ${meld.kind} of ${String(meld.tiles.length)} tiles.`,
-    );
+    fail(errors, 'called-tile-out-of-range', {
+      index: calledIndex,
+      kind: meld.kind,
+      size: meld.tiles.length,
+    });
   }
 }
 
@@ -473,7 +506,10 @@ function validateMeld(
  * share the 雀魂 preset (`ruleOptionsFor`), so there is no rule-specific value to
  * compare.
  */
-function validateRuleOptions(options: RuleOptions, errors: string[]): void {
+function validateRuleOptions(
+  options: RuleOptions,
+  errors: HandValidationIssue[],
+): void {
   const switches: Record<string, unknown> = {
     ...options.doubleYakuman,
     doubleWindPairFu: options.doubleWindPairFu,
@@ -491,44 +527,53 @@ function validateRuleOptions(options: RuleOptions, errors: string[]): void {
     const allowed = choices[name];
     if (allowed === undefined) {
       if (typeof value !== 'boolean') {
-        errors.push(
-          `Rule switch ${name} is a boolean; found ${String(value)}.`,
-        );
+        fail(errors, 'rule-switch-not-boolean', {
+          name,
+          value: String(value),
+        });
       }
       continue;
     }
     if (!allowed.includes(value)) {
-      errors.push(
-        `Rule switch ${name} is one of ${allowed.join('/')}; found ${String(value)}.`,
-      );
+      fail(errors, 'rule-switch-not-allowed', {
+        allowed: allowed.join('/'),
+        name,
+        value: String(value),
+      });
     }
   }
 }
 
-function validateWinMethod(input: HandInput, errors: string[]): void {
+function validateWinMethod(
+  input: HandInput,
+  errors: HandValidationIssue[],
+): void {
   const isTsumo = input.winMethod === 'tsumo';
   if (isTsumo && input.from !== undefined) {
-    errors.push('A tsumo win has no discarder.');
+    fail(errors, 'tsumo-has-discarder');
   }
   if (!isTsumo && input.from === undefined) {
-    errors.push('A ron win needs the seat that discarded the winning tile.');
+    fail(errors, 'ron-needs-discarder');
   }
   if (!isTsumo && input.from === input.seatWind) {
-    errors.push('A player cannot win on their own discard.');
+    fail(errors, 'ron-from-self');
   }
   if (input.from !== undefined && !seatsFor(input.rule).includes(input.from)) {
-    errors.push(`Seat ${input.from} does not exist in ${input.rule}.`);
+    fail(errors, 'seat-not-in-rule', {
+      rule: input.rule,
+      seat: input.from,
+    });
   }
 
   // Haitei and rinshan are self-draws; houtei and chankan are claims.
-  if (input.haitei && !isTsumo) errors.push('Haitei is a tsumo win.');
-  if (input.rinshan && !isTsumo) errors.push('Rinshan is a tsumo win.');
-  if (input.houtei && isTsumo) errors.push('Houtei is a ron win.');
-  if (input.chankan && isTsumo) errors.push('Chankan is a ron win.');
+  if (input.haitei && !isTsumo) fail(errors, 'haitei-needs-tsumo');
+  if (input.rinshan && !isTsumo) fail(errors, 'rinshan-needs-tsumo');
+  if (input.houtei && isTsumo) fail(errors, 'houtei-needs-ron');
+  if (input.chankan && isTsumo) fail(errors, 'chankan-needs-ron');
   if (input.tenhou && (!isTsumo || input.seatWind !== 'east')) {
-    errors.push('Tenhou is the dealer winning on the first draw.');
+    fail(errors, 'tenhou-invalid');
   }
   if (input.chiihou && (!isTsumo || input.seatWind === 'east')) {
-    errors.push('Chiihou is a non-dealer winning on the first draw.');
+    fail(errors, 'chiihou-invalid');
   }
 }

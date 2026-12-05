@@ -14,6 +14,8 @@ import { formatPoints, signedPoints } from './deltas';
 export interface ScoreBoardProps {
   /** Opens the one-tap correction dialog for the player. */
   onCorrect: (playerId: string) => void;
+  /** Appends a 立直 entry that moves one stick into the pot. */
+  onRiichi: (playerId: string) => void;
   session: Session;
 }
 
@@ -66,15 +68,26 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
                   </Badge>
                   <span class="game-card-name">{row.playerName}</span>
                 </div>
-                <Button
-                  onClick={() => {
-                    props.onCorrect(row.playerId);
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  改分
-                </Button>
+                <div class="game-actions">
+                  <Button
+                    onClick={() => {
+                      props.onRiichi(row.playerId);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    立直
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      props.onCorrect(row.playerId);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    改分
+                  </Button>
+                </div>
               </div>
               <div class="game-card-total">{formatPoints(row.total)}</div>
               <div class="game-card-meta">
@@ -118,15 +131,26 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
                   <td>{signedPoints(row.uma)}</td>
                   <td>{signedPoints(row.projected)}</td>
                   <td>
-                    <Button
-                      onClick={() => {
-                        props.onCorrect(row.playerId);
-                      }}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      改分
-                    </Button>
+                    <div class="game-actions">
+                      <Button
+                        onClick={() => {
+                          props.onRiichi(row.playerId);
+                        }}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        立直
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          props.onCorrect(row.playerId);
+                        }}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        改分
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               )}

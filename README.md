@@ -1,45 +1,82 @@
-# 麻将算点器 (mahjong-calculator)
+# 麻将算点器
 
-立直麻将（日麻）算点器：查询役种、符数与和了点数，并离线记录整场对局。纯静态站点，无后端、运行时不请求外部资源，所有数据保存在浏览器 localStorage 中。
+立直麻将算点与线下对局记分工具，计分沿用雀魂段位戦标准，支持四麻与三麻。纯静态站点，没有后端，运行时不请求外部资源，所有数据只保存在本机的浏览器里。
 
 ## 功能
 
-- 役种 / 符数 / 点数查询
-- 离线对局记分（起家、庄家、本场、供托）
-- 数据导入导出（JSON），方便备份与迁移
+- 点数计算：输入和了手牌与场况，实时给出役、符、点数与支付明细，多种拆解按高点法排序。
+- 对局记分：逐局记录和了、流局与分数修正，实时显示总分、顺位与马点得点。
+- 役种与点数表：役种一览、符数规则表、符与番对应的点数表。
+- 数据管理：整体导入导出 JSON 备份，localStorage 持久化。
+
+## 页面
+
+### 点数计算 `#/calculator`
+
+先选四麻或三麻，用牌选择器点出暗牌、和了牌与副露，并在同一页设置场风、自风、本场、供托和各类偶发役。宽屏时结果显示在右侧，手机上显示在下方。缺牌或旗标冲突时结果栏列出中文提示。算出的结果可以「记入牌局」写进当前对局。
+
+### 对局记分 `#/game`
+
+新建对局时选择桌型、玩家、起手点、返点与马点。进入对局后用「快速和了」从点数计算器录入一局，或用「手动录入」记录和了、流局与分数修正。记分板显示总分、顺位与预计得点，记录支持编辑与删除。
+
+### 役种与点数表 `#/reference`
+
+三个标签页分别列出役种、符数规则与点数表。窄屏用子导航切换，宽屏与打印时全部展开。
+
+### 设置 `#/settings`
+
+默认规则决定点数计算器的初始桌型，以及新建对局使用的桌型。数据管理提供导出、导入与清空。
+
+## 规则
+
+计分沿用雀魂段位戦标准，不含古役。
+
+- 切り上げ満貫关闭，30 符 4 番按 7700 点计算。
+- 数え役満开启，13 番及以上按单倍役满结算。
+- 連風牌雀头计 4 符。
+- 双倍役满包含国士無双十三面、四暗刻単騎、大四喜、純正九蓮宝燈。
+- 三麻使用 108 张牌，没有吃，北抜き算ドラ，自摸只由两家支付，三槓子仍为 2 番。
+- 赤ドラ四麻 3 张，三麻 2 张。
 
 ## 开发
+
+需要 Node 26 与 pnpm。开发服务器地址为 http://localhost:3000/mahjong-calculator/ ，`base` 在 `vite.config.ts` 中配置。
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-开发服务器地址为 http://localhost:3000/mahjong-calculator/ ，`base` 配置在 `vite.config.ts`。
-
-| 命令               | 说明                                          |
-| ------------------ | --------------------------------------------- |
-| `pnpm dev`         | 启动开发服务器                                |
-| `pnpm build`       | 构建静态站点到 `dist/`                        |
-| `pnpm serve`       | 预览构建结果                                  |
-| `pnpm fmt`         | 格式化（oxfmt）                               |
-| `pnpm lint`        | oxlint + ESLint                               |
-| `pnpm check`       | 类型检查（tsc）                               |
-| `pnpm test`        | 单元测试（Vitest）                            |
-| `pnpm verify`      | fmt:check + lint + check + 单元测试，不含 e2e |
-| `pnpm test:e2e`    | Playwright 端到端测试（自动启动开发服务器）   |
-| `pnpm test:e2e:ui` | Playwright UI 模式                            |
-
-`pnpm verify` 保持快速反馈，不运行 e2e；e2e 位于 `e2e/`，配置见 `playwright.config.ts`，使用 4317 端口与单独的 chromium 项目。
-
-`@playwright/test` 固定在与本机已安装浏览器匹配的版本（chromium 1254），升级前先确认 `node_modules/playwright-core/browsers.json` 与本机 `ms-playwright` 目录一致，或执行 `pnpm exec playwright install chromium` 安装对应版本。
+| 命令            | 说明                                                 |
+| --------------- | ---------------------------------------------------- |
+| `pnpm dev`      | 开发服务器                                           |
+| `pnpm build`    | 构建静态站点到 `dist/`                               |
+| `pnpm serve`    | 预览构建结果                                         |
+| `pnpm fmt`      | 格式化（oxfmt）                                      |
+| `pnpm lint`     | oxlint + ESLint                                      |
+| `pnpm check`    | 类型检查（tsc）                                      |
+| `pnpm test`     | 单元测试（Vitest）                                   |
+| `pnpm test:e2e` | Playwright 端到端测试，配置见 `playwright.config.ts` |
+| `pnpm verify`   | fmt:check、lint、类型检查与单元测试                  |
 
 ## 部署
 
-推送到 `main` 会触发 `.github/workflows/build.yml`：`build` 任务运行格式检查、lint、类型检查、单元测试与构建并上传 Pages artifact；`e2e` 任务安装 Chromium 后运行 `pnpm test:e2e`；`deploy` 任务把 `dist/` 发布到 GitHub Pages。
+推送到 `main` 触发 `.github/workflows/build.yml`。`build` 任务运行格式检查、lint、类型检查、单元测试与构建并上传 Pages artifact，`e2e` 任务安装 Chromium 后运行 `pnpm test:e2e`，`deploy` 任务把 `dist/` 发布到 GitHub Pages。
 
-站点部署在项目页 `/mahjong-calculator/`，路由使用 URL hash，因此不需要服务端重写规则。
+站点部署在项目页 `/mahjong-calculator/`。路由使用 URL hash，不需要服务端重写规则。
+
+## 数据
+
+数据存放在 localStorage，键名格式为 `mahjong-calc:<名称>:v1`，值是一层 `{ version, data }` 信封。
+
+| 键                                 | 内容                 |
+| ---------------------------------- | -------------------- |
+| `mahjong-calc:settings:v1`         | 默认规则             |
+| `mahjong-calc:sessions:v1`         | 对局与逐局记录       |
+| `mahjong-calc:calculator-draft:v1` | 点数计算器的手牌草稿 |
+
+导出的备份文件是 `{ version, exportedAt, settings, sessions }`，导入时先完整校验，通过后才替换现有数据。
 
 ## 许可
 
-MIT（占位，`LICENSE` 文件待添加）。
+MIT。计分内核与测试数据的来源及许可另见 `THIRD_PARTY.md`。

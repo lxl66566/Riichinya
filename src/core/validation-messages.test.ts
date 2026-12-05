@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  createValidationIssue,
+  formatValidationIssue,
+  localizeEngineError,
+  VALIDATION_MESSAGES,
+  VALIDATION_MESSAGES_EN,
+  type ValidationCode,
+  type ValidationParams,
+} from './validation-messages';
+
+/** Every problem the scoring engine can report; a new code must be added here. */
+const CODES: readonly ValidationCode[] = [
+  'ankan-has-called-tile',
+  'ankan-has-caller',
+  'called-tile-out-of-range',
+  'chankan-needs-ron',
+  'chankan-needs-shouminkan',
+  'chi-not-a-run',
+  'chi-wrong-caller',
+  'chiihou-invalid',
+  'dora-indicator-limit',
+  'double-riichi-needs-riichi',
+  'hand-size',
+  'haitei-houtei-conflict',
+  'haitei-needs-tsumo',
+  'haitei-rinshan-conflict',
+  'honba-invalid',
+  'houtei-needs-ron',
+  'ippatsu-needs-riichi',
+  'invalid-tile',
+  'kita-copy-limit',
+  'kita-needs-sanma',
+  'kita-range',
+  'meld-from-self',
+  'meld-needs-called-tile',
+  'meld-needs-caller',
+  'meld-not-identical',
+  'meld-seat-not-in-rule',
+  'meld-size',
+  'red-five-limit',
+  'riichi-stick-invalid',
+  'rinshan-needs-kan',
+  'rinshan-needs-tsumo',
+  'ron-from-self',
+  'ron-needs-discarder',
+  'round-wind-not-in-rule',
+  'rule-switch-not-allowed',
+  'rule-switch-not-boolean',
+  'sanma-has-no-chi',
+  'seat-not-in-rule',
+  'tenhou-chiihou-conflict',
+  'tenhou-honba-conflict',
+  'tenhou-invalid',
+  'tenhou-riichi-conflict',
+  'tile-copy-limit',
+  'tile-not-in-rule',
+  'tsumo-has-discarder',
+  'ura-indicator-limit',
+  'ura-needs-riichi',
+];
+
+/** One value per key the catalogs read, so no message renders `undefined`. */
+const SAMPLE_PARAMS: ValidationParams = {
+  allowed: '2/4',
+  count: 5,
+  expected: 3,
+  found: 4,
+  from: 'east',
+  honba: 1,
+  index: 2,
+  kamicha: 'north',
+  kind: 'pon',
+  kita: 1,
+  max: 5,
+  meld: 'chi 234s',
+  melds: 1,
+  name: 'kazoeYakuman',
+  rule: 'sanma',
+  seat: 'north',
+  size: 3,
+  sticks: 1,
+  tile: '0m',
+  value: 3,
+  wind: 'north',
+};
+
+describe('validation message catalog', () => {
+  it('covers every code in both catalogs', () => {
+    expect(Object.keys(VALIDATION_MESSAGES).toSorted()).toEqual(
+      CODES.toSorted(),
+    );
+    expect(Object.keys(VALIDATION_MESSAGES_EN).toSorted()).toEqual(
+      CODES.toSorted(),
+    );
+  });
+
+  it('renders a Chinese message for every code', () => {
+    for (const code of CODES) {
+      const issue = createValidationIssue(code, SAMPLE_PARAMS);
+      const chinese = formatValidationIssue(issue);
+      expect(chinese).not.toBe('');
+      expect(chinese).not.toContain('undefined');
+      expect(chinese).not.toBe(issue.message);
+    }
+  });
+
+  it('keeps the code and parameters on the issue it builds', () => {
+    expect(createValidationIssue('hand-size', { found: 11, melds: 0 })).toEqual(
+      {
+        code: 'hand-size',
+        message: 'A winning hand has 14 tiles, found 11 with 0 melds.',
+        params: { found: 11, melds: 0 },
+      },
+    );
+  });
+});
+
+describe('localizeEngineError', () => {
+  it('translates the engine errors a calculated hand can reach', () => {
+    expect(
+      localizeEngineError(
+        'Hand has no yaku, so it is not a winning hand. Dora alone cannot win.',
+      ),
+    ).toBe('手牌没有役，不算和了');
+    expect(
+      localizeEngineError(
+        'Tiles do not form a winning hand: no valid grouping completes with the winning tile.',
+      ),
+    ).toBe('手牌不成和了形，检查张数与组合');
+    expect(localizeEngineError('Number of tiles is incorrect. Found 13.')).toBe(
+      '手牌不成和了形，检查张数与组合',
+    );
+  });
+
+  it('leaves an unknown engine message as it is', () => {
+    expect(localizeEngineError('Unexpected engine failure')).toBe(
+      'Unexpected engine failure',
+    );
+  });
+});

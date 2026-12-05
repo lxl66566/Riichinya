@@ -29,6 +29,7 @@ function sessionWithEntry(): Session {
     id: 'entry-1',
     kind: 'hand',
     label: '立直自摸',
+    potDelta: 0,
   };
   return addEntry(session, entry);
 }

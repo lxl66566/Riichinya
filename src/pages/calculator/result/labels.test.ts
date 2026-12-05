@@ -8,7 +8,7 @@ import {
   WAIT_LABELS,
   yakuBadge,
 } from './labels';
-import { limitLabel, limitToneClass } from './limit';
+import { limitLabel, limitTone, limitToneClass } from './limit';
 
 function interpretationOf(
   overrides: Partial<ScoreInterpretation>,
@@ -68,12 +68,25 @@ describe('limit badge', () => {
     expect(limitLabel(undefined)).toBeUndefined();
   });
 
+  it('maps each tier threshold to one ramp token', () => {
+    expect(limitTone(0)).toBe('plain');
+    expect(limitTone(1999)).toBe('plain');
+    expect(limitTone(2000)).toBe('mangan');
+    expect(limitTone(3000)).toBe('haneman');
+    expect(limitTone(4000)).toBe('baiman');
+    expect(limitTone(6000)).toBe('sanbaiman');
+    expect(limitTone(8000)).toBe('yakuman');
+    expect(limitTone(16000)).toBe('double-yakuman');
+  });
+
   it('uses the reference page ramp for each tier', () => {
-    expect(limitToneClass(2000)).toBe('bg-blue-100 text-blue-900');
-    expect(limitToneClass(3000)).toBe('bg-green-100 text-green-900');
-    expect(limitToneClass(4000)).toBe('bg-orange-100 text-orange-900');
-    expect(limitToneClass(6000)).toBe('bg-red-100 text-red-900');
-    expect(limitToneClass(8000)).toBe('bg-purple-100 text-purple-900');
+    expect(limitToneClass(1000)).toBe('ui-limit--plain');
+    expect(limitToneClass(2000)).toBe('ui-limit--mangan');
+    expect(limitToneClass(3000)).toBe('ui-limit--haneman');
+    expect(limitToneClass(4000)).toBe('ui-limit--baiman');
+    expect(limitToneClass(6000)).toBe('ui-limit--sanbaiman');
+    expect(limitToneClass(8000)).toBe('ui-limit--yakuman');
+    expect(limitToneClass(16000)).toBe('ui-limit--double-yakuman');
   });
 });
 

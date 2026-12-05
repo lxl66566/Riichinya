@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  assertPotCovers,
   hanFuDeltas,
   handLabel,
   MAX_QUICK_HAN,
@@ -241,6 +242,38 @@ describe('direct payments', () => {
         winnerSeat: 0,
       }),
     ).toThrow(RangeError);
+  });
+});
+
+describe('riichi pot', () => {
+  it('hands the declared sticks to the winner, so the entry takes them back', () => {
+    const deltas = hanFuDeltas({
+      dealerSeat: 0,
+      discarderSeat: 2,
+      fu: 30,
+      han: 3,
+      honba: 0,
+      riichiSticks: 2,
+      rule: 'yonma',
+      winMethod: 'ron',
+      winnerSeat: 1,
+    });
+
+    expect(deltas).toEqual([0, 5900, -3900, 0]);
+    // `potDelta = -sticks * 1000` makes the entry zero-sum.
+    expect(deltas.reduce((sum, delta) => sum + delta, 0)).toBe(2000);
+  });
+
+  it('rejects a stick count the pot cannot pay', () => {
+    expect(() => {
+      assertPotCovers(2, 1000);
+    }).toThrow(/供托不足/);
+    expect(() => {
+      assertPotCovers(1, 1000);
+    }).not.toThrow();
+    expect(() => {
+      assertPotCovers(0, 0);
+    }).not.toThrow();
   });
 });
 

@@ -5,6 +5,7 @@ import {
   entryLog,
   expectBoardRow,
   expectNoPageErrors,
+  standingsRow,
   watchPageErrors,
 } from './helpers';
 
@@ -202,6 +203,9 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(dialog).toContainText('放铳者：東 玩家甲');
   await expect(dialog).toContainText('+1,300');
   await expect(dialog).toContainText('-1,300');
+  // No stick taken, so the pot line stays put.
+  await expect(dialog).toContainText('供托 0');
+  await expect(dialog).not.toContainText('记入后');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
   await expect(dialog).toContainText('已记入「计算牌局」。');
 
@@ -219,7 +223,6 @@ test('records the scored hand into a session', async ({ page }) => {
     '+1,300',
     '+15,000',
     '+16,300',
-    '改分',
   ]);
   await expectBoardRow(page, '玩家甲', [
     '4位',
@@ -228,8 +231,93 @@ test('records the scored hand into a session', async ({ page }) => {
     '-1,300',
     '-15,000',
     '-16,300',
-    '改分',
   ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('records a hand that takes a stick from the pot', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '供托牌局', playerNames: PLAYERS });
+
+  // 南 declares riichi first, which puts one stick into the pot.
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+  // One declared stick is what the winner collects on top of the hand.
+  await situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 增加' })
+    .click();
+  // The headline adds the stick the winner would lift out of the pot.
+  await expect(resultPanel(page)).toContainText('2,300点');
+  await expect(resultPanel(page)).toContainText('供托1 +1000');
+
+  // The session pot now covers the stick the winner takes out.
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog).toContainText('供托 1,000，记入后 0');
+  await dialog.getByRole('button', { name: '记入牌局' }).click();
+  await expect(dialog).toContainText('已记入「供托牌局」。');
+
+  await page.goto('./#/game');
+  await expect(page.getByText('供托 0')).toBeVisible();
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  // The receipt includes the 1000-point stick the winner lifts out of the pot.
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '東场 荣和 立直 40符1翻 2300点',
+  );
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '26,300',
+    '+1,300',
+    '+15,000',
+    '+16,300',
+  ]);
+  await expectBoardRow(page, '玩家甲', [
+    '4位',
+    '玩家甲',
+    '23,700',
+    '-1,300',
+    '-15,000',
+    '-16,300',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('apply dialog blocks a hand that overdraws the pot', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '空供托', playerNames: PLAYERS });
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+  await situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 增加' })
+    .click();
+
+  // Nothing was declared yet, so the one-stick hand cannot be recorded.
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByRole('alert')).toContainText(
+    '供托不足：需要取走 1000 点，当前供托 0 点。',
+  );
+  await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeDisabled();
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
 
   expectNoPageErrors(errors);
 });

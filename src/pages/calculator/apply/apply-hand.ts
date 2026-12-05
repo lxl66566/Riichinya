@@ -13,9 +13,11 @@ import type {
 } from '../../../core/types';
 import { YAKU_META } from '../../../core/yaku-catalog';
 import {
+  RIICHI_STICK_VALUE,
   RULE_PLAYER_COUNT,
   type Session,
   type SessionPlayer,
+  sessionPot,
 } from '../../../store/sessions';
 import { SEAT_LABELS } from '../input/hand';
 import { METHOD_NAMES } from '../result/labels';
@@ -39,6 +41,10 @@ export function applyBlockReason(
   const seats = sessionSeats(session);
   if (!seats.some(item => item.seat === winnerSeat)) {
     return `和了者 ${SEAT_LABELS[winnerSeat]} 不在该对局中。`;
+  }
+  const sticks = input.riichiSticks * RIICHI_STICK_VALUE;
+  if (sticks > sessionPot(session)) {
+    return `供托不足：需要取走 ${String(sticks)} 点，当前供托 ${String(sessionPot(session))} 点。`;
   }
   if (input.winMethod !== 'ron') {
     return undefined;

@@ -3,7 +3,9 @@
  *
  * Scores are handled in raw points. `Session.uma` is stored in 1000-point units
  * (`15` means +15000) so the presets read like the 雀魂 UI; the final score is
- * `total - returnScore + uma[rank - 1] * UMA_UNIT`.
+ * `total - returnScore + uma[rank - 1] * UMA_UNIT`. Riichi sticks are not a
+ * player's score: they live in `SessionEntry.potDelta`, and for hands, draws and
+ * riichi the player deltas plus that pot delta sum to zero.
  */
 import * as v from 'valibot';
 
@@ -16,11 +18,13 @@ import {
 
 /** Multiplier turning `Session.uma` entries into points. */
 export const UMA_UNIT = 1000;
+/** Points one declared riichi stick puts into the pot. */
+export const RIICHI_STICK_VALUE = 1000;
 /** A session may be created before it has a full table. */
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
-export type EntryKind = 'adjust' | 'draw' | 'hand';
+export type EntryKind = 'adjust' | 'draw' | 'hand' | 'riichi';
 
 export interface RulePreset {
   returnScore: number;
@@ -44,13 +48,15 @@ export interface Session {
 export interface SessionEntry {
   createdAt: number;
   /**
-   * Final score change per player id. Hands and draws sum to 0; an adjustment
-   * corrects the table and may be unbalanced.
+   * Final score change per player id. Hands, draws and riichi sum to 0 together
+   * with `potDelta`; an adjustment corrects the table and may be unbalanced.
    */
   deltas: Record<string, number>;
   id: string;
   kind: EntryKind;
   label: string;
+  /** Change applied to the riichi-stick pot, in points; a riichi is +1000. */
+  potDelta: number;
 }
 
 export interface SessionPlayer {
@@ -72,12 +78,15 @@ export const RULE_PLAYER_COUNT: Record<RuleKind, number> = {
 
 const playerSchema = v.object({ id: v.string(), name: v.string() });
 
+// `potDelta` is optional with a default so data stored before the pot existed
+// still loads as an empty pot.
 const entrySchema = v.object({
   createdAt: v.number(),
   deltas: v.record(v.string(), v.number()),
   id: v.string(),
-  kind: v.picklist(['adjust', 'draw', 'hand']),
+  kind: v.picklist(['adjust', 'draw', 'hand', 'riichi']),
   label: v.string(),
+  potDelta: v.optional(v.number(), 0),
 });
 
 const sessionSchema = v.object({
@@ -105,7 +114,7 @@ export interface CreateSessionInput {
 }
 
 export type EntryPatch = Partial<
-  Pick<SessionEntry, 'createdAt' | 'deltas' | 'kind' | 'label'>
+  Pick<SessionEntry, 'createdAt' | 'deltas' | 'kind' | 'label' | 'potDelta'>
 >;
 
 export interface RankedTotal {
@@ -141,8 +150,9 @@ export type StandingsResult =
   | { ok: true; standings: Standing[] };
 
 export function addEntry(session: Session, entry: SessionEntry): Session {
-  assertValidEntry(session, entry);
-  return { ...session, entries: sortEntries([...session.entries, entry]) };
+  const entries = [...session.entries, entry];
+  assertValidEntries(session, entries);
+  return { ...session, entries: sortEntries(entries) };
 }
 
 /** Final ranking with uma/oka applied; needs the full table for the rule. */
@@ -252,33 +262,14 @@ export function deleteEntry(session: Session, entryId: string): Session {
   if (entries.length === session.entries.length) {
     throw new RangeError(`entry not found: ${entryId}`);
   }
+  // Deleting a riichi under a scored hand would leave the pot negative.
+  assertValidEntries(session, entries);
   return { ...session, entries };
 }
 
 /** Problem list for one entry against its session; empty when consistent. */
 export function entryIssues(session: Session, entry: SessionEntry): string[] {
-  const issues: string[] = [];
-  const ids = new Set(session.players.map(player => player.id));
-  const keys = Object.keys(entry.deltas);
-  const unknown = keys.filter(key => !ids.has(key));
-  if (unknown.length > 0) {
-    issues.push(
-      `entry ${entry.id} references unknown players: ${unknown.join(', ')}`,
-    );
-  }
-  if (entry.kind !== 'adjust') {
-    if (keys.length !== ids.size) {
-      issues.push(`entry ${entry.id} must cover every player`);
-    }
-    const sum = keys.reduce(
-      (total, key) => total + (entry.deltas[key] ?? 0),
-      0,
-    );
-    if (sum !== 0) {
-      issues.push(`entry ${entry.id} deltas sum to ${String(sum)}, expected 0`);
-    }
-  }
-  return issues;
+  return entryIssuesAgainst(session, entry, session.entries);
 }
 
 /** Running totals per player id, starting from `startScore`. */
@@ -337,9 +328,7 @@ export function replaceEntries(
   session: Session,
   entries: readonly SessionEntry[],
 ): Session {
-  for (const entry of entries) {
-    assertValidEntry(session, entry);
-  }
+  assertValidEntries(session, entries);
   return { ...session, entries: sortEntries(entries) };
 }
 
@@ -370,6 +359,11 @@ export function sessionIssues(session: Session): string[] {
   return issues;
 }
 
+/** Points in the riichi-stick pot; validation keeps it non-negative. */
+export function sessionPot(session: Session): number {
+  return session.entries.reduce((total, entry) => total + entry.potDelta, 0);
+}
+
 export function updateEntry(
   session: Session,
   entryId: string,
@@ -381,17 +375,28 @@ export function updateEntry(
     throw new RangeError(`entry not found: ${entryId}`);
   }
   const next = { ...current, ...patch };
-  assertValidEntry(session, next);
   const entries = [...session.entries];
   entries[index] = next;
+  assertValidEntries(session, entries);
   return { ...session, entries: sortEntries(entries) };
 }
 
-function assertValidEntry(session: Session, entry: SessionEntry): void {
-  const issues = entryIssues(session, entry);
+/** Rejects the candidate list as a whole, so the pot is checked in replay order. */
+function assertValidEntries(
+  session: Session,
+  entries: readonly SessionEntry[],
+): void {
+  const issues = entries.flatMap(entry =>
+    entryIssuesAgainst(session, entry, entries),
+  );
   if (issues.length > 0) {
     throw new TypeError(issues.join('; '));
   }
+}
+
+/** Replay order of the pot: ascending `createdAt`, then id for same-time entries. */
+function compareEntries(a: SessionEntry, b: SessionEntry): number {
+  return a.createdAt - b.createdAt || a.id.localeCompare(b.id);
 }
 
 /**
@@ -418,8 +423,63 @@ function dropInvalidSessions(persisted: PersistentSignal<Session[]>): void {
   persisted.set(valid);
 }
 
+/**
+ * Issues of one entry judged against the entries replayed before it. The pot
+ * balance depends on the order, so every candidate list is checked as a whole.
+ */
+function entryIssuesAgainst(
+  session: Session,
+  entry: SessionEntry,
+  entries: readonly SessionEntry[],
+): string[] {
+  const issues: string[] = [];
+  const ids = new Set(session.players.map(player => player.id));
+  const keys = Object.keys(entry.deltas);
+  const unknown = keys.filter(key => !ids.has(key));
+  if (unknown.length > 0) {
+    issues.push(
+      `entry ${entry.id} references unknown players: ${unknown.join(', ')}`,
+    );
+  }
+  if (entry.kind !== 'adjust') {
+    // A riichi debits one player; hands and draws distribute across the table.
+    if (entry.kind !== 'riichi' && keys.length !== ids.size) {
+      issues.push(`entry ${entry.id} must cover every player`);
+    }
+    const sum =
+      keys.reduce((total, key) => total + (entry.deltas[key] ?? 0), 0) +
+      entry.potDelta;
+    if (sum !== 0) {
+      issues.push(
+        `entry ${entry.id} deltas and pot delta sum to ${String(sum)}, expected 0`,
+      );
+    }
+  }
+  const pot = potBefore(entries, entry);
+  if (pot + entry.potDelta < 0) {
+    issues.push(
+      `entry ${entry.id} takes ${String(-entry.potDelta)} from a pot of ${String(pot)}`,
+    );
+  }
+  return issues;
+}
+
 function newId(): string {
   return crypto.randomUUID();
+}
+
+/** Pot after replaying every entry that precedes `entry`; the entry itself is skipped by id. */
+function potBefore(
+  entries: readonly SessionEntry[],
+  entry: SessionEntry,
+): number {
+  let pot = 0;
+  for (const other of entries) {
+    if (other.id !== entry.id && compareEntries(other, entry) < 0) {
+      pot += other.potDelta;
+    }
+  }
+  return pot;
 }
 
 /** Ascending `createdAt`; the stable sort keeps insertion order for ties. */

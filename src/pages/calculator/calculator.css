@@ -383,6 +383,19 @@
   gap: 8px;
 }
 
+/* Announced by an aria-live region; the visible copy is rendered elsewhere. */
+.calc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .calc-status {
   display: flex;
 }

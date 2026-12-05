@@ -18,8 +18,13 @@ import type {
   ScoreInterpretation,
   RuleKind,
 } from '../../../core/types';
-import { getSessionsStore, type Session } from '../../../store/sessions';
-import { signedPoints } from '../../game/deltas';
+import {
+  getSessionsStore,
+  RIICHI_STICK_VALUE,
+  type Session,
+  sessionPot,
+} from '../../../store/sessions';
+import { formatPoints, signedPoints } from '../../game/deltas';
 import { SEAT_LABELS } from '../input/hand';
 import {
   applyBlockReason,
@@ -83,6 +88,17 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       player,
     }));
   });
+  const pot = createMemo(() => {
+    const session = selected();
+    if (session === undefined) {
+      return undefined;
+    }
+    const before = sessionPot(session);
+    return {
+      after: before - props.hand.riichiSticks * RIICHI_STICK_VALUE,
+      before,
+    };
+  });
   const canSubmit = (): boolean =>
     selected() !== undefined && blockReason() === undefined && !recorded();
 
@@ -125,6 +141,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
         id: crypto.randomUUID(),
         kind: 'hand',
         label: handRecordLabel(props.hand, props.interpretation),
+        potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
       });
       setRecorded(true);
       setFeedback({ text: `已记入「${session.name}」。`, tone: 'success' });
@@ -215,6 +232,17 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
                 ? '放铳者不在该对局中。'
                 : `放铳者：${SEAT_LABELS[discarder()!.seat]} ${discarder()!.player.name}`}
           </p>
+
+          <Show when={pot()}>
+            {value => (
+              <p class="calc-apply-line">
+                供托 {formatPoints(value().before)}
+                {value().after === value().before
+                  ? ''
+                  : `，记入后 ${formatPoints(value().after)}`}
+              </p>
+            )}
+          </Show>
 
           <Show when={blockReason()}>
             {reason => (

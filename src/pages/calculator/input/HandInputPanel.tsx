@@ -351,8 +351,9 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             />
           </div>
           <Show when={visibleIssues().length > 0}>
+            {/* The result rail owns the announced copy of these problems. */}
             <ul
-              aria-live="polite"
+              aria-label="输入问题"
               class="m-0 flex list-none flex-col gap-0.5 p-0 text-xs"
             >
               <For each={visibleIssues().slice(0, 5)}>

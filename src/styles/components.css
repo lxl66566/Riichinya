@@ -229,6 +229,42 @@
   color: var(--success);
 }
 
+/* --- score-limit ramp --- */
+.ui-limit--plain {
+  background: var(--limit-plain-bg);
+  color: var(--limit-plain-fg);
+}
+
+.ui-limit--mangan {
+  background: var(--limit-mangan-bg);
+  color: var(--limit-mangan-fg);
+}
+
+.ui-limit--haneman {
+  background: var(--limit-haneman-bg);
+  color: var(--limit-haneman-fg);
+}
+
+.ui-limit--baiman {
+  background: var(--limit-baiman-bg);
+  color: var(--limit-baiman-fg);
+}
+
+.ui-limit--sanbaiman {
+  background: var(--limit-sanbaiman-bg);
+  color: var(--limit-sanbaiman-fg);
+}
+
+.ui-limit--yakuman {
+  background: var(--limit-yakuman-bg);
+  color: var(--limit-yakuman-fg);
+}
+
+.ui-limit--double-yakuman {
+  background: var(--limit-double-yakuman-bg);
+  color: var(--limit-double-yakuman-fg);
+}
+
 /* --- segmented control --- */
 .ui-segmented {
   display: flex;

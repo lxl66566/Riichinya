@@ -7,7 +7,7 @@ import type {
   RuleKind,
   ScoreInterpretation,
 } from '../../../core/types';
-import { createSession, type Session } from '../../../store/sessions';
+import { createSession, addEntry, type Session } from '../../../store/sessions';
 import {
   applyBlockReason,
   handRecordLabel,
@@ -139,6 +139,27 @@ describe('session compatibility', () => {
     expect(
       applyBlockReason(handOf({ rule: 'sanma' }), session, 'north'),
     ).toContain('不在该对局中');
+  });
+
+  it('blocks a hand that takes more sticks than the pot holds', () => {
+    const session = sessionOf('yonma');
+    const first = session.players[0];
+    if (!first) throw new Error('missing player');
+    const declared = addEntry(session, {
+      createdAt: 0,
+      deltas: { [first.id]: -1000 },
+      id: 'riichi-1',
+      kind: 'riichi',
+      label: '立直 · 东',
+      potDelta: 1000,
+    });
+
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 2 }), declared, 'south'),
+    ).toContain('供托不足');
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 1 }), declared, 'south'),
+    ).toBeUndefined();
   });
 });
 

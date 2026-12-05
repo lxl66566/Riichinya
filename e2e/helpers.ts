@@ -57,7 +57,10 @@ export async function expectBoardRow(
     .toEqual([...cells]);
 }
 
-/** Asserts the whole standings table, in rank order. */
+/**
+ * Asserts the whole standings table, in rank order. The trailing action column
+ * holds buttons rather than data, so it is excluded from the comparison.
+ */
 export async function expectBoardRows(
   page: Page,
   rows: readonly (readonly string[])[],
@@ -70,9 +73,9 @@ export async function expectBoardRows(
           elements
             .filter(row => row.querySelectorAll('td').length > 0)
             .map(row =>
-              [...row.querySelectorAll('td')].map(cell =>
-                cell.textContent.trim(),
-              ),
+              [...row.querySelectorAll('td')]
+                .slice(0, -1)
+                .map(cell => cell.textContent.trim()),
             ),
         ),
     )
@@ -153,9 +156,14 @@ export function watchPageErrors(page: Page): string[] {
   return errors;
 }
 
-/** Cells of one standings row: 位, 玩家, 点数, 返点差, 马点, 预计, 操作. */
+/**
+ * Cells of one standings row: 位, 玩家, 点数, 返点差, 马点, 预计. The action
+ * column is dropped for the same reason as in `expectBoardRows`.
+ */
 async function boardCells(row: Locator): Promise<string[]> {
   return row.evaluate(element =>
-    [...element.querySelectorAll('td')].map(cell => cell.textContent.trim()),
+    [...element.querySelectorAll('td')]
+      .slice(0, -1)
+      .map(cell => cell.textContent.trim()),
   );
 }

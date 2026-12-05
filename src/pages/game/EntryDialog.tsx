@@ -29,11 +29,13 @@ export interface EntryDraft {
   deltas: Record<string, number>;
   kind: EntryKind;
   label: string;
+  potDelta: number;
 }
 
 const KIND_OPTIONS: readonly SegmentedOption<EntryKind>[] = [
   { label: '和了', value: 'hand' },
   { label: '流局', value: 'draw' },
+  { label: '立直', value: 'riichi' },
   { label: '修正', value: 'adjust' },
 ];
 
@@ -54,10 +56,16 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       ),
     ),
   );
+  const [potText, setPotText] = createSignal(
+    untrack(() => String(props.entry?.potDelta ?? 0)),
+  );
   const [error, setError] = createSignal('');
 
   const liveSum = createMemo<number | undefined>(() => {
-    let sum = 0;
+    let sum = parseIntegerInput(potText());
+    if (sum === undefined) {
+      return undefined;
+    }
     for (const player of props.session.players) {
       const value = parseIntegerInput(deltaTexts()[player.id] ?? '0');
       if (value === undefined) {
@@ -87,9 +95,14 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       }
       deltas[player.id] = value;
     }
-    if (kind() !== 'adjust' && sumDeltas(deltas) !== 0) {
+    const potDelta = parseIntegerInput(potText());
+    if (potDelta === undefined) {
+      setError('供托增减必须是整数');
+      return;
+    }
+    if (kind() !== 'adjust' && sumDeltas(deltas) + potDelta !== 0) {
       setError(
-        `和了/流局的点数合计必须为 0，当前为 ${signedPoints(sumDeltas(deltas))}`,
+        `点数与供托合计必须为 0，当前为 ${signedPoints(sumDeltas(deltas) + potDelta)}`,
       );
       return;
     }
@@ -97,6 +110,7 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       deltas,
       kind: kind(),
       label: entryLabel,
+      potDelta,
     });
     if (failure === undefined) {
       props.onClose();
@@ -135,7 +149,7 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
         <p class="game-form-hint">
           {kind() === 'adjust'
             ? '修正可以只改部分玩家，合计不必为 0。'
-            : '和了与流局的点数合计必须为 0。'}
+            : '点数与供托合计必须为 0：立直入托写正数，和了取走供托写负数。'}
           {liveSum() === undefined
             ? undefined
             : ` 当前合计 ${signedPoints(liveSum() ?? 0)}。`}
@@ -153,6 +167,7 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
             )}
           </For>
         </div>
+        <PointsField label="供托增减" onChange={setPotText} value={potText()} />
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>
         </Show>

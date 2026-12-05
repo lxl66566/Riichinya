@@ -23,12 +23,10 @@ import type {
   ScoreInterpretation,
   WinMethod,
 } from '../../core/types';
+import { RIICHI_STICK_VALUE } from '../../store/sessions';
 
 /** 13 han is one yakuman and 26 is two; the quick table tops out there. */
 export const MAX_QUICK_HAN = YAKUMAN_HAN * 2;
-
-/** A declared riichi stick is worth 1000 points; direct payments track the pot themselves. */
-const RIICHI_STICK_VALUE = 1000;
 
 export interface HandLabelInput {
   dealerSeat: number;
@@ -68,6 +66,17 @@ export interface RonPaymentInput extends HanFuBase {
 
 export interface TsumoPaymentInput extends HanFuBase {
   winMethod: 'tsumo';
+}
+
+/** Rejects a stick count the pot cannot pay; the hand entry credits them back. */
+export function assertPotCovers(riichiSticks: number, pot: number): void {
+  assertCount(riichiSticks, 'riichiSticks');
+  const needed = riichiSticks * RIICHI_STICK_VALUE;
+  if (needed > pot) {
+    throw new RangeError(
+      `供托不足：需取走 ${String(needed)} 点，当前供托 ${String(pot)} 点`,
+    );
+  }
 }
 
 /** Audit label, e.g. `東1局 ロン 30符3翻` or `親ツモ 40符4翻 2本場`. */

@@ -14,11 +14,16 @@ import SegmentedControl, {
 } from '../../components/ui/SegmentedControl';
 import { seatCount } from '../../core/rules';
 import type { WinMethod } from '../../core/types';
-import type { Session } from '../../store/sessions';
+import {
+  RIICHI_STICK_VALUE,
+  type Session,
+  sessionPot,
+} from '../../store/sessions';
 import { deltaTone, parseIntegerInput, signedPoints } from './deltas';
 import type { EntryDraft } from './EntryDialog';
 import { PointsField, TextField } from './Fields';
 import {
+  assertPotCovers,
   hanFuDeltas,
   handLabel,
   MAX_QUICK_HAN,
@@ -40,6 +45,7 @@ type PreviewResult = QuickHandPreview | { error: string };
 interface QuickHandPreview {
   deltas: number[];
   label: string;
+  potDelta: number;
 }
 
 const METHOD_OPTIONS: readonly SegmentedOption<WinMethod>[] = [
@@ -95,6 +101,8 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       const winner = winnerSeat();
       const dealer = dealerSeat();
       const sticks = requireInteger(sticksText(), '供托');
+      assertPotCovers(sticks, sessionPot(props.session));
+      const potDelta = 0 - sticks * RIICHI_STICK_VALUE;
       if (mode() === 'manual') {
         const entered = props.session.players.map((player, seat) =>
           seat === winner
@@ -115,6 +123,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
             winMethod: method(),
             winnerSeat: winner,
           }),
+          potDelta,
         };
       }
 
@@ -164,6 +173,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           winMethod: method(),
           winnerSeat: winner,
         }),
+        potDelta,
       };
     } catch (caught) {
       return {
@@ -204,6 +214,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       ),
       kind: 'hand',
       label: data.label,
+      potDelta: data.potDelta,
     });
     if (failure === undefined) {
       props.onClose();

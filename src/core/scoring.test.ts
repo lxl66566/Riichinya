@@ -11,6 +11,7 @@ import type {
   ScoreResult,
   Tile,
 } from './types';
+import type { ValidationCode } from './validation-messages';
 
 function bestOf(input: HandInput): ScoreInterpretation {
   const { best } = score(input);
@@ -18,7 +19,12 @@ function bestOf(input: HandInput): ScoreInterpretation {
   return best;
 }
 
-function errorOf(input: HandInput): string[] {
+/** Codes of the problems `validateHandInput` reports for a hand input. */
+function codesOf(input: HandInput): ValidationCode[] {
+  return validateHandInput(input).errors.map(issue => issue.code);
+}
+
+function engineErrorsOf(input: HandInput): string[] {
   const { errors, valid } = score(input);
   expect(valid).toBe(false);
   return errors;
@@ -628,36 +634,35 @@ describe('situations', () => {
 
 describe('validation', () => {
   it('rejects a hand without a yaku even when it holds dora', () => {
-    expect(errorOf(handInput('123m456m789p123s55z', '1s'))).toEqual([
+    const noYaku = [
       'Hand has no yaku, so it is not a winning hand. Dora alone cannot win.',
-    ]);
+    ];
+    expect(engineErrorsOf(handInput('123m456m789p123s55z', '1s'))).toEqual(
+      noYaku,
+    );
     expect(
-      errorOf(
+      engineErrorsOf(
         handInput('123m456m789p123s55z', '1s', { doraIndicators: ['4z'] }),
       ),
-    ).toEqual([
-      'Hand has no yaku, so it is not a winning hand. Dora alone cannot win.',
-    ]);
+    ).toEqual(noYaku);
   });
 
   it('rejects wrong hand sizes', () => {
-    const short = errorOf(handInput('123m456m789p11s', '1s'));
-    expect(short).toEqual([
-      'A winning hand has 14 tiles, found 11 with 0 melds.',
-    ]);
+    expect(codesOf(handInput('123m456m789p11s', '1s'))).toEqual(['hand-size']);
   });
 
   it('rejects a fifth copy of a tile', () => {
-    const errors = errorOf(handInput('11111m234p567p99s1s', '1s'));
-    expect(errors).toContain('5 copies of 1m; only four exist.');
+    expect(codesOf(handInput('11111m234p567p99s1s', '1s'))).toContain(
+      'tile-copy-limit',
+    );
   });
 
   it('rejects tiles that the rule kind does not stock', () => {
     expect(
-      errorOf(handInput('234s456s678s33z0m55s', '5s', { rule: 'sanma' })),
-    ).toContain('0m is not used in sanma.');
+      codesOf(handInput('234s456s678s33z0m55s', '5s', { rule: 'sanma' })),
+    ).toContain('tile-not-in-rule');
     expect(
-      errorOf(
+      codesOf(
         handInput('234s456s678s55s', '5s', {
           melds: [
             {
@@ -670,51 +675,51 @@ describe('validation', () => {
           rule: 'sanma',
         }),
       ),
-    ).toContain('Sanma has no chi: chi 234p.');
+    ).toContain('sanma-has-no-chi');
   });
 
   it('rejects win method flags that contradict each other', () => {
     const base = '234m456m678p34s55p5s';
-    expect(errorOf(handInput(base, '5s', { haitei: true }))).toContain(
-      'Haitei is a tsumo win.',
+    expect(codesOf(handInput(base, '5s', { haitei: true }))).toContain(
+      'haitei-needs-tsumo',
     );
     expect(
-      errorOf(handInput(base, '5s', { chankan: true, winMethod: 'tsumo' })),
-    ).toContain('Chankan is a ron win.');
+      codesOf(handInput(base, '5s', { chankan: true, winMethod: 'tsumo' })),
+    ).toContain('chankan-needs-ron');
     expect(
-      errorOf(
+      codesOf(
         handInput(base, '5s', {
           from: 'west',
           rinshan: true,
           winMethod: 'tsumo',
         }),
       ),
-    ).toContain('A tsumo win has no discarder.');
+    ).toContain('tsumo-has-discarder');
   });
 
   it('validates the ron discarder', () => {
     const base = '234m456m678p34s55p5s';
-    expect(errorOf(handInput(base, '5s', { from: undefined }))).toContain(
-      'A ron win needs the seat that discarded the winning tile.',
+    expect(codesOf(handInput(base, '5s', { from: undefined }))).toContain(
+      'ron-needs-discarder',
     );
-    expect(errorOf(handInput(base, '5s', { from: 'south' }))).toContain(
-      'A player cannot win on their own discard.',
+    expect(codesOf(handInput(base, '5s', { from: 'south' }))).toContain(
+      'ron-from-self',
     );
     expect(
-      errorOf(handInput(base, '5s', { from: 'north', rule: 'sanma' })),
-    ).toContain('Seat north does not exist in sanma.');
+      codesOf(handInput(base, '5s', { from: 'north', rule: 'sanma' })),
+    ).toContain('seat-not-in-rule');
   });
 
   it('rejects 北 outside sanma', () => {
     const base = '234m456m678p34s55p5s';
-    expect(errorOf(handInput(base, '5s', { kita: 1 }))).toEqual([
-      'Kita can only be declared in sanma.',
+    expect(codesOf(handInput(base, '5s', { kita: 1 }))).toEqual([
+      'kita-needs-sanma',
     ]);
   });
 
   it('rejects chi from any seat but the previous one', () => {
     expect(
-      errorOf(
+      codesOf(
         handInput('234m456m678p55p', '4m', {
           melds: [
             {
@@ -726,13 +731,13 @@ describe('validation', () => {
           ],
         }),
       ),
-    ).toEqual(['chi 234s can only chi from east, called from west.']);
+    ).toEqual(['chi-wrong-caller']);
   });
 
   it('rejects malformed melds', () => {
     const base = '234m456m678p55p';
     expect(
-      errorOf(
+      codesOf(
         handInput(base, '4m', {
           melds: [
             {
@@ -744,16 +749,16 @@ describe('validation', () => {
           ],
         }),
       ),
-    ).toContain('pon 123z is not a set of identical tiles.');
+    ).toContain('meld-not-identical');
     expect(
-      errorOf(
+      codesOf(
         handInput(base, '4m', {
           melds: [
             { from: 'west', kind: 'ankan', tiles: ['1z', '1z', '1z', '1z'] },
           ],
         }),
       ),
-    ).toContain('An ankan is never called: ankan 1111z.');
+    ).toContain('ankan-has-caller');
   });
 
   it('accepts a strictly normal hand', () => {
@@ -763,33 +768,33 @@ describe('validation', () => {
   it('caps the dora and ura indicators at five', () => {
     const indicators: Tile[] = ['1z', '2z', '3z', '5z', '6z', '7z'];
     expect(
-      errorOf(
+      codesOf(
         handInput('234m456m678p34s55p5s', '5s', {
           doraIndicators: indicators,
         }),
       ),
-    ).toContain('6 dora indicators; a hand flips 5 at most.');
+    ).toContain('dora-indicator-limit');
     expect(
-      errorOf(
+      codesOf(
         handInput('234m456m678p34s55p5s', '5s', {
           riichi: true,
           uraIndicators: indicators,
         }),
       ),
-    ).toContain('6 ura indicators; a hand flips 5 at most.');
+    ).toContain('ura-indicator-limit');
   });
 
   it('counts indicators as physical copies of a tile', () => {
     // The hand holds two 5p; two more indicators leave no fourth copy behind.
     expect(
-      errorOf(
+      codesOf(
         handInput('234m456m678p34s55p5s', '5s', {
           doraIndicators: ['5p', '5p', '5p'],
         }),
       ),
-    ).toContain('5 copies of 5p; only four exist.');
-    expect(errorOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
-      '2 red fives of 5p; one exists.',
+    ).toContain('tile-copy-limit');
+    expect(codesOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
+      'red-five-limit',
     );
   });
 
@@ -799,18 +804,18 @@ describe('validation', () => {
     // One red 5p beside two plain ones is still a single red five.
     expect(score(handInput('234m406p678p34s55p5s', '5s')).valid).toBe(true);
     // Two red fives of the same suit cannot exist.
-    expect(errorOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
-      '2 red fives of 5p; one exists.',
+    expect(codesOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
+      'red-five-limit',
     );
   });
 
   it('bounds the 北 of a sanma hand', () => {
     expect(
-      errorOf(handInput('234s456s678s55s', '5s', { kita: 5, rule: 'sanma' })),
-    ).toContain('Kita is a count of 0-4; found 5.');
+      codesOf(handInput('234s456s678s55s', '5s', { kita: 5, rule: 'sanma' })),
+    ).toContain('kita-range');
     // Three 北 in a pon plus two set aside is a fifth north tile.
     expect(
-      errorOf(
+      codesOf(
         handInput('123p456p789s55s', '5s', {
           kita: 2,
           melds: [
@@ -824,37 +829,35 @@ describe('validation', () => {
           rule: 'sanma',
         }),
       ),
-    ).toContain(
-      '5 北 between the declared kita and the hand; only four exist.',
-    );
+    ).toContain('kita-copy-limit');
   });
 
   it('validates the round wind against the seats of the rule', () => {
     expect(
-      errorOf(
+      codesOf(
         handInput('234m456m678p34s55p5s', '5s', {
           roundWind: 'north',
           rule: 'sanma',
         }),
       ),
-    ).toContain('Round wind north does not exist in sanma.');
+    ).toContain('round-wind-not-in-rule');
   });
 
   it('rejects win flags that no hand could produce', () => {
     const base = '234m456m678p34s55p5s';
-    const errorsOf = (overrides: Partial<HandInput>): string[] =>
-      errorOf(handInput(base, '5s', overrides));
+    const errorsOf = (overrides: Partial<HandInput>): ValidationCode[] =>
+      codesOf(handInput(base, '5s', overrides));
 
     expect(errorsOf({ rinshan: true, winMethod: 'tsumo' })).toContain(
-      'Rinshan needs a kan, or a 北 set aside in sanma.',
+      'rinshan-needs-kan',
     );
-    expect(errorsOf({ chankan: true })).toContain('Chankan robs a shouminkan.');
+    expect(errorsOf({ chankan: true })).toContain('chankan-needs-shouminkan');
     expect(
       errorsOf({ haitei: true, houtei: true, winMethod: 'tsumo' }),
-    ).toContain('Haitei and houtei are mutually exclusive.');
+    ).toContain('haitei-houtei-conflict');
     expect(
       errorsOf({ haitei: true, rinshan: true, winMethod: 'tsumo' }),
-    ).toContain('Haitei and rinshan are mutually exclusive.');
+    ).toContain('haitei-rinshan-conflict');
     expect(
       errorsOf({
         chiihou: true,
@@ -862,7 +865,7 @@ describe('validation', () => {
         tenhou: true,
         winMethod: 'tsumo',
       }),
-    ).toContain('Tenhou and chiihou are mutually exclusive.');
+    ).toContain('tenhou-chiihou-conflict');
     expect(
       errorsOf({
         honba: 1,
@@ -870,7 +873,7 @@ describe('validation', () => {
         tenhou: true,
         winMethod: 'tsumo',
       }),
-    ).toContain('Tenhou and chiihou need honba 0.');
+    ).toContain('tenhou-honba-conflict');
     expect(
       errorsOf({
         riichi: true,
@@ -878,13 +881,11 @@ describe('validation', () => {
         tenhou: true,
         winMethod: 'tsumo',
       }),
-    ).toContain('Tenhou and chiihou cannot declare riichi.');
+    ).toContain('tenhou-riichi-conflict');
     expect(errorsOf({ doubleRiichi: true })).toContain(
-      'Double riichi includes a riichi declaration.',
+      'double-riichi-needs-riichi',
     );
-    expect(errorsOf({ ippatsu: true })).toContain(
-      'Ippatsu needs a riichi declaration.',
-    );
+    expect(errorsOf({ ippatsu: true })).toContain('ippatsu-needs-riichi');
   });
 
   it('rejects rule switches outside their possible values', () => {
@@ -894,16 +895,9 @@ describe('validation', () => {
       kansaiChiitoitsu: 'no' as unknown as boolean,
       openPinfuMinimumFu: 25 as 20 | 30,
     };
-    const errors = errorOf(handInput('234m456m678p34s55p5s', '5s', { rules }));
-    expect(errors).toContain(
-      'Rule switch doubleWindPairFu is one of 2/4; found 3.',
-    );
-    expect(errors).toContain(
-      'Rule switch openPinfuMinimumFu is one of 20/30; found 25.',
-    );
-    expect(errors).toContain(
-      'Rule switch kansaiChiitoitsu is a boolean; found no.',
-    );
+    const errors = codesOf(handInput('234m456m678p34s55p5s', '5s', { rules }));
+    expect(errors).toContain('rule-switch-not-allowed');
+    expect(errors).toContain('rule-switch-not-boolean');
   });
 
   it('warns that ura indicators need a riichi win', () => {
@@ -911,8 +905,6 @@ describe('validation', () => {
       handInput('234m456m678p34s55p5s', '5s', { uraIndicators: ['3s'] }),
     );
     expect(errors).toEqual([]);
-    expect(warnings).toEqual([
-      'Ura indicators are revealed only after a riichi win.',
-    ]);
+    expect(warnings.map(issue => issue.code)).toEqual(['ura-needs-riichi']);
   });
 });

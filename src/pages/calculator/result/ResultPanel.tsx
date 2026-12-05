@@ -5,8 +5,10 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import type { HandInput, ScoreResult } from '../../../core/types';
+import { localizeEngineError } from '../../../core/validation-messages';
 import ApplyHandDialog from '../apply/ApplyHandDialog';
 import type { HandIssue } from '../input/validate';
+import { createAnnouncedText } from '../live-text';
 import { copyText } from './copy-text';
 import FuBreakdown from './FuBreakdown';
 import HandDisplay from './HandDisplay';
@@ -24,6 +26,29 @@ interface CopyStatus {
   tone: 'danger' | 'success';
 }
 
+interface ProblemListProps {
+  problems: readonly string[];
+}
+
+/**
+ * Problems blocking a result. The visible list updates immediately; the
+ * `role="alert"` copy is debounced, so a burst of keystrokes is announced once
+ * and the same text is never spoken twice.
+ */
+function ProblemList(props: ProblemListProps): JSX.Element {
+  const announced = createAnnouncedText(() => props.problems.join('；'));
+  return (
+    <>
+      <div class="calc-sr" role="alert">
+        {announced()}
+      </div>
+      <ul aria-label="计算问题" class="calc-problems">
+        <For each={props.problems}>{problem => <li>{problem}</li>}</For>
+      </ul>
+    </>
+  );
+}
+
 function ResultPanel(props: ResultPanelProps): JSX.Element {
   const [selected, setSelected] = createSignal(0);
   const [copyStatus, setCopyStatus] = createSignal<CopyStatus>();
@@ -37,19 +62,20 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
     () => interpretations()[activeIndex()] ?? props.result.best,
   );
   const problems = createMemo(() => {
-    const errors = props.issues
+    const reported = props.issues
       .filter(issue => issue.level === 'error')
       .map(issue => issue.message);
-    return [...new Set([...errors, ...props.result.errors])].slice(0, 6);
+    // A rejected hand is already reported with localized text; the engine only
+    // adds its own problems for input that passed validation.
+    const engine =
+      reported.length > 0
+        ? []
+        : props.result.errors.map(error => localizeEngineError(error));
+    return [...new Set([...reported, ...engine])].slice(0, 6);
   });
   const warnings = createMemo(() =>
     props.issues
       .filter(issue => issue.level === 'warning')
-      .map(issue => issue.message),
-  );
-  const validationErrors = createMemo(() =>
-    props.issues
-      .filter(issue => issue.level === 'error')
       .map(issue => issue.message),
   );
 
@@ -78,11 +104,9 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
           <div class="calc-card calc-empty">
             <h2 class="calc-result-title">和了结果</h2>
             <p class="calc-empty-text">完成 14 张手牌后自动计算。</p>
-            <div aria-live="polite" class="calc-empty-status">
+            <div class="calc-empty-status">
               <Show when={problems().length > 0}>
-                <ul class="calc-problems">
-                  <For each={problems()}>{problem => <li>{problem}</li>}</For>
-                </ul>
+                <ProblemList problems={problems()} />
               </Show>
             </div>
           </div>
@@ -151,16 +175,8 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 )}
               </Show>
 
-              <Show when={validationErrors().length > 0}>
-                <ul class="calc-problems">
-                  <For each={validationErrors()}>
-                    {problem => <li>{problem}</li>}
-                  </For>
-                </ul>
-              </Show>
-
               <Show when={warnings().length > 0}>
-                <ul class="calc-warnings">
+                <ul aria-label="提示" class="calc-warnings">
                   <For each={warnings()}>{warning => <li>{warning}</li>}</For>
                 </ul>
               </Show>

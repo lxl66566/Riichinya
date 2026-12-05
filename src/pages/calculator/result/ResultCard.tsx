@@ -5,7 +5,8 @@ import { cx } from '../../../components/ui/cx';
 import type { HandInput, ScoreInterpretation } from '../../../core/types';
 import { formatPoints } from '../../game/deltas';
 import { SEAT_LABELS } from '../input/hand';
-import { METHOD_LABELS } from './labels';
+import { createAnnouncedText } from '../live-text';
+import { METHOD_NAMES, METHOD_LABELS } from './labels';
 import { limitLabel, limitToneClass } from './limit';
 import {
   paymentText,
@@ -37,6 +38,11 @@ function ResultCard(props: ResultCardProps): JSX.Element {
       winMethod: props.hand.winMethod,
     });
   const limit = () => limitLabel(props.interpretation.limit);
+  // The headline changes with every tile, so it is announced once it settles.
+  const announced = createAnnouncedText(
+    () =>
+      `${METHOD_NAMES[props.hand.winMethod]} ${formatPoints(props.interpretation.payment.totalReceipt)}点`,
+  );
   const shareLabel = (share: PaymentShare): string => {
     const label =
       share.kind === 'discarder' && props.hand.from !== undefined
@@ -63,12 +69,15 @@ function ResultCard(props: ResultCardProps): JSX.Element {
           )}
         </Show>
       </div>
-      <div aria-live="polite" class="calc-headline">
+      <div class="calc-headline">
         <span class="calc-headline-number">
           {formatPoints(props.interpretation.payment.totalReceipt)}
         </span>
         <span class="calc-headline-unit">点</span>
       </div>
+      <p aria-live="polite" class="calc-sr">
+        {announced()}
+      </p>
       <ul class="calc-notes">
         <Show when={payment().honba}>{text => <li>{text()}</li>}</Show>
         <Show when={payment().sticks}>{text => <li>{text()}</li>}</Show>

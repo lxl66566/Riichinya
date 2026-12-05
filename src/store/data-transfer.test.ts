@@ -52,6 +52,7 @@ function sampleSession(): Session {
     id: 'entry-1',
     kind: 'hand',
     label: '立直自摸',
+    potDelta: 0,
   };
   return addEntry(session, entry);
 }
@@ -119,6 +120,7 @@ describe('importAll', () => {
           id: 'entry-ghost',
           kind: 'adjust',
           label: '幽灵玩家',
+          potDelta: 0,
         },
       ],
     };

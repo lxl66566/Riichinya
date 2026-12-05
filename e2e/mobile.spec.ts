@@ -74,6 +74,17 @@ test('game records a hand with the card layout', async ({ page }) => {
   await expect(card).toContainText('+20,800');
   await expect(entryLog(page).getByRole('listitem')).toHaveCount(1);
 
+  // The card layout carries the same one-tap 立直 action as the table.
+  await standingsCard(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  // 玩家乙 had discarded into the hand above, so the stick lands on 18,200.
+  const paid = standingsCard(page, '玩家乙');
+  await expect(paid).toContainText('4位');
+  await expect(paid).toContainText('18,200');
+  await expect(paid).toContainText('-21,800');
+
   await expectTabBar(page);
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);

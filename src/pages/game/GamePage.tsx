@@ -6,9 +6,11 @@ import Tabs from '../../components/ui/Tabs';
 import {
   getSessionsStore,
   playerTotals,
+  RIICHI_STICK_VALUE,
   RULE_PLAYER_COUNT,
   type Session,
   type SessionEntry,
+  sessionPot,
 } from '../../store/sessions';
 
 import './game.css';
@@ -145,6 +147,25 @@ function GamePage(): JSX.Element {
     }
   };
 
+  const handleDeclareRiichi = (session: Session, playerId: string) => {
+    const player = session.players.find(item => item.id === playerId);
+    if (!player) {
+      return;
+    }
+    try {
+      store.addEntry(session.id, {
+        createdAt: Date.now(),
+        deltas: { [playerId]: -RIICHI_STICK_VALUE },
+        id: crypto.randomUUID(),
+        kind: 'riichi',
+        label: `立直 · ${player.name}`,
+        potDelta: RIICHI_STICK_VALUE,
+      });
+    } catch (caught) {
+      setPageError(failureOf(caught));
+    }
+  };
+
   const handleCorrectScore = (
     session: Session,
     playerId: string,
@@ -166,6 +187,7 @@ function GamePage(): JSX.Element {
         id: crypto.randomUUID(),
         kind: 'adjust',
         label: correctionLabel(player.name),
+        potDelta: 0,
       });
       return undefined;
     } catch (caught) {
@@ -249,6 +271,9 @@ function GamePage(): JSX.Element {
                     <span>起手 {formatPoints(session().startScore)}</span>
                     <span>返点 {formatPoints(session().returnScore)}</span>
                     <span>
+                      供托 {String(sessionPot(session()) / RIICHI_STICK_VALUE)}
+                    </span>
+                    <span>
                       马点{' '}
                       {session()
                         .uma.map(value => signedPoints(value * 1000))
@@ -282,6 +307,9 @@ function GamePage(): JSX.Element {
             <ScoreBoard
               onCorrect={playerId => {
                 setDialog({ kind: 'correct', playerId });
+              }}
+              onRiichi={playerId => {
+                handleDeclareRiichi(session(), playerId);
               }}
               session={session()}
             />

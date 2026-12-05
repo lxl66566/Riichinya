@@ -31,6 +31,22 @@
   --tile-face: #fffdf6;
   --tile-text: #1b1f23;
 
+  /* Score-limit ramp shared by the reference table and the result badge. */
+  --limit-plain-bg: #ffffff;
+  --limit-plain-fg: #1b1f23;
+  --limit-mangan-bg: #dce9ff;
+  --limit-mangan-fg: #16418c;
+  --limit-haneman-bg: #d9f2e3;
+  --limit-haneman-fg: #145c3a;
+  --limit-baiman-bg: #ffe8cc;
+  --limit-baiman-fg: #7a4200;
+  --limit-sanbaiman-bg: #fbded8;
+  --limit-sanbaiman-fg: #8a2b20;
+  --limit-yakuman-bg: #e9dfff;
+  --limit-yakuman-fg: #4f258f;
+  --limit-double-yakuman-bg: #f7dcf0;
+  --limit-double-yakuman-fg: #7a1552;
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
@@ -74,6 +90,21 @@
     /* Real tiles stay light under a dark theme. */
     --tile-face: #e9e4d4;
     --tile-text: #15181b;
+
+    --limit-plain-bg: #1c2025;
+    --limit-plain-fg: #e7e9ec;
+    --limit-mangan-bg: #16263d;
+    --limit-mangan-fg: #a9c8ff;
+    --limit-haneman-bg: #142c20;
+    --limit-haneman-fg: #8fe0b5;
+    --limit-baiman-bg: #32230f;
+    --limit-baiman-fg: #ffc978;
+    --limit-sanbaiman-bg: #361a16;
+    --limit-sanbaiman-fg: #f7ab9f;
+    --limit-yakuman-bg: #261a3c;
+    --limit-yakuman-fg: #cbb4ff;
+    --limit-double-yakuman-bg: #35142a;
+    --limit-double-yakuman-fg: #f7b6e2;
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-md: 0 8px 24px rgb(0 0 0 / 55%);

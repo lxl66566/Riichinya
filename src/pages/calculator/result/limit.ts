@@ -13,30 +13,45 @@ const LIMIT_LABELS: Record<LimitId, string> = {
   yakuman: TIER_LABELS.yakuman,
 };
 
+/** Colour ramp tier; every score at or above a threshold uses that tier. */
+export type LimitTone =
+  | 'baiman'
+  | 'double-yakuman'
+  | 'haneman'
+  | 'mangan'
+  | 'plain'
+  | 'sanbaiman'
+  | 'yakuman';
+
 /** Label of a limit tier; `undefined` for an ordinary hand. */
 export function limitLabel(limit: LimitId | undefined): string | undefined {
   return limit === undefined ? undefined : LIMIT_LABELS[limit];
 }
 
-/**
- * Cell colour by base points, mirroring `toneClass` on the reference page so a
- * result badge and the matching score-table cell never disagree.
- */
-export function limitToneClass(basicPoints: number): string {
+/** Ramp tier of a base-point value, used by the result badge and the 点数表. */
+export function limitTone(basicPoints: number): LimitTone {
+  if (basicPoints >= 16000) {
+    return 'double-yakuman';
+  }
   if (basicPoints >= 8000) {
-    return 'bg-purple-100 text-purple-900';
+    return 'yakuman';
   }
   if (basicPoints >= 6000) {
-    return 'bg-red-100 text-red-900';
+    return 'sanbaiman';
   }
   if (basicPoints >= 4000) {
-    return 'bg-orange-100 text-orange-900';
+    return 'baiman';
   }
   if (basicPoints >= 3000) {
-    return 'bg-green-100 text-green-900';
+    return 'haneman';
   }
   if (basicPoints >= 2000) {
-    return 'bg-blue-100 text-blue-900';
+    return 'mangan';
   }
-  return 'bg-white text-neutral-800';
+  return 'plain';
+}
+
+/** Token class of a score cell, shared by the reference page and results. */
+export function limitToneClass(basicPoints: number): string {
+  return `ui-limit--${limitTone(basicPoints)}`;
 }

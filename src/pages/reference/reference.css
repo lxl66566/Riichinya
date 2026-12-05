@@ -1,0 +1,336 @@
+/*
+ * Reference page: themed score/fu/yaku tables, a sub-nav pinned below the shell
+ * header, and an A4 print sheet that keeps the active payment variant visible.
+ */
+.ref-page {
+  color: var(--text);
+}
+
+/* --- sub-nav --- */
+/* The shell header is sticky above 720px; the nav sits below it there. */
+.ref-subnav {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  scrollbar-width: none;
+}
+
+@media (min-width: 720px) {
+  .ref-subnav {
+    top: var(--header-h);
+  }
+}
+
+.ref-subnav-button {
+  flex: 0 0 auto;
+  min-height: var(--touch-target);
+  padding-inline: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ref-subnav-button:not([aria-pressed='true']):hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.ref-subnav-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* --- panels --- */
+/* scrollIntoView must clear the shell header and this sub-nav. */
+.ref-panel {
+  display: none;
+  scroll-margin-top: 72px;
+}
+
+.ref-panel-active {
+  display: block;
+}
+
+@media (min-width: 48rem) {
+  .ref-panel {
+    display: block;
+  }
+}
+
+@media (min-width: 720px) {
+  .ref-panel {
+    scroll-margin-top: calc(var(--header-h) + 72px);
+  }
+}
+
+.ref-heading {
+  padding-top: 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ref-group-heading {
+  padding-top: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ref-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ref-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+}
+
+/* --- tables --- */
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ref-table th,
+.ref-table td {
+  border: 1px solid var(--border);
+  padding: 4px 2px;
+}
+
+.ref-table thead th {
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ref-table--fixed {
+  table-layout: fixed;
+}
+
+.ref-fu-col {
+  width: 56px;
+}
+
+.ref-cell {
+  font-weight: 600;
+}
+
+.ref-cell--empty {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+@media (min-width: 640px) {
+  .ref-table {
+    font-size: 14px;
+  }
+}
+
+.ref-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+/* --- yaku catalog --- */
+.ref-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.ref-search {
+  flex: 1;
+  min-height: var(--touch-target);
+  padding-inline: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.ref-search-clear {
+  flex: 0 0 auto;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ref-yaku-head {
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ref-yaku-row {
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.ref-yaku-name {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ref-yaku-zh,
+.ref-yaku-han,
+.ref-yaku-description,
+.ref-yaku-stacking {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ref-yakuman-badge {
+  padding-inline: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--limit-yakuman-fg);
+  color: var(--limit-yakuman-bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.ref-double-yakuman-badge {
+  padding-inline: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--limit-double-yakuman-fg);
+  color: var(--limit-double-yakuman-bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* --- 三麻 notes --- */
+.ref-note-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-top: 12px;
+  list-style: none;
+}
+
+.ref-note-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.ref-note-term {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .ref-note-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- print sheet --- */
+.ref-print-caption {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  /* The shell header and bottom tab bar would duplicate the printed title. */
+  .app-shell:has(.ref-page) .app-header,
+  .app-shell:has(.ref-page) .app-tabbar,
+  .ref-subnav,
+  .ref-filters,
+  .ref-search-row {
+    display: none !important;
+  }
+
+  .ref-page {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    color: #000;
+    print-color-adjust: exact;
+  }
+
+  .ref-panel,
+  .ref-panel-active {
+    display: block !important;
+  }
+
+  .ref-print-caption {
+    display: block;
+    padding-block: 4px;
+    color: #000;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .ref-heading {
+    break-after: avoid;
+    color: #000;
+  }
+
+  .ref-table th,
+  .ref-table td {
+    padding: 3px 2px;
+    border-color: #999;
+  }
+
+  .ref-table thead th {
+    background: #eee;
+    color: #000;
+  }
+
+  .ref-cell {
+    color: inherit;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  #reference-score {
+    break-inside: avoid;
+  }
+}

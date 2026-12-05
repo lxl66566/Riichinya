@@ -1,3 +1,4 @@
+import * as v from 'valibot';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FakeStorage } from './fake-storage';
@@ -18,6 +19,7 @@ import {
   type Session,
   type SessionEntry,
   sessionIssues,
+  sessionPot,
   sessionsSchema,
   SESSIONS_STORAGE_NAME,
   updateEntry,
@@ -25,12 +27,25 @@ import {
 
 const CREATED_AT = 1_700_000_000_000;
 
-/** Entry whose deltas follow seat order. */
+/** One declared riichi stick for `seat`. */
+function riichiEntry(
+  session: Session,
+  seat: number,
+  createdAt: number,
+): SessionEntry {
+  const deltas = session.players.map((_, index) =>
+    index === seat ? -1000 : 0,
+  );
+  return seatEntry(session, 'riichi', deltas, createdAt, 1000);
+}
+
+/** Entry whose deltas follow seat order and move `potDelta` points in the pot. */
 function seatEntry(
   session: Session,
   kind: EntryKind,
   deltas: readonly number[],
   createdAt: number,
+  potDelta = 0,
 ): SessionEntry {
   const byPlayer: Record<string, number> = {};
   session.players.forEach((player, seat) => {
@@ -42,6 +57,7 @@ function seatEntry(
     id: `entry-${String(createdAt)}`,
     kind,
     label: `${kind} ${String(createdAt)}`,
+    potDelta,
   };
 }
 
@@ -159,6 +175,7 @@ describe('entry guards', () => {
       id: 'entry-ghost',
       kind: 'adjust',
       label: '幽灵玩家',
+      potDelta: 0,
     };
 
     expect(() => addEntry(session, entry)).toThrow(TypeError);
@@ -208,6 +225,85 @@ describe('entry guards', () => {
       later.id,
     ]);
     expect(sessionIssues(withEntries)).toEqual([]);
+  });
+});
+
+describe('riichi pot', () => {
+  it('derives the pot from the entries and settles it zero-sum', () => {
+    const session = yonmaSession();
+    const declared = addEntry(
+      addEntry(session, riichiEntry(session, 0, CREATED_AT + 1)),
+      riichiEntry(session, 1, CREATED_AT + 2),
+    );
+    expect(sessionPot(declared)).toBe(2000);
+
+    // Child ron 3900 plus the two sticks: the winner collects 5900.
+    const won = addEntry(
+      declared,
+      seatEntry(session, 'hand', [0, 5900, -3900, 0], CREATED_AT + 3, -2000),
+    );
+
+    expect(sessionPot(won)).toBe(0);
+    const totals = playerTotals(won);
+    expect(session.players.map(player => totals[player.id])).toEqual([
+      24000, 29900, 21100, 25000,
+    ]);
+    expect(sessionIssues(won)).toEqual([]);
+  });
+
+  it('rejects a hand that takes more than the pot holds', () => {
+    const session = yonmaSession();
+    const declared = addEntry(session, riichiEntry(session, 0, CREATED_AT + 1));
+    const overdraw = seatEntry(
+      session,
+      'hand',
+      [0, 4900, -2900, 0],
+      CREATED_AT + 2,
+      -2000,
+    );
+
+    expect(() => addEntry(declared, overdraw)).toThrow(
+      /takes 2000 from a pot of 1000/,
+    );
+    expect(() => replaceEntries(declared, [overdraw])).toThrow(TypeError);
+    expect(
+      sessionIssues({ ...declared, entries: [overdraw] }).join(),
+    ).toContain('takes 2000 from a pot of 0');
+  });
+
+  it('keeps a riichi that a later hand already took out of the pot', () => {
+    const session = yonmaSession();
+    const declared = addEntry(session, riichiEntry(session, 0, CREATED_AT + 1));
+    const won = addEntry(
+      declared,
+      seatEntry(session, 'hand', [0, 1900, -900, 0], CREATED_AT + 2, -1000),
+    );
+
+    expect(() => deleteEntry(won, won.entries[0]?.id ?? '')).toThrow(
+      /takes 1000 from a pot of 0/,
+    );
+  });
+
+  it('loads an entry stored before the pot as an empty pot', () => {
+    const session = yonmaSession();
+    const withEntry = addEntry(
+      session,
+      seatEntry(session, 'hand', [1000, -1000, 0, 0], CREATED_AT + 1),
+    );
+    const legacy = {
+      ...withEntry,
+      entries: withEntry.entries.map(entry => ({
+        createdAt: entry.createdAt,
+        deltas: entry.deltas,
+        id: entry.id,
+        kind: entry.kind,
+        label: entry.label,
+      })),
+    };
+
+    const parsed = v.parse(sessionsSchema, [legacy]);
+    expect(parsed[0]?.entries[0]?.potDelta).toBe(0);
+    expect(sessionIssues(parsed[0] ?? session)).toEqual([]);
   });
 });
 
@@ -360,6 +456,7 @@ describe('stored sessions', () => {
           id: 'entry-ghost',
           kind: 'hand',
           label: '幽灵玩家',
+          potDelta: 0,
         },
       ],
     };

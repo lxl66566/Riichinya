@@ -1,7 +1,17 @@
 {
   "name": "mahjong-calculator",
   "version": "0.1.0",
-  "description": "Riichi mahjong score calculator and offline game scorer with localStorage persistence",
+  "description": "Riichi mahjong score calculator and offline game scorer with everything stored in the browser",
+  "keywords": [
+    "mahjong",
+    "mahjong-soul",
+    "offline",
+    "riichi",
+    "riichi-mahjong",
+    "score-calculator",
+    "solidjs",
+    "vite"
+  ],
   "license": "MIT",
   "type": "module",
   "sideEffects": [

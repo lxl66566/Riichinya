@@ -31,7 +31,6 @@ function freshRows(
       '0',
       rankUma,
       rankUma,
-      '改分',
     ];
   });
 }
@@ -76,7 +75,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+3,900',
     '+15,000',
     '+18,900',
-    '改分',
   ]);
   await expectBoardRow(page, '玩家丙', [
     '4位',
@@ -85,7 +83,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '-3,900',
     '-15,000',
     '-18,900',
-    '改分',
   ]);
 
   // 玩家丁 is corrected to 30000; the delta lands in the log as a 修正 entry.
@@ -107,7 +104,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+5,000',
     '+15,000',
     '+20,000',
-    '改分',
   ]);
   await expectBoardRow(page, '玩家甲', [
     '2位',
@@ -116,7 +112,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+3,900',
     '+5,000',
     '+8,900',
-    '改分',
   ]);
 
   // Removing the hand leaves the unbalanced 修正 entry alone.
@@ -134,7 +129,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+5,000',
     '+15,000',
     '+20,000',
-    '改分',
   ]);
 
   // The store flushes on pagehide, so a reload reads the persisted session.
@@ -150,7 +144,6 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+5,000',
     '+15,000',
     '+20,000',
-    '改分',
   ]);
 
   expectNoPageErrors(errors);
@@ -187,6 +180,162 @@ test('creates and deletes a 三麻 session', async ({ page }) => {
 
   await expect(confirm).toBeHidden();
   await expect(page.getByText('还没有对局')).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('declares riichi and settles the pot in a quick hand', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '供托牌局', playerNames: PLAYERS });
+
+  await expect(page.getByText('供托 0')).toBeVisible();
+  // One tap moves 1000 points from the player into the pot.
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expectBoardRow(page, '玩家乙', [
+    '4位',
+    '玩家乙',
+    '24,000',
+    '-1,000',
+    '-15,000',
+    '-16,000',
+  ]);
+  const log = entryLog(page);
+  const riichi = log.getByRole('listitem');
+  await expect(riichi).toHaveCount(1);
+  await expect(riichi).toContainText('立直 · 玩家乙');
+  await expect(riichi).toContainText('-1,000');
+  await expect(riichi).toContainText('+1,000');
+
+  // 親ロン 30符3翻 (5800) plus the stick the winner takes back out of the pot.
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  await fillField(hand.getByLabel('供托（立直棒）'), '1');
+  await hand.getByRole('button', { name: '记录和了' }).click();
+
+  await expect(page.getByText('供托 0')).toBeVisible();
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '31,800',
+    '+6,800',
+    '+15,000',
+    '+21,800',
+  ]);
+  await expectBoardRow(page, '玩家乙', [
+    '4位',
+    '玩家乙',
+    '18,200',
+    '-6,800',
+    '-15,000',
+    '-21,800',
+  ]);
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '東1局 ロン 30符3翻',
+  );
+  await expect(log.getByRole('listitem').first()).toContainText('-1,000');
+
+  expectNoPageErrors(errors);
+});
+
+test('rejects a quick hand that overdraws the pot', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '透支牌局', playerNames: PLAYERS });
+
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  const submit = hand.getByRole('button', { name: '记录和了' });
+
+  await fillField(hand.getByLabel('供托（立直棒）'), '2');
+  await expect(hand).toContainText('供托不足：需取走 2000 点，当前供托 0 点');
+  await expect(submit).toBeDisabled();
+
+  // A declared stick makes exactly one available.
+  await fillField(hand.getByLabel('供托（立直棒）'), '1');
+  await expect(hand).toContainText('供托不足：需取走 1000 点，当前供托 0 点');
+  await expect(submit).toBeDisabled();
+
+  await fillField(hand.getByLabel('供托（立直棒）'), '0');
+  await expect(submit).toBeEnabled();
+  await hand.getByRole('button', { name: '取消' }).click();
+  await expect(hand).toBeHidden();
+  await expect(
+    page.getByText('还没有记录，用「快速和了」或「手动录入」开始记分。'),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('manual entry moves the pot and checks the balance', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '手动供托', playerNames: PLAYERS });
+
+  await page.getByRole('button', { name: '手动录入' }).click();
+  const dialog = page.getByRole('dialog', { name: '手动录入' });
+  await dialog
+    .getByRole('group', { name: '记录类型' })
+    .getByRole('button', { name: '立直' })
+    .click();
+  await fillField(dialog.getByLabel('说明'), '立直 · 玩家丁');
+  await fillField(dialog.getByLabel('供托增减'), '1000');
+
+  // A pot move has to be paid by a player, so the balance check rejects it.
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toContainText('点数与供托合计必须为 0，当前为 +1,000');
+
+  await fillField(dialog.getByLabel('玩家丁'), '-1000');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expectBoardRow(page, '玩家丁', [
+    '4位',
+    '玩家丁',
+    '24,000',
+    '-1,000',
+    '-15,000',
+    '-16,000',
+  ]);
+  const entry = entryLog(page).getByRole('listitem');
+  await expect(entry).toContainText('立直 · 玩家丁');
+  await expect(entry).toContainText('+1,000');
+
+  expectNoPageErrors(errors);
+});
+
+test('deleting a riichi entry restores the score', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '立直撤销', playerNames: PLAYERS });
+
+  await standingsRow(page, '玩家丙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expectBoardRow(page, '玩家丙', [
+    '4位',
+    '玩家丙',
+    '24,000',
+    '-1,000',
+    '-15,000',
+    '-16,000',
+  ]);
+
+  const log = entryLog(page);
+  await log.getByRole('listitem').getByRole('button', { name: '删除' }).click();
+
+  await expect(log).toBeHidden();
+  await expect(page.getByText('供托 0')).toBeVisible();
+  await expectBoardRows(page, freshRows(PLAYERS, '25,000', YONMA_UMA));
 
   expectNoPageErrors(errors);
 });
