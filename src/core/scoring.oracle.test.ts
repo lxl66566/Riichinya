@@ -2,19 +2,30 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { ruleOptionsFor } from './rules';
+import { RIICHI_STICK_VALUE } from './payments';
+import { ruleOptionsFor, seatCount } from './rules';
 import { scoreHand } from './scoring';
 import type {
+  Direction,
   HandInput,
   LimitId,
+  RuleKind,
   RuleOptions,
   ScoreInterpretation,
+  ScoreResult,
 } from './types';
 
 /** Basic points of four stacked yakuman, the largest tier our preset pays. */
 const QUADRUPLE_YAKUMAN_BASE = 8000 * 4;
 /** The fixture holds 344 cases; a regression that stops cases running must fail. */
 const MIN_CHECKED_CASES = 200;
+/** Honba each tsumo payer adds, per honba. */
+const TSUMO_HONBA_PER_PAYER = 100;
+/**
+ * Every yonma payment adds 300 per honba: the discarder's ron surcharge, or one
+ * 100 share from each of the three tsumo payers.
+ */
+const YONMA_HONBA_RECEIPT = 300;
 
 interface OracleCase {
   expected: OracleExpected;
@@ -114,15 +125,138 @@ function compare(
 }
 
 /**
- * kobalab's `defen` excludes honba. Our yonma payments add 300 per honba
- * either way (ron, or three tsumo payers at 100 each), so subtracting it
- * leaves the payment the frozen expectation records.
+ * kobalab reports only the highest payout, so the runner-up is checked locally:
+ * the engine ranks interpretations by payout, and none may pay more than the
+ * frozen expectation. A ranking that swapped the top two would show up as an
+ * over-paying runner-up.
+ */
+function compareRanking(
+  result: ScoreResult,
+  expected: OracleExpected,
+  honba: number,
+): string[] {
+  const problems: string[] = [];
+  const receipts = result.interpretations.map(hit =>
+    fromPlayersBeforeHonba(hit, honba),
+  );
+  const ranked = receipts.toSorted((left, right) => right - left);
+  if (receipts.some((receipt, index) => receipt !== ranked[index])) {
+    problems.push(`interpretations not ranked: ${receipts.join('/')}`);
+  }
+  for (const [index, receipt] of receipts.entries()) {
+    if (receipt > expected.points) {
+      problems.push(
+        `interpretation ${String(index)} pays ${String(receipt)} > ` +
+          String(expected.points),
+      );
+    }
+  }
+  return problems;
+}
+
+/** Mismatches of a tsumo split against the receipt kobalab's `defen` implies. */
+function compareTsumo(
+  best: ScoreInterpretation,
+  expected: OracleExpected,
+  hand: HandInput,
+): string[] {
+  const problems: string[] = [];
+  const { payment } = best;
+  if (payment.kind !== 'tsumo' || payment.tsumo === undefined) {
+    return [`kind ${payment.kind} != tsumo`];
+  }
+  const { fromDealer, fromEachNonDealer } = payment.tsumo;
+  const split = expectedTsumoSplit(
+    best.basicPoints,
+    hand.seatWind,
+    hand.honba,
+    hand.rule,
+  );
+  if (fromDealer !== split.fromDealer) {
+    problems.push(
+      `tsumo.fromDealer ${String(fromDealer)} != ${String(split.fromDealer)}`,
+    );
+  }
+  if (fromEachNonDealer !== split.fromEachNonDealer) {
+    problems.push(
+      `tsumo.fromEachNonDealer ${String(fromEachNonDealer)} != ` +
+        String(split.fromEachNonDealer),
+    );
+  }
+  const fromPlayers = fromDealer + split.payers * fromEachNonDealer;
+  if (payment.fromPlayers !== fromPlayers) {
+    problems.push(
+      `fromPlayers ${String(payment.fromPlayers)} != ${String(fromPlayers)}`,
+    );
+  }
+  const stickBonus = hand.riichiSticks * RIICHI_STICK_VALUE;
+  if (payment.riichiStickBonus !== stickBonus) {
+    problems.push(
+      `stick bonus ${String(payment.riichiStickBonus)} != ${String(stickBonus)}`,
+    );
+  }
+  if (payment.totalReceipt !== fromPlayers + stickBonus) {
+    problems.push(
+      `total receipt ${String(payment.totalReceipt)} != ` +
+        String(fromPlayers + stickBonus),
+    );
+  }
+  // The split has to account for the frozen receipt once honba is applied;
+  // kobalab's `defen` excludes the stick pot.
+  const receipt = fromPlayers - YONMA_HONBA_RECEIPT * hand.honba;
+  if (receipt !== expected.points) {
+    problems.push(
+      `split receipt ${String(receipt)} != ${String(expected.points)}`,
+    );
+  }
+  return problems;
+}
+
+/**
+ * Payer amounts and payer counts a tsumo splits into, recomputed from the base
+ * points so the split fields are checked against the frozen total independently
+ * of `payments.ts`. `payers` counts the seats paying `fromEachNonDealer`.
+ */
+function expectedTsumoSplit(
+  basicPoints: number,
+  winnerSeat: Direction,
+  honba: number,
+  rule: RuleKind,
+): { fromDealer: number; fromEachNonDealer: number; payers: number } {
+  const dealerAmount =
+    roundUpToHundred(2 * basicPoints) + TSUMO_HONBA_PER_PAYER * honba;
+  const childAmount =
+    roundUpToHundred(basicPoints) + TSUMO_HONBA_PER_PAYER * honba;
+  if (winnerSeat === 'east') {
+    // Every other player is a child paying the dealer amount.
+    return {
+      fromDealer: 0,
+      fromEachNonDealer: dealerAmount,
+      payers: seatCount(rule) - 1,
+    };
+  }
+  // The dealer pays double base, every other child the single base amount.
+  return {
+    fromDealer: dealerAmount,
+    fromEachNonDealer: childAmount,
+    payers: seatCount(rule) - 2,
+  };
+}
+
+/**
+ * kobalab's `defen` excludes honba, so subtracting our honba surcharge leaves
+ * the receipt the frozen expectation records.
  */
 function fromPlayersBeforeHonba(
   best: ScoreInterpretation,
   honba: number,
 ): number {
-  return best.payment.fromPlayers - 300 * honba;
+  return best.payment.fromPlayers - YONMA_HONBA_RECEIPT * honba;
+}
+
+/** Individual amounts are rounded up to the next 100, as `payments.ts` does. */
+function roundUpToHundred(value: number): number {
+  return Math.ceil(value / 100) * 100;
 }
 
 /**
@@ -156,32 +290,54 @@ describe('@kobalab/majiang-core oracle', () => {
     const failures: string[] = [];
     const skips: string[] = [];
     let checked = 0;
+    let multiInterpretation = 0;
+    let tsumoChecked = 0;
+    let tsumoSkipped = 0;
+    const tsumoCases = FIXTURE.cases.filter(
+      ({ input }) => input.winMethod === 'tsumo',
+    ).length;
 
     for (const { expected, id, input } of FIXTURE.cases) {
       const ruleSwitch = ruleSwitchSkip(expected);
       if (ruleSwitch !== undefined) {
         skips.push(`#${String(id)} ${ruleSwitch}`);
+        if (input.winMethod === 'tsumo') tsumoSkipped++;
         continue;
       }
 
-      const { best, errors, valid } = scoreHand(toHandInput(input, rules));
+      const hand = toHandInput(input, rules);
+      const result = scoreHand(hand);
+      const { best, errors, valid } = result;
       if (!valid || !best) {
         failures.push(`#${String(id)} rejected: ${errors.join(' ')}`);
         continue;
       }
-      const problems = compare(best, expected, input.honba ?? 0);
+      const problems = [
+        ...compare(best, expected, hand.honba),
+        ...compareRanking(result, expected, hand.honba),
+      ];
+      if (hand.winMethod === 'tsumo') {
+        tsumoChecked++;
+        problems.push(...compareTsumo(best, expected, hand));
+      }
+      if (result.interpretations.length > 1) multiInterpretation++;
       if (problems.length === 0) checked++;
       else failures.push(`#${String(id)}: ${problems.join(', ')}`);
     }
 
     if (skips.length > 0) console.log(skips.join('\n'));
     console.log(
-      `kobalab oracle: ${String(checked)} checked, ` +
-        `${String(skips.length)} skipped, ${String(failures.length)} failed.`,
+      `kobalab oracle: ${String(checked)} checked ` +
+        `(${String(tsumoChecked)} tsumo, ${String(multiInterpretation)} with ` +
+        `alternatives), ${String(skips.length)} skipped, ` +
+        `${String(failures.length)} failed.`,
     );
     expect(failures).toEqual([]);
     // Every case that is neither rejected nor skipped has to be compared.
     expect(checked).toBe(FIXTURE.cases.length - skips.length);
     expect(checked).toBeGreaterThan(MIN_CHECKED_CASES);
+    // The split and ranking assertions only mean something if cases reach them.
+    expect(tsumoChecked).toBe(tsumoCases - tsumoSkipped);
+    expect(multiInterpretation).toBeGreaterThan(0);
   });
 });

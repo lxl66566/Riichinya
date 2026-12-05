@@ -11,6 +11,11 @@
  * Our 雀魂 preset (`SOUL_RULES`) reproduces those switches, so expectations are
  * compared as-is. Cases a preset cannot express are counted in `skipped`.
  *
+ * The library is four-player only: `lib/hule.js` builds a four-seat `fenpei`,
+ * pays a dealer tsumo as three shares, charges 300 per honba and has no 抜き北,
+ * so the fixture cannot carry sanma cases. Their payments live in
+ * `src/core/payments.test.ts` (see todograph `sanma-oracle`).
+ *
  * Sampling is deterministic: every 30th case, plus every case that is a
  * yakuman or scores 11+ han. Keeping the fixture near 300 cases keeps the test
  * fast while covering ordinary, high-han and limit hands.

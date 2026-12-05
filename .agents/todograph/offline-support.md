@@ -1,12 +1,13 @@
 ---
 id: offline-support
 description: Make the app fully usable offline via a service worker precaching the build
-status: open
+status: done
 priority: 2
 type: task
 tags: [pwa, offline]
 created_at: 2026-12-05T20:17:27.338942Z
-updated_at: 2026-12-05T21:20:25.2535639Z
+updated_at: 2026-12-05T21:22:34.1264239Z
+done_at: 2026-12-05T21:22:34.1264239Z
 ---
 The app is a pure-frontend SolidJS build already stored entirely in the browser; make it work with no network at all.
 

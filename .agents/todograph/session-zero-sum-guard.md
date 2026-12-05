@@ -1,12 +1,13 @@
 ---
 id: session-zero-sum-guard
 description: 返点/马点的取值可让全场结算不零和，新建对局与桌参数编辑需要校验或提示
-status: open
+status: done
 priority: 2
 type: task
 tags: [game]
 created_at: 2026-12-05T20:40:57.1512943Z
-updated_at: 2026-12-05T21:18:34.1750499Z
+updated_at: 2026-12-05T21:22:34.1274174Z
+done_at: 2026-12-05T21:22:34.1274174Z
 ---
 `computeStandings` returns `total - returnScore + uma`, so a table settles to zero only when `returnScore * players + 1000 * sum(uma) === startScore * players`. The create dialog accepts any positive 返点 and any 马点, so a mistyped preset silently makes the table pay out or take in points.
 

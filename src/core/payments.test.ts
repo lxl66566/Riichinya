@@ -170,6 +170,181 @@ describe('tsumo', () => {
   });
 });
 
+describe('sanma score table', () => {
+  /**
+   * Per-payer amounts of one score. `dealerShare` is what the dealer pays when a
+   * child wins and what each child pays when the dealer wins; `childShare` is
+   * what every other child pays when a child wins.
+   */
+  interface SanmaAmounts {
+    childRon: number;
+    childShare: number;
+    dealerRon: number;
+    dealerShare: number;
+  }
+
+  /** `[han, childRon, dealerRon, dealerShare, childShare]` at one fu value. */
+  type SanmaCell = readonly [number, number, number, number, number];
+
+  /**
+   * Canonical 三麻 amounts checked against the published 点数表. 20 and 25 fu
+   * start at 2 han (平和自摸, 七対子); 40 fu 4 han and above are capped at 満貫.
+   */
+  const FU_ROWS: readonly { cells: readonly SanmaCell[]; fu: number }[] = [
+    {
+      cells: [
+        [2, 1300, 2000, 700, 400],
+        [3, 2600, 3900, 1300, 700],
+        [4, 5200, 7700, 2600, 1300],
+      ],
+      fu: 20,
+    },
+    {
+      cells: [
+        [2, 1600, 2400, 800, 400],
+        [3, 3200, 4800, 1600, 800],
+        [4, 6400, 9600, 3200, 1600],
+      ],
+      fu: 25,
+    },
+    {
+      cells: [
+        [1, 1000, 1500, 500, 300],
+        [2, 2000, 2900, 1000, 500],
+        [3, 3900, 5800, 2000, 1000],
+        [4, 7700, 11600, 3900, 2000],
+      ],
+      fu: 30,
+    },
+    {
+      cells: [
+        [1, 1300, 2000, 700, 400],
+        [2, 2600, 3900, 1300, 700],
+        [3, 5200, 7700, 2600, 1300],
+        [4, 8000, 12000, 4000, 2000],
+      ],
+      fu: 40,
+    },
+    {
+      cells: [
+        [1, 1600, 2400, 800, 400],
+        [2, 3200, 4800, 1600, 800],
+        [3, 6400, 9600, 3200, 1600],
+        [4, 8000, 12000, 4000, 2000],
+      ],
+      fu: 50,
+    },
+    {
+      cells: [
+        [1, 2000, 2900, 1000, 500],
+        [2, 3900, 5800, 2000, 1000],
+        [3, 7700, 11600, 3900, 2000],
+        [4, 8000, 12000, 4000, 2000],
+      ],
+      fu: 60,
+    },
+    {
+      cells: [
+        [1, 2300, 3400, 1200, 600],
+        [2, 4500, 6800, 2300, 1200],
+        [3, 8000, 12000, 4000, 2000],
+        [4, 8000, 12000, 4000, 2000],
+      ],
+      fu: 70,
+    },
+  ];
+
+  /** 満貫 and above: `[basicPoints, childRon, dealerRon, dealerShare, childShare]`. */
+  const TIER_CELLS: readonly [number, number, number, number, number][] = [
+    [2000, 8000, 12000, 4000, 2000],
+    [3000, 12000, 18000, 6000, 3000],
+    [4000, 16000, 24000, 8000, 4000],
+    [6000, 24000, 36000, 12000, 6000],
+    [8000, 32000, 48000, 16000, 8000],
+  ];
+
+  function expectSanmaAmounts(
+    basicPoints: number,
+    { childRon, childShare, dealerRon, dealerShare }: SanmaAmounts,
+  ): void {
+    expect(
+      ronPayment(basicPoints, 'south', { rule: 'sanma' }).ron?.amount,
+    ).toBe(childRon);
+    expect(ronPayment(basicPoints, 'east', { rule: 'sanma' }).ron?.amount).toBe(
+      dealerRon,
+    );
+
+    // A child winner: the dealer pays double base, the other child single base.
+    const childTsumo = tsumoPayment(basicPoints, 'south', { rule: 'sanma' });
+    expect(childTsumo.tsumo).toEqual({
+      fromDealer: dealerShare,
+      fromEachNonDealer: childShare,
+    });
+    expect(childTsumo.fromPlayers).toBe(dealerShare + childShare);
+    expect(childTsumo.totalReceipt).toBe(childTsumo.fromPlayers);
+
+    // A dealer winner: both children pay the dealer amount, nobody pays as dealer.
+    const dealerTsumo = tsumoPayment(basicPoints, 'east', { rule: 'sanma' });
+    expect(dealerTsumo.tsumo).toEqual({
+      fromDealer: 0,
+      fromEachNonDealer: dealerShare,
+    });
+    expect(dealerTsumo.fromPlayers).toBe(2 * dealerShare);
+  }
+
+  it('pays the published per-payer amounts at 20-70 fu', () => {
+    let checked = 0;
+    for (const { cells, fu } of FU_ROWS) {
+      for (const [han, childRon, dealerRon, dealerShare, childShare] of cells) {
+        expectSanmaAmounts(basicPointsFor(han, fu, 0), {
+          childRon,
+          childShare,
+          dealerRon,
+          dealerShare,
+        });
+        checked++;
+      }
+    }
+    expect(checked).toBe(26);
+  });
+
+  it('keeps the 満貫 tiers per payer and sums two payers', () => {
+    let checked = 0;
+    for (const [
+      basicPoints,
+      childRon,
+      dealerRon,
+      dealerShare,
+      childShare,
+    ] of TIER_CELLS) {
+      expectSanmaAmounts(basicPoints, {
+        childRon,
+        childShare,
+        dealerRon,
+        dealerShare,
+      });
+      checked++;
+    }
+    expect(checked).toBe(5);
+  });
+
+  /**
+   * 三麻 honba is 200 to the discarder and 100 to each tsumo payer. kobalab's
+   * rule table is 四麻 only (300 either way), so this follows the 三麻 score
+   * tables instead and is recorded deliberately.
+   */
+  it('charges 三麻 honba 200 to the discarder and 100 to each tsumo payer', () => {
+    // 30 fu 3 han pays 3900 ron and 1000/2000 tsumo without honba.
+    const basicPoints = basicPointsFor(3, 30, 0);
+    expect(
+      ronPayment(basicPoints, 'south', { honba: 2, rule: 'sanma' }).ron?.amount,
+    ).toBe(4300);
+    expect(
+      tsumoPayment(basicPoints, 'south', { honba: 2, rule: 'sanma' }).tsumo,
+    ).toEqual({ fromDealer: 2200, fromEachNonDealer: 1200 });
+  });
+});
+
 describe('honbaBonus', () => {
   it('charges the whole ron surcharge to the discarder', () => {
     expect(honbaBonus('yonma', 'ron', 2)).toBe(600);
