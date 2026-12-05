@@ -44,7 +44,7 @@ export const zh: Messages = {
     `当前 ${String(current)}/${String(total)} 人，马点与预计要等满桌后才会显示。`,
   cancel: '取消',
   // --- reference page ---
-  childShort: '子',
+  childShort: '闲',
   clear: '清空',
   close: '关闭',
   copyDora: '宝牌',
@@ -67,7 +67,7 @@ export const zh: Messages = {
   createSessionHint:
     '默认桌型与数值来自设置里的默认规则，可在此切换；之后仍可随时改分。',
   currentScores: '当前分数',
-  dealerShort: '亲',
+  dealerShort: '庄',
   // --- game page ---
   deleteEntryBody: (label, summary) =>
     `删除「${label}」？将同时撤回 ${summary}。`,
@@ -268,7 +268,7 @@ export const zh: Messages = {
   refSearchPlaceholder: '筛选：汉字、日文、英文',
   refSubnavAria: '参考页分区',
   refTsumoAllHint: '自摸：每家支付',
-  refTsumoSplitHint: '自摸：子家/亲家',
+  refTsumoSplitHint: '自摸：闲家/庄家（庄家支付双倍）',
   refWindPairNote: '* 连风牌（场风与自风相同）雀头按4符计。',
   refYakuClosed: '门前',
   refYakuDescription: '说明',
@@ -292,6 +292,7 @@ export const zh: Messages = {
   resultWithPot: total => `含供托合计 ${total}点`,
   returnDiffColumn: '返点差',
   returnScoreField: '返点',
+  returnScoreHint: '结算基准：返点差 = 点数 − 返点，衡量相对基准的点数盈亏。',
   returnScoreLabel: '返点',
   returnScoreRequired: '返点必须是正整数',
   riichi: '立直',
@@ -355,6 +356,7 @@ export const zh: Messages = {
   settingsRuleTitle: '默认规则',
   settingsValidateButton: '校验数据',
   shareDealer: '亲家',
+  shareDealerDouble: '×2',
   shareDiscarder: '放铳家',
   shareEach: '每家',
   shareNonDealer: '闲家',
@@ -389,6 +391,7 @@ export const zh: Messages = {
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
+  umaHint: '按最终顺位加减的点数，单位千点：15 即 +15000，满桌才结算。',
   umaIntegerRequired: '马点必须是整数',
   umaLabel: '马点',
   umaThousandField: '马点（千点）',

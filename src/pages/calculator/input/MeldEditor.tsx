@@ -46,7 +46,7 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
         >
           <select
             aria-label={t().meldCalledFrom}
-            class="min-h-8 max-w-24 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] text-[11px]"
+            class="ui-field max-w-24 text-[11px]"
             disabled={props.disabled ?? false}
             onChange={event => {
               const from = seatsFor(props.value.rule).find(

@@ -210,7 +210,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
               {t().applySessionField}
             </span>
             <select
-              class="box-border min-h-[var(--touch-target)] w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-2"
+              class="ui-field"
               onChange={event => {
                 chooseSession(event.currentTarget.value);
               }}
@@ -232,7 +232,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
               {t().applyWinnerField}
             </span>
             <select
-              class="box-border min-h-[var(--touch-target)] w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-2"
+              class="ui-field"
               disabled={selected() === undefined}
               onChange={event => {
                 const seat = seats().find(

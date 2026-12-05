@@ -1,27 +1,155 @@
-import { type JSX } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  type JSX,
+} from 'solid-js';
 
-import { LOCALE_LABELS, LOCALES, type Locale } from '../../i18n/locale';
+import { LOCALE_LABELS, LOCALES } from '../../i18n/locale';
 import { useMessages } from '../../i18n/use-messages';
 import { getSettingsStore } from '../../store/settings';
-import SegmentedControl from './SegmentedControl';
+import { cx } from './cx';
 
-/** Language of the UI; the choice is persisted with the other settings. */
+const MENU_GAP = 6;
+const VIEWPORT_MARGIN = 8;
+
+/**
+ * Language of the UI; the choice is persisted with the other settings.
+ *
+ * A popup over a native `<select>` because the platform-rendered dropdown
+ * ignores the theme tokens. The trigger keeps the languages glyph so the header
+ * does not need to spell the choice out.
+ */
 function LanguageSwitch(props: { class?: string }): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
+  const [open, setOpen] = createSignal(false);
+  let root: HTMLDivElement | undefined;
+  let trigger: HTMLButtonElement | undefined;
+  let menu: HTMLDivElement | undefined;
+
+  /**
+   * The menu is wider than the trigger and must stay on screen: anchor its right
+   * edge to the trigger, then clamp it into the viewport and flip it above the
+   * trigger when there is no room below.
+   */
+  const placeMenu = (): void => {
+    if (!trigger || !menu) {
+      return;
+    }
+    const anchor = trigger.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const maxLeft = Math.max(
+      VIEWPORT_MARGIN,
+      window.innerWidth - width - VIEWPORT_MARGIN,
+    );
+    menu.style.left = `${String(
+      Math.min(Math.max(anchor.right - width, VIEWPORT_MARGIN), maxLeft),
+    )}px`;
+    const below = anchor.bottom + MENU_GAP;
+    menu.style.top = `${String(
+      below + height <= window.innerHeight - VIEWPORT_MARGIN
+        ? below
+        : Math.max(anchor.top - height - MENU_GAP, VIEWPORT_MARGIN),
+    )}px`;
+  };
+
+  // Dismiss on any press outside the switch and on Escape; the menu is fixed to
+  // the viewport, so it has to follow the trigger while the page scrolls.
+  const onPointerDown = (event: PointerEvent): void => {
+    if (event.target instanceof Node && root?.contains(event.target) !== true) {
+      setOpen(false);
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      setOpen(false);
+    }
+  };
+
+  createEffect(() => {
+    if (!open()) {
+      return;
+    }
+    placeMenu();
+    window.addEventListener('resize', placeMenu);
+    window.addEventListener('scroll', placeMenu, true);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    onCleanup(() => {
+      window.removeEventListener('resize', placeMenu);
+      window.removeEventListener('scroll', placeMenu, true);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    });
+  });
+
+  const choose = (locale: (typeof LOCALES)[number]): void => {
+    settings.setLocale(locale);
+    setOpen(false);
+  };
+
   return (
-    <SegmentedControl<Locale>
-      class={props.class}
-      label={t().localeSwitchLabel}
-      onChange={locale => {
-        settings.setLocale(locale);
+    <div
+      class={cx('inline-flex w-fit', props.class)}
+      ref={node => {
+        root = node;
       }}
-      options={LOCALES.map(locale => ({
-        label: LOCALE_LABELS[locale],
-        value: locale,
-      }))}
-      value={settings.value().locale}
-    />
+    >
+      <button
+        aria-expanded={open()}
+        aria-label={t().localeSwitchLabel}
+        class="ui-lang-trigger"
+        onClick={() => {
+          setOpen(value => !value);
+        }}
+        ref={node => {
+          trigger = node;
+        }}
+        type="button"
+      >
+        <span aria-hidden="true" class="i-lucide-languages h-4 w-4" />
+        <span>{LOCALE_LABELS[settings.value().locale]}</span>
+        <span
+          aria-hidden="true"
+          class={cx(
+            'i-lucide-chevron-down h-3.5 w-3.5 transition-transform',
+            open() ? 'rotate-180' : undefined,
+          )}
+        />
+      </button>
+      <Show when={open()}>
+        <div
+          aria-label={t().localeSwitchLabel}
+          class="ui-lang-menu"
+          ref={node => {
+            menu = node;
+          }}
+          role="group"
+        >
+          <For each={LOCALES}>
+            {locale => (
+              <button
+                aria-pressed={settings.value().locale === locale}
+                class="ui-lang-option"
+                onClick={() => {
+                  choose(locale);
+                }}
+                type="button"
+              >
+                <span>{LOCALE_LABELS[locale]}</span>
+                <Show when={settings.value().locale === locale}>
+                  <span aria-hidden="true" class="i-lucide-check h-4 w-4" />
+                </Show>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
   );
 }
 

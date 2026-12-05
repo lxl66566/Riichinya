@@ -9,6 +9,7 @@ import {
   expectCentered,
   expectNoPageErrors,
   fillField,
+  runInOrder,
   seedSessions,
   standingsRow,
   watchPageErrors,
@@ -37,6 +38,50 @@ function freshRows(
     ];
   });
 }
+
+test('selecting text inside a dialog keeps it open', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: /^新建(对局)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+  await expect(dialog).toBeVisible();
+
+  // A quick drag from the title into a field crosses the dialog's direct
+  // children, so the trailing click targets the dialog itself; it must not
+  // read as a backdrop press.
+  const titleBox = await dialog
+    .getByRole('heading', { name: '新建对局' })
+    .boundingBox();
+  const fieldBox = await dialog.getByLabel('对局名称').boundingBox();
+  if (titleBox === null || fieldBox === null) {
+    throw new Error('dialog boxes not measurable');
+  }
+  await page.mouse.move(titleBox.x + 8, titleBox.y + titleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(fieldBox.x + 40, fieldBox.y + fieldBox.height / 2, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+
+  // A press on the backdrop dragged into the dialog is a changed mind too.
+  const fieldBox2 = await dialog.getByLabel('对局名称').boundingBox();
+  if (fieldBox2 === null) {
+    throw new Error('dialog boxes not measurable');
+  }
+  await page.mouse.move(10, 10);
+  await page.mouse.down();
+  await page.mouse.move(fieldBox2.x + 40, fieldBox2.y + fieldBox2.height / 2, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+
+  // A press and release that both sit on the backdrop closes.
+  await page.mouse.click(10, 10);
+  await expect(dialog).toBeHidden();
+  expectNoPageErrors(errors);
+});
 
 test('records a 四麻 hand, corrects a total and persists it', async ({
   page,
@@ -164,6 +209,7 @@ test('renders the whole app in Japanese after the switch', async ({ page }) => {
     .click();
 
   // The header switch is the only one a desktop viewport renders.
+  await page.getByRole('button', { name: '语言' }).click();
   await page
     .getByRole('group', { name: '语言' })
     .getByRole('button', { name: '日本語' })
@@ -377,12 +423,48 @@ test('create dialog follows the default rule from settings', async ({
   ).toHaveAttribute('aria-pressed', 'true');
   // 三麻 preset: 35000 start and return score, uma 15/0/-15.
   await expect(dialog.getByLabel('起手分数')).toHaveValue('35000');
-  await expect(dialog.getByLabel('返点')).toHaveValue('35000');
+  await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('35000');
   await expect(dialog.getByLabel('1位')).toHaveValue('15');
   await expect(dialog.getByLabel('2位')).toHaveValue('0');
   await expect(dialog.getByLabel('3位')).toHaveValue('-15');
   await expect(dialog.getByLabel('玩家 3')).toBeVisible();
   await expect(dialog.getByLabel('玩家 4')).toBeHidden();
+
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('field hints reveal explanations outside the scrolling form', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: '新建对局' }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+
+  const hints = [
+    { marker: /结算基准/, panel: /返点差 = 点数 − 返点/ },
+    { marker: /按最终顺位加减/, panel: /15 即 \+15000/ },
+  ];
+  await runInOrder(
+    hints.map(hint => async () => {
+      const trigger = dialog.getByRole('button', { name: hint.marker });
+      const panel = dialog.getByText(hint.panel);
+      await expect(panel).toBeHidden();
+      await trigger.hover();
+      await expect(panel).toBeVisible();
+      // A full viewport ratio fails once the scrolling form clips the panel.
+      await expect(panel).toBeInViewport({ ratio: 1 });
+      await page.mouse.move(0, 0);
+      await expect(panel).toBeHidden();
+    }),
+  );
+
+  // Keyboard focus reveals the same panel, so the marker is not hover-only.
+  await dialog.getByRole('button', { name: /结算基准/ }).focus();
+  await expect(dialog.getByText(/返点差 = 点数 − 返点/)).toBeVisible();
 
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();

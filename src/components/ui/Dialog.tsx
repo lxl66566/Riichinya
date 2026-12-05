@@ -16,6 +16,7 @@ export interface DialogProps {
 function Dialog(props: DialogProps): JSX.Element {
   const titleId = createUniqueId();
   let element: HTMLDialogElement | undefined;
+  let pressedOnBackdrop = false;
 
   createEffect(() => {
     const dialog = element;
@@ -31,6 +32,18 @@ function Dialog(props: DialogProps): JSX.Element {
     }
   });
 
+  /** True when the pointer sits on the backdrop, outside the dialog box. */
+  const onBackdrop = (event: PointerEvent): boolean => {
+    const box = element?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      (event.clientX < box.left ||
+        event.clientX > box.right ||
+        event.clientY < box.top ||
+        event.clientY > box.bottom)
+    );
+  };
+
   return (
     <dialog
       aria-labelledby={titleId}
@@ -40,16 +53,23 @@ function Dialog(props: DialogProps): JSX.Element {
         event.preventDefault();
         props.onClose();
       }}
-      onClick={event => {
-        // A backdrop click targets the dialog element instead of its content.
-        if (event.target === element) {
-          props.onClose();
-        }
-      }}
       onClose={() => {
         if (props.open) {
           props.onClose();
         }
+      }}
+      onPointerDown={event => {
+        pressedOnBackdrop = onBackdrop(event);
+      }}
+      onPointerUp={event => {
+        // A selection drag between the dialog's children ends with a click
+        // whose target is the dialog itself, and a press on the padding also
+        // targets the dialog; only a press and release that both sit on the
+        // backdrop counts as a backdrop click.
+        if (pressedOnBackdrop && onBackdrop(event)) {
+          props.onClose();
+        }
+        pressedOnBackdrop = false;
       }}
       ref={node => {
         element = node;

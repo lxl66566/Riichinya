@@ -1,4 +1,4 @@
-/** Collapsible fu rows with the raw and rounded total. */
+/** Fu rows with the raw and rounded total, expanded by default. */
 import { For, Show, type JSX } from 'solid-js';
 
 import type { ScoreInterpretation, WinMethod } from '../../../core/types';
@@ -22,21 +22,28 @@ function FuBreakdown(props: FuBreakdownProps): JSX.Element {
     );
 
   return (
-    <details class="border-t border-[var(--surface-sunken)] pt-3">
-      <summary class="flex cursor-pointer items-baseline justify-between gap-2 text-sm font-bold">
-        <span>{t().fuBreakdownTitle}</span>
-        <span class="calc-section-hint">
-          {String(props.interpretation.fu)}
-          {t().fuColumn}
+    <details
+      class="calc-disclosure border-t border-[var(--surface-sunken)] pt-3"
+      open
+    >
+      <summary class="calc-section-head cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <span class="calc-section-title">{t().fuBreakdownTitle}</span>
+        <span class="flex items-baseline gap-1.5">
+          <span class="calc-section-hint">
+            {String(props.interpretation.fu)}
+            {t().fuColumn}
+          </span>
+          <span
+            aria-hidden="true"
+            class="calc-disclosure-icon i-lucide-chevron-down h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
+          />
         </span>
       </summary>
       <table class="calc-fu-table">
         <thead>
           <tr>
             <th scope="col">{t().fuItemColumn}</th>
-            <th class="text-right" scope="col">
-              {t().fuColumn}
-            </th>
+            <th scope="col">{t().fuColumn}</th>
           </tr>
         </thead>
         <tbody>
@@ -46,7 +53,7 @@ function FuBreakdown(props: FuBreakdownProps): JSX.Element {
             {entry => (
               <tr>
                 <td>{entry.label}</td>
-                <td class="text-right">{entry.value}</td>
+                <td>{entry.value}</td>
               </tr>
             )}
           </For>
@@ -54,7 +61,7 @@ function FuBreakdown(props: FuBreakdownProps): JSX.Element {
         <tfoot>
           <tr>
             <th scope="row">{t().fuTotal}</th>
-            <td class="text-right">
+            <td>
               {props.interpretation.rawFu === props.interpretation.fu
                 ? `${String(props.interpretation.fu)}${t().fuColumn}`
                 : `${String(props.interpretation.rawFu)} → ${String(props.interpretation.fu)}${t().fuColumn}`}

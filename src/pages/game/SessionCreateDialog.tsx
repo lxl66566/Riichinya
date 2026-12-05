@@ -9,6 +9,7 @@ import {
 
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
+import Hint from '../../components/ui/Hint';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
@@ -176,13 +177,17 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
             value={startScore()}
           />
           <PointsField
+            hint={t().returnScoreHint}
             label={t().returnScoreField}
             onChange={setReturnScore}
             value={returnScore()}
           />
         </div>
         <div class="game-field">
-          <span class="game-field-label">{t().umaThousandField}</span>
+          <span class="game-field-label">
+            {t().umaThousandField}
+            <Hint text={t().umaHint} />
+          </span>
           <div class="game-field-row">
             <Index each={umaTexts().slice(0, playerCount())}>
               {(uma, rank) => (

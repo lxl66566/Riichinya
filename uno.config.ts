@@ -1,4 +1,5 @@
 import { presetWind4, type Theme } from '@unocss/preset-wind4';
+import { presetIcons } from 'unocss';
 import { defineConfig, type UserConfig } from 'unocss';
 
 /**
@@ -11,7 +12,7 @@ const shortcuts: Record<string, string> = {
   'calc-card':
     'flex flex-col gap-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 shadow-[var(--shadow-sm)]',
   'calc-fu-table':
-    'mt-2 w-full border-collapse text-[13px] tabular-nums [&_td]:border-b [&_td]:border-[var(--surface-sunken)] [&_td]:px-2 [&_td]:py-[5px] [&_tfoot_td]:border-b-0 [&_tfoot_td]:pt-2 [&_tfoot_td]:font-bold [&_tfoot_th]:border-b-0 [&_tfoot_th]:pt-2 [&_tfoot_th]:font-bold [&_th]:border-b [&_th]:border-[var(--surface-sunken)] [&_th]:px-2 [&_th]:py-[5px] [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-[var(--text-muted)]',
+    'mt-2 w-full border-collapse text-[13px] tabular-nums [&_td]:border-b [&_td]:border-[var(--surface-sunken)] [&_td]:px-2 [&_td]:py-[5px] [&_td:last-child]:text-right [&_tfoot_td]:border-b-0 [&_tfoot_td]:pt-2 [&_tfoot_td]:font-bold [&_tfoot_th]:border-b-0 [&_tfoot_th]:pt-2 [&_tfoot_th]:font-bold [&_th]:border-b [&_th]:border-[var(--surface-sunken)] [&_th]:px-2 [&_th]:py-[5px] [&_th]:text-left [&_th:last-child]:text-right [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-[var(--text-muted)]',
   'calc-section':
     'flex flex-col gap-2 border-t border-[var(--surface-sunken)] pt-3',
   'calc-section-head':
@@ -36,13 +37,12 @@ const shortcuts: Record<string, string> = {
   'game-chip--neutral': 'bg-[var(--surface-sunken)] text-[var(--text-muted)]',
   'game-chip--positive': 'bg-[var(--success-soft)] text-[var(--success)]',
   'game-field': 'flex flex-col gap-1.5 min-w-0',
-  'game-field-label': 'text-[13px] text-[var(--text-muted)]',
+  'game-field-label':
+    'flex items-center gap-1 text-[13px] text-[var(--text-muted)]',
   'game-field-row': 'grid grid-cols-2 gap-x-3 gap-y-2',
   'game-form': 'flex flex-col gap-3.5 max-h-[62dvh] overflow-y-auto',
   'game-form-error': 'text-[13px] text-[var(--danger)]',
   'game-form-hint': 'text-xs text-[var(--text-muted)]',
-  'game-input':
-    'box-border w-full min-h-[var(--touch-target)] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-2 tabular-nums',
   'game-row--first': '[&>td]:bg-[var(--accent-soft)]',
   'game-row--last': '[&>td]:text-[var(--text-muted)]',
   'game-section': 'flex flex-col gap-2.5',
@@ -54,6 +54,14 @@ const shortcuts: Record<string, string> = {
   /* reference */
   'ref-table':
     'w-full border-collapse text-center text-xs tabular-nums text-[var(--text)] min-[640px]:text-sm [&_td]:border [&_td]:border-[var(--border)] [&_td]:px-0.5 [&_td]:py-1 [&_th]:border [&_th]:border-[var(--border)] [&_th]:px-0.5 [&_th]:py-1 [&_thead_th]:bg-[var(--surface-sunken)] [&_thead_th]:font-semibold',
+  /* ui */
+  /* Single-line field; parents stretch it, so no width utility here. */
+  'ui-field':
+    'box-border h-[var(--field-h)] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5',
+  'ui-hint-marker':
+    'inline-flex size-[15px] shrink-0 cursor-help items-center justify-center rounded-full border border-[var(--border-strong)] bg-transparent p-0 text-[10px] leading-none text-[var(--text-muted)]',
+  'ui-hint-panel':
+    'pointer-events-none fixed z-50 w-max max-w-[16rem] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 py-1.5 text-left text-xs shadow-[var(--shadow-md)]',
 };
 
 const config: UserConfig<Theme> = defineConfig({
@@ -88,7 +96,7 @@ button:enabled {
 `,
     },
   ],
-  presets: [presetWind4()],
+  presets: [presetWind4(), presetIcons()],
   shortcuts,
 });
 

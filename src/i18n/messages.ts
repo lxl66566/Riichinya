@@ -280,6 +280,7 @@ export interface Messages {
   resultWithPot: (total: string) => string;
   returnDiffColumn: string;
   returnScoreField: string;
+  returnScoreHint: string;
   returnScoreLabel: string;
   returnScoreRequired: string;
   riichi: string;
@@ -344,6 +345,7 @@ export interface Messages {
   settingsRuleTitle: string;
   settingsValidateButton: string;
   shareDealer: string;
+  shareDealerDouble: string;
   shareDiscarder: string;
   shareEach: string;
   shareNonDealer: string;
@@ -377,6 +379,7 @@ export interface Messages {
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;
+  umaHint: string;
   umaIntegerRequired: string;
   umaLabel: string;
   umaThousandField: string;

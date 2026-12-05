@@ -30,7 +30,7 @@ function App(): JSX.Element {
   return (
     <div class="app-shell flex min-h-dvh flex-col">
       <header class="app-header sticky top-0 z-10 hidden h-[var(--header-h)] border-b border-[var(--border)] bg-[var(--surface-raised)] min-[720px]:block">
-        <div class="mx-auto flex w-full max-w-[var(--shell-max-w)] items-center gap-6 px-4">
+        <div class="mx-auto flex h-full w-full max-w-[var(--shell-max-w)] items-center gap-6 px-4">
           <h1 class="text-[17px] font-bold tracking-[0.02em] whitespace-nowrap">
             {t().appTitle}
           </h1>
@@ -94,8 +94,6 @@ function App(): JSX.Element {
             )}
           </For>
         </div>
-        {/* The desktop header is hidden on phones, so the bar carries the switch. */}
-        <LanguageSwitch class="app-tabbar-lang" />
       </nav>
     </div>
   );

@@ -301,52 +301,53 @@ function GamePage(): JSX.Element {
             </div>
 
             <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 shadow-[var(--shadow-sm)]">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+              <div>
+                <div class="flex items-center gap-1">
                   <h2 class="text-base font-bold">{session().name}</h2>
-                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--text-muted)] tabular-nums">
-                    <Badge tone="neutral">{t().ruleName(session().rule)}</Badge>
-                    <span>
-                      {session().players.length}/
-                      {t().playerCount(RULE_PLAYER_COUNT[session().rule])}
-                    </span>
-                    <span>
-                      {t().startScoreLabel} {formatPoints(session().startScore)}
-                    </span>
-                    <span>
-                      {t().returnScoreLabel}{' '}
-                      {formatPoints(session().returnScore)}
-                    </span>
-                    <span>
-                      {t().riichiSticks} {potText(session())}
-                    </span>
-                    <span>
-                      {t().umaLabel}{' '}
-                      {session()
-                        .uma.map(value => signedPoints(value * 1000))
-                        .join(' / ')}
-                    </span>
-                  </div>
-                </div>
-                <div class="game-actions">
                   <Button
+                    ariaLabel={t().rename}
+                    class="game-icon-button"
                     onClick={() => {
                       setDialog({ kind: 'renameSession' });
                     }}
                     size="sm"
                     variant="ghost"
                   >
-                    {t().rename}
+                    <span aria-hidden="true" class="i-lucide-pencil h-4 w-4" />
                   </Button>
                   <Button
+                    ariaLabel={t().remove}
+                    class="game-icon-button"
                     onClick={() => {
                       setDialog({ kind: 'deleteSession' });
                     }}
                     size="sm"
                     variant="ghost"
                   >
-                    {t().remove}
+                    <span aria-hidden="true" class="i-lucide-trash-2 h-4 w-4" />
                   </Button>
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--text-muted)] tabular-nums">
+                  <Badge tone="neutral">{t().ruleName(session().rule)}</Badge>
+                  <span>
+                    {session().players.length}/
+                    {t().playerCount(RULE_PLAYER_COUNT[session().rule])}
+                  </span>
+                  <span>
+                    {t().startScoreLabel} {formatPoints(session().startScore)}
+                  </span>
+                  <span>
+                    {t().returnScoreLabel} {formatPoints(session().returnScore)}
+                  </span>
+                  <span>
+                    {t().riichiSticks} {potText(session())}
+                  </span>
+                  <span>
+                    {t().umaLabel}{' '}
+                    {session()
+                      .uma.map(value => signedPoints(value * 1000))
+                      .join(' / ')}
+                  </span>
                 </div>
               </div>
             </section>

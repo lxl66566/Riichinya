@@ -56,21 +56,19 @@ async function enterHand(page: Page, keys: string): Promise<void> {
   await expect(resultPanel(page)).toContainText('和了结果');
 }
 
-/** Opens a collapsed `<details>` in the result rail and returns its body. */
-async function expandFu(page: Page): Promise<Locator> {
-  const result = resultPanel(page);
-  await result.getByText('符明细').click();
-  return result.getByRole('table');
-}
-
-/** Fu rows of the expanded breakdown as [项目, 符] pairs, in engine order. */
+/** Fu rows of the breakdown as [项目, 符] pairs, in engine order. */
 async function fuRows(page: Page): Promise<string[][]> {
-  const fu = await expandFu(page);
+  const fu = fuTable(page);
   return fu.evaluate(table =>
     [...table.querySelectorAll('tbody tr')].map(row =>
       [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()),
     ),
   );
+}
+
+/** Fu breakdown table, expanded by default in the result rail. */
+function fuTable(page: Page): Locator {
+  return resultPanel(page).getByRole('table');
 }
 
 function resultPanel(page: Page): Locator {
@@ -131,9 +129,15 @@ test('scores a pinfu tsumo with yaku and fu rows', async ({ page }) => {
   await expect(yaku).toContainText('合计 2 翻');
   await expect(result.getByRole('group', { name: /高点法/ })).toHaveCount(0);
 
-  const fu = await expandFu(page);
+  const fu = fuTable(page);
   await expect(fu.getByRole('row', { name: /副底/ })).toContainText('+20');
   await expect(fu.getByRole('row', { name: /合计/ })).toContainText('20符');
+
+  // The breakdown starts expanded and collapses from its header.
+  await result.getByText('符明细').click();
+  await expect(fu).toBeHidden();
+  await result.getByText('符明细').click();
+  await expect(fu).toBeVisible();
 
   expectNoPageErrors(errors);
 });
@@ -154,7 +158,7 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   await expect(yaku).toContainText('役 1 翻 · 合计 1 翻');
   await expect(yaku).toContainText('立直');
 
-  const fu = await expandFu(page);
+  const fu = fuTable(page);
   await expect(fu.getByRole('row', { name: /副底/ })).toContainText('+20');
   await expect(fu.getByRole('row', { name: /役牌雀头/ })).toContainText('+2');
   await expect(fu.getByRole('row', { name: /单骑待/ })).toContainText('+2');
@@ -251,13 +255,21 @@ test('updates yaku names after a live language switch', async ({ page }) => {
 
   // The header switch keeps the calculator mounted, so the yaku badges must
   // re-render without a remount.
-  await page.getByRole('button', { name: '日本語' }).click();
+  await page.getByRole('button', { name: '语言' }).click();
+  await page
+    .getByRole('group', { name: '语言' })
+    .getByRole('button', { name: '日本語' })
+    .click();
   const jaYaku = page.getByRole('region', { name: '役とドラ' });
   await expect(jaYaku).toContainText('門前清自摸和');
   await expect(jaYaku).not.toContainText('门前清自摸和');
 
   // Back to Chinese for the steps after this spec within the same flow.
-  await page.getByRole('button', { name: '中文' }).click();
+  await page.getByRole('button', { name: '言語' }).click();
+  await page
+    .getByRole('group', { name: '言語' })
+    .getByRole('button', { name: '中文' })
+    .click();
   await expect(zhYaku).toContainText('门前清自摸和');
 
   expectNoPageErrors(errors);

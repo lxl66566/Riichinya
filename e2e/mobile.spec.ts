@@ -43,8 +43,8 @@ test('reference keeps its panels reachable at 360px', async ({ page }) => {
   ).toBeHidden();
 
   await page.getByRole('button', { name: '点数表' }).click();
-  await page.getByRole('button', { name: '亲' }).click();
-  await expect(page.getByRole('button', { name: '亲' })).toHaveAttribute(
+  await page.getByRole('button', { name: '庄' }).click();
+  await expect(page.getByRole('button', { name: '庄' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -90,27 +90,15 @@ test('game records a hand with the card layout', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
-test('language switch renders in the tab bar at 360px', async ({ page }) => {
-  const errors = watchPageErrors(page);
-  await page.goto('./#/game');
-  await expectTabBar(page);
-
-  // The header switch is hidden on phones; the bar carries its own.
-  const lang = page.getByRole('group', { name: '语言' });
-  await expect(lang).toBeVisible();
-  await lang.getByRole('button', { name: '日本語' }).click();
-  await expect(page.getByRole('heading', { name: '対局記録' })).toBeVisible();
-
-  await expectNoHorizontalOverflow(page);
-  expectNoPageErrors(errors);
-});
-
 test('calculator scores a hand at 360px', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
 
   await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
   await expectTabBar(page);
+
+  // The shortcut sheet is a desktop affordance; phones have no shortcut keys.
+  await expect(page.getByRole('button', { name: '? 快捷键' })).toBeHidden();
 
   // 123p 567p 234s 789m + 東 pair with 立直: 40符1翻 child ron 1300.
   await page.keyboard.type('123p567p234s789m11z');
@@ -131,8 +119,8 @@ test('calculator scores a hand at 360px', async ({ page }) => {
     '立直',
   );
 
-  // The fu table is the widest block in the result card.
-  await result.getByText('符明细').click();
+  // The fu table is the widest block in the result card, expanded by default.
+  await expect(result.getByRole('table')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);
 });

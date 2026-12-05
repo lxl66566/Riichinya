@@ -105,6 +105,13 @@ function ResultCard(props: ResultCardProps): JSX.Element {
             <li class="inline-flex items-baseline gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-sunken)] px-2 py-[3px] text-xs tabular-nums">
               <span class="text-[var(--text-muted)]">{shareLabel(share)}</span>
               <span class="font-bold">{formatPoints(share.amount)}</span>
+              {/* The dealer pays double on a non-dealer tsumo, so flag the
+                  share instead of leaving the asymmetry unexplained. */}
+              <Show when={share.kind === 'dealer'}>
+                <span class="text-[var(--text-muted)]">
+                  {t().shareDealerDouble}
+                </span>
+              </Show>
             </li>
           )}
         </For>

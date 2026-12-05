@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@iconify-json/lucide": "^1.2.164",
     "@lxl66566/eslint-plugin-import-purity": "^0.1.0",
     "@playwright/test": "1.65.0",
     "@types/node": "^26.6.11",

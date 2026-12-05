@@ -65,17 +65,19 @@
 
   /* Compact controls on mouse/trackpad; touch devices keep the 44px target. */
   --touch-target: 36px;
+  /* Height of a single-line form field. */
+  --field-h: 32px;
   --shell-max-w: 1024px;
   --header-h: 56px;
-  /* Route row plus the compact language switch rendered inside the tab bar;
-     sized for the 44px touch targets of a coarse pointer. */
-  --tabbar-h: 104px;
+  /* Sized for the 44px touch targets of a coarse pointer. */
+  --tabbar-h: 60px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (pointer: coarse) {
   :root {
     --touch-target: 44px;
+    --field-h: var(--touch-target);
   }
 }
 
@@ -148,6 +150,14 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Fields span the full width of scrolling forms, so an outward ring would be
+   clipped on its left and right edges; draw it inside the border instead. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

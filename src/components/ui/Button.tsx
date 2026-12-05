@@ -3,6 +3,8 @@ import { type JSX } from 'solid-js';
 import { cx } from './cx';
 
 export interface ButtonProps {
+  /** Accessible name; required when the button holds an icon only. */
+  ariaLabel?: string;
   children?: JSX.Element;
   class?: string;
   disabled?: boolean;
@@ -22,6 +24,7 @@ export type ButtonVariant = 'danger' | 'ghost' | 'primary';
 function Button(props: ButtonProps): JSX.Element {
   return (
     <button
+      aria-label={props.ariaLabel}
       class={cx(
         'ui-button',
         `ui-button--${props.variant ?? 'primary'}`,

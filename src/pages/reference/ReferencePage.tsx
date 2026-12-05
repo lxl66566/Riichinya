@@ -285,9 +285,8 @@ function ReferencePage(): JSX.Element {
                         </th>
                       </Show>
                       <td>
-                        {rule.label}
-                        <span class="text-xs text-[var(--text-muted)]">
-                          {' '}
+                        <span class="inline-block">{rule.label}</span>
+                        <span class="block text-xs text-[var(--text-muted)]">
                           {rule.term}
                         </span>
                       </td>
@@ -314,7 +313,7 @@ function ReferencePage(): JSX.Element {
         <div class="ref-search-row flex items-center gap-2 pt-2">
           <input
             aria-label={t().refSearchAria}
-            class="min-h-[var(--touch-target)] flex-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2.5 text-sm text-[var(--text)]"
+            class="ui-field flex-1 text-sm"
             onInput={event => {
               setQuery(event.currentTarget.value);
             }}

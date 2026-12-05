@@ -75,7 +75,7 @@ test('print sheet keeps every panel and drops the shell', async ({ page }) => {
   await page.emulateMedia({ media: 'print' });
 
   // The caption replaces the interactive filters on paper.
-  await expect(page.getByText('点数表（子・荣和）')).toBeVisible();
+  await expect(page.getByText('点数表（闲・荣和）')).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: '参考页分区' }),
   ).toBeHidden();

@@ -69,8 +69,8 @@ test('renders every panel and keeps the known score cells', async ({
   expect((await scoreRow(page, 30))[3]).toBe('3900');
   expect((await scoreRow(page, 40))[4]).toBe('8000');
 
-  await page.getByRole('button', { name: '亲' }).click();
-  await expect(page.getByRole('button', { name: '亲' })).toHaveAttribute(
+  await page.getByRole('button', { name: '庄' }).click();
+  await expect(page.getByRole('button', { name: '庄' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -80,7 +80,7 @@ test('renders every panel and keeps the known score cells', async ({
   // 親ツモ pays one amount per payer, 子ツモ splits dealer and non-dealer shares.
   await page.getByRole('button', { name: '自摸' }).click();
   expect((await scoreRow(page, 30))[3]).toBe('2000');
-  await page.getByRole('button', { name: '子' }).click();
+  await page.getByRole('button', { name: '闲' }).click();
   expect((await scoreRow(page, 30))[3]).toBe('1000/2000');
 
   expectNoPageErrors(errors);

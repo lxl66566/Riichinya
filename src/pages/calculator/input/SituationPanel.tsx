@@ -156,7 +156,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
             {t().discarder}
             <select
               aria-label={t().discarder}
-              class="min-h-[var(--touch-target)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-xs"
+              class="ui-field text-xs"
               disabled={props.disabled ?? false}
               onChange={event => {
                 const from = discarders().find(

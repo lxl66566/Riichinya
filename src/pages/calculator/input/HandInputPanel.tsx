@@ -118,7 +118,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           value={props.value.rule}
         />
         <Button
-          class="ml-auto"
+          class="ui-button--desktop-only ml-auto"
           onClick={() => {
             shortcuts.openHelp();
           }}

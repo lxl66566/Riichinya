@@ -147,9 +147,9 @@ function SettingsPage(): JSX.Element {
       <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
         <h2 class="text-[15px] font-bold">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
-        <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
+        {/* <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
           {t().settingsLanguageHint}
-        </p>
+        </p> */}
       </section>
 
       <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
