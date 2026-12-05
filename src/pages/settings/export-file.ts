@@ -30,7 +30,7 @@ export function downloadTextFile(fileName: string, text: string): void {
 
 /** Download name of a backup file. */
 export function exportFileName(now: number = Date.now()): string {
-  return `mahjong-calc-${localStamp(new Date(now))}.json`;
+  return `riichinya-${localStamp(new Date(now))}.json`;
 }
 
 /** Local `YYYYMMDD-HHmmss` stamp, matching what the user sees on the clock. */

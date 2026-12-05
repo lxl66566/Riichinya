@@ -15,14 +15,14 @@ interface ShellRoute {
 }
 
 const ROUTES: readonly ShellRoute[] = [
-  { hash: '#/game', label: '对局记分', title: '对局记分 · 麻将算点器' },
+  { hash: '#/game', label: '对局记分', title: '对局记分 · Riichinya' },
   {
     hash: '#/reference',
     label: '役种与点数表',
-    title: '役种与点数表 · 麻将算点器',
+    title: '役种与点数表 · Riichinya',
   },
-  { hash: '#/settings', label: '设置', title: '设置 · 麻将算点器' },
-  { hash: '#/calculator', label: '点数计算', title: '麻将算点器' },
+  { hash: '#/settings', label: '设置', title: '设置 · Riichinya' },
+  { hash: '#/calculator', label: '点数计算', title: 'Riichinya' },
 ];
 
 /** Follows one shell nav entry and checks the route it produced. */
@@ -45,10 +45,10 @@ test('app shell renders', async ({ page }) => {
   // `./` resolves against the base URL, which already carries the vite base path.
   await page.goto('./');
 
-  await expect(page).toHaveTitle('麻将算点器');
-  // The shell and the page both render an h1, so the shell one is picked by name.
+  await expect(page).toHaveTitle('Riichinya');
+  // The shell header carries the app title; calculator bodies have no page h1.
   await expect(
-    page.getByRole('heading', { level: 1, name: '麻将算点器' }),
+    page.getByRole('heading', { level: 1, name: 'Riichinya' }),
   ).toBeVisible();
   await expect(page.getByRole('navigation', { name: NAV_LABEL })).toBeVisible();
   await expect(page.locator('#root')).not.toBeEmpty();
@@ -65,4 +65,35 @@ test('nav links switch routes and titles', async ({ page }) => {
   await runInOrder(ROUTES.map(route => () => visit(page, route, nav)));
 
   expectNoPageErrors(errors);
+});
+
+test('settings links to the repository', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/settings');
+
+  await expect(page.getByRole('link', { name: /GitHub 仓库/ })).toHaveAttribute(
+    'href',
+    'https://github.com/lxl66566/Riichinya',
+  );
+
+  expectNoPageErrors(errors);
+});
+
+test('built asset URLs stay relative', async ({ page }) => {
+  await page.goto('./');
+
+  const urls = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLScriptElement>('script[src]'),
+      ...document.querySelectorAll<HTMLLinkElement>('link[href]'),
+    ].map(
+      element =>
+        element.getAttribute('src') ?? element.getAttribute('href') ?? '',
+    ),
+  );
+
+  // Absolute paths would pin the build to the site root; relative ones survive
+  // a mount under any `/<repo>/` prefix.
+  expect(urls.length).toBeGreaterThan(0);
+  expect(urls.filter(url => url.startsWith('/'))).toEqual([]);
 });

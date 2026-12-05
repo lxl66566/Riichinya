@@ -389,7 +389,7 @@ describe('stored sessions', () => {
     const storage = new FakeStorage();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     storage.setItem(
-      `mahjong-calc:${SESSIONS_STORAGE_NAME}:v1`,
+      `riichinya:${SESSIONS_STORAGE_NAME}:v1`,
       JSON.stringify({ data: [{ id: 1 }], version: 1 }),
     );
 
@@ -486,7 +486,7 @@ describe('stored sessions', () => {
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toContain(dangling.id);
     expect(warn.mock.calls[0]?.[0]).toContain(
-      `mahjong-calc:${DROPPED_SESSIONS_STORAGE_NAME}:v1`,
+      `riichinya:${DROPPED_SESSIONS_STORAGE_NAME}:v1`,
     );
 
     // The dropped payload stays readable while the active list holds only valid rows.

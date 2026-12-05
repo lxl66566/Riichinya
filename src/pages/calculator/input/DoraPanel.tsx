@@ -1,4 +1,12 @@
-import { For, Show, type JSX } from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 
 import TileView from '../../../components/ui/Tile';
 import type { HandInput, Tile as TileValue } from '../../../core/types';
@@ -7,17 +15,34 @@ import {
   MAX_DORA_INDICATORS,
   type IndicatorSlot,
   akaDoraCount,
+  canSetIndicator,
   indicatorSlotTiles,
 } from './hand';
+import TilePalette from './TilePalette';
 
 export interface DoraPanelProps {
   disabled?: boolean;
   onClear: (slot: IndicatorSlot, index: number) => void;
-  onPick: (slot: IndicatorSlot, index: number) => void;
+  onSetIndicator: (slot: IndicatorSlot, index: number, tile: TileValue) => void;
   value: HandInput;
 }
 
-interface DoraRowProps extends Omit<DoraPanelProps, 'value'> {
+interface DoraPick {
+  anchor: HTMLElement;
+  append: boolean;
+  index: number;
+  slot: IndicatorSlot;
+}
+
+interface DoraRowProps {
+  disabled?: boolean;
+  onClear: (slot: IndicatorSlot, index: number) => void;
+  onOpenPicker: (
+    slot: IndicatorSlot,
+    index: number,
+    anchor: HTMLElement,
+    append: boolean,
+  ) => void;
   slot: IndicatorSlot;
   tiles: readonly TileValue[];
 }
@@ -25,10 +50,109 @@ interface DoraRowProps extends Omit<DoraPanelProps, 'value'> {
 /** 表/裏 dora indicators; 赤ドラ and 抜き北 are derived from the entered tiles. */
 function DoraPanel(props: DoraPanelProps): JSX.Element {
   const t = useMessages();
+  const [pick, setPick] = createSignal<DoraPick | null>(null);
+  let panelElement: HTMLElement | undefined;
+  let pickerElement: HTMLDivElement | undefined;
+
+  const pickerTitle = (): string => {
+    const request = pick();
+    if (request === null) {
+      return '';
+    }
+    const row = t().doraRow(request.slot);
+    return request.append ? t().doraRowAdd(row) : t().doraRowChange(row);
+  };
+  const pickable = (tile: TileValue): boolean => {
+    const request = pick();
+    return (
+      request !== null &&
+      canSetIndicator(props.value, request.slot, request.index, tile)
+    );
+  };
+  const handlePick = (tile: TileValue): void => {
+    const request = pick();
+    if (request === null) {
+      return;
+    }
+    props.onSetIndicator(request.slot, request.index, tile);
+    if (!request.append) {
+      return;
+    }
+    // Advance to the next slot so the picker can add several in one session.
+    const next = request.index + 1;
+    if (next >= MAX_DORA_INDICATORS) {
+      setPick(null);
+      return;
+    }
+    setPick({ ...request, index: next });
+  };
+  const closePicker = (): void => {
+    setPick(null);
+  };
+  const closeOnEscape = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      closePicker();
+    }
+  };
+  const closeOnOutside = (event: PointerEvent): void => {
+    const request = pick();
+    const target = event.target;
+    const trigger = target instanceof Element ? target.closest('button') : null;
+    if (
+      request === null ||
+      !(target instanceof Node) ||
+      pickerElement?.contains(target) === true ||
+      (trigger !== null && request.anchor.contains(trigger))
+    ) {
+      return;
+    }
+    closePicker();
+  };
+
+  /** Anchors the picker beside the button that opened it. */
+  const placePicker = (): void => {
+    const request = pick();
+    const panel = panelElement;
+    const box = pickerElement;
+    if (request === null || !panel || !box) {
+      return;
+    }
+    const panelRect = panel.getBoundingClientRect();
+    const anchorRect = request.anchor.getBoundingClientRect();
+    const width = box.offsetWidth;
+    const height = box.offsetHeight;
+    const left = Math.min(
+      Math.max(anchorRect.left - panelRect.left, 0),
+      Math.max(0, panel.clientWidth - width),
+    );
+    const top =
+      anchorRect.top - height - 6 >= 8
+        ? anchorRect.top - panelRect.top - height - 6
+        : anchorRect.bottom - panelRect.top + 6;
+    box.style.left = `${String(left)}px`;
+    box.style.top = `${String(top)}px`;
+  };
+
+  createEffect(placePicker);
+
+  onMount(() => {
+    window.addEventListener('resize', placePicker);
+    window.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutside);
+  });
+  onCleanup(() => {
+    window.removeEventListener('resize', placePicker);
+    window.removeEventListener('keydown', closeOnEscape);
+    document.removeEventListener('pointerdown', closeOnOutside);
+  });
+
   return (
     <section
       aria-label={t().doraPanelTitle}
-      class="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
+      class="calc-dora-panel flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
+      ref={node => {
+        panelElement = node;
+      }}
     >
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="m-0 text-sm font-semibold">{t().doraPanelTitle}</h2>
@@ -42,19 +166,59 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       </div>
       <DoraRow
         disabled={props.disabled}
-        onClear={props.onClear}
-        onPick={props.onPick}
+        onClear={(slot, index) => {
+          closePicker();
+          props.onClear(slot, index);
+        }}
+        onOpenPicker={(slot, index, anchor, append) => {
+          setPick({ anchor, append, index, slot });
+        }}
         slot="dora"
         tiles={indicatorSlotTiles(props.value, 'dora')}
       />
       <DoraRow
         disabled={props.disabled}
-        onClear={props.onClear}
-        onPick={props.onPick}
+        onClear={(slot, index) => {
+          closePicker();
+          props.onClear(slot, index);
+        }}
+        onOpenPicker={(slot, index, anchor, append) => {
+          setPick({ anchor, append, index, slot });
+        }}
         slot="ura"
         tiles={indicatorSlotTiles(props.value, 'ura')}
       />
       <p class="m-0 text-xs text-[var(--text-muted)]">{t().doraPanelNote}</p>
+
+      <Show when={pick()}>
+        <div
+          aria-label={pickerTitle()}
+          class="calc-dora-picker"
+          ref={node => {
+            pickerElement = node;
+          }}
+          role="dialog"
+        >
+          <div class="calc-dora-picker-head">
+            <span>{pickerTitle()}</span>
+            <button
+              aria-label={t().close}
+              class="calc-dora-picker-close"
+              onClick={closePicker}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          <TilePalette
+            bare
+            disabled={props.disabled}
+            onPick={handlePick}
+            pickable={pickable}
+            rule={props.value.rule}
+          />
+        </div>
+      </Show>
     </section>
   );
 }
@@ -62,8 +226,15 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
 function DoraRow(props: DoraRowProps): JSX.Element {
   const t = useMessages();
   const row = (): string => t().doraRow(props.slot);
+  let rowElement: HTMLDivElement | undefined;
   return (
-    <div class="flex flex-wrap items-center gap-1">
+    <div
+      class="flex flex-wrap items-center gap-1"
+      data-dora-row={props.slot}
+      ref={node => {
+        rowElement = node;
+      }}
+    >
       <span class="w-6 shrink-0 text-center text-xs text-[var(--text-muted)]">
         {row()}
       </span>
@@ -75,7 +246,9 @@ function DoraRow(props: DoraRowProps): JSX.Element {
               class="rounded-[var(--radius-sm)] border-0 bg-transparent p-0"
               disabled={props.disabled ?? false}
               onClick={() => {
-                props.onPick(props.slot, index());
+                if (rowElement !== undefined) {
+                  props.onOpenPicker(props.slot, index(), rowElement, false);
+                }
               }}
               type="button"
             >
@@ -98,13 +271,23 @@ function DoraRow(props: DoraRowProps): JSX.Element {
       <Show when={props.tiles.length < MAX_DORA_INDICATORS}>
         <button
           aria-label={t().doraRowAdd(row())}
-          class="h-[var(--tile-h-sm)] w-[var(--tile-w-sm)] rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-transparent"
+          class="calc-dora-add"
           disabled={props.disabled ?? false}
           onClick={() => {
-            props.onPick(props.slot, props.tiles.length);
+            if (rowElement !== undefined) {
+              props.onOpenPicker(
+                props.slot,
+                props.tiles.length,
+                rowElement,
+                true,
+              );
+            }
           }}
+          title={t().doraRowAdd(row())}
           type="button"
-        />
+        >
+          +
+        </button>
       </Show>
     </div>
   );

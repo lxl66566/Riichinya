@@ -1,6 +1,5 @@
 import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 
-import { routeHash } from '../../app/router';
 import Badge, { type BadgeTone } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
@@ -23,6 +22,8 @@ const RULE_OPTIONS: readonly SegmentedOption<RuleKind>[] = [
   { label: '四麻', value: 'yonma' },
   { label: '三麻', value: 'sanma' },
 ];
+
+const REPO_URL = 'https://github.com/lxl66566/Riichinya';
 
 interface TransferStatus {
   text: string;
@@ -147,9 +148,7 @@ function SettingsPage(): JSX.Element {
       <section class="settings-section">
         <h2 class="settings-section-title">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
-        <p class="settings-text">
-          选择界面语言。役种、符与点数表的术语会跟随所选语言。
-        </p>
+        <p class="settings-text">界面与术语跟随所选语言。</p>
       </section>
 
       <section class="settings-section">
@@ -162,9 +161,7 @@ function SettingsPage(): JSX.Element {
           options={RULE_OPTIONS}
           value={settingsStore.value().rule}
         />
-        <p class="settings-text">
-          决定点数计算器的初始规则，以及新建对局时使用的桌型。
-        </p>
+        <p class="settings-text">点数计算器与新对局的初始桌型。</p>
       </section>
 
       <section class="settings-section">
@@ -191,8 +188,8 @@ function SettingsPage(): JSX.Element {
         </Show>
         <div class="settings-danger">
           <p class="settings-text">
-            删除本浏览器中的全部对局、偏好设置与点数计算器草稿，并把默认规则恢复为
-            {ruleLabel(defaultSettings.rule)}。此操作无法撤销。
+            删除全部对局、偏好设置与计算器草稿，并把默认规则恢复为
+            {ruleLabel(defaultSettings.rule)}。无法撤销。
           </p>
           <Button
             onClick={() => {
@@ -208,17 +205,33 @@ function SettingsPage(): JSX.Element {
       <section class="settings-section">
         <h2 class="settings-section-title">关于</h2>
         <p class="settings-text">
-          {t().appTitle}
-          是一款立直麻将算点与对局记分工具，采用雀魂段位戦标准计分，支持四麻与三麻，不含古役。完全在本地运行，没有后端，所有数据只保存在此浏览器中。
+          立直麻将算点与对局记分，支持四麻与三麻，计分沿用雀魂段位戦规则，数据只保存在浏览器本地。
         </p>
-        <div class="settings-actions">
-          <a class="settings-link" href={routeHash('reference')}>
-            {t().nav('reference')}
-          </a>
-          <a class="settings-link" href={routeHash('calculator')}>
-            {t().nav('calculator')}
-          </a>
-        </div>
+        <a
+          class="settings-repo"
+          href={REPO_URL}
+          rel="noreferrer"
+          target="_blank"
+        >
+          <svg
+            aria-hidden="true"
+            class="settings-repo-mark"
+            viewBox="0 0 16 16"
+          >
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          <span class="settings-repo-text">
+            <span class="settings-repo-name">
+              <span class="settings-repo-owner">lxl66566</span>
+              {' · '}
+              {t().appTitle}
+            </span>
+            <span class="settings-repo-hint">GitHub 仓库 · 源码与问题反馈</span>
+          </span>
+          <span aria-hidden="true" class="settings-repo-arrow">
+            ↗
+          </span>
+        </a>
       </section>
 
       <Dialog

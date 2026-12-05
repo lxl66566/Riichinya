@@ -44,9 +44,6 @@ export interface Messages {
   appTitle: string;
   // --- hand input ---
   bestReading: (active: number, total: number) => string;
-  calcSubtitle: string;
-  // --- calculator page ---
-  calcTitle: string;
   cancel: string;
   /** 清空/删除 style verbs used by more than one card. */
   clear: string;
@@ -91,6 +88,7 @@ export interface Messages {
   handSelection: (count: number) => string;
   handShapeTitle: string;
   handTrayEmpty: string;
+  handTrayHint: string;
   handWinning: string;
   hintChankanRinshan: string;
   hintChiihouDealer: string;
@@ -120,9 +118,6 @@ export interface Messages {
   meldChiFromKamicha: string;
   nav: (route: RouteId) => string;
   palette: string;
-  palettePickCancel: string;
-  palettePickLabel: (target: string) => string;
-  paletteRedFive: (suit: string) => string;
   paymentAll: (amount: string) => string;
   paymentHonba: (honba: number, bonus: number) => string;
   paymentSticks: (sticks: number, bonus: number) => string;

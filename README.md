@@ -1,6 +1,6 @@
-# 麻将算点器
+# Riichinya
 
-立直麻将算点与线下对局记分工具，计分沿用雀魂段位戦标准，支持四麻与三麻。纯静态站点，没有后端，运行时不请求外部资源，所有数据只保存在本机的浏览器里。
+立直麻将算点与线下对局记分工具，计分沿用雀魂段位戦标准，支持四麻与三麻。纯静态站点，没有后端，运行时不请求外部资源，所有数据只保存在本机的浏览器里。源码与问题反馈：[GitHub](https://github.com/lxl66566/Riichinya)。
 
 ## 功能
 
@@ -43,42 +43,45 @@
 
 ## 开发
 
-需要 Node 26 与 pnpm。开发服务器地址为 http://localhost:3000/mahjong-calculator/ ，`base` 在 `vite.config.ts` 中配置。
+需要 Node 26 与 pnpm。开发服务器地址为 http://localhost:3000/ ，
+`base` 在 `vite.config.ts` 中配置为 `./`。
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-| 命令            | 说明                                                 |
-| --------------- | ---------------------------------------------------- |
-| `pnpm dev`      | 开发服务器                                           |
-| `pnpm build`    | 构建静态站点到 `dist/`                               |
-| `pnpm serve`    | 预览构建结果                                         |
-| `pnpm fmt`      | 格式化（oxfmt）                                      |
-| `pnpm lint`     | oxlint + ESLint                                      |
-| `pnpm check`    | 类型检查（tsc）                                      |
-| `pnpm test`     | 单元测试（Vitest）                                   |
-| `pnpm test:e2e` | Playwright 端到端测试，配置见 `playwright.config.ts` |
-| `pnpm verify`   | fmt:check、lint、类型检查与单元测试                  |
+| 命令            | 说明                                                       |
+| --------------- | ---------------------------------------------------------- |
+| `pnpm dev`      | 开发服务器                                                 |
+| `pnpm build`    | 构建静态站点到 `dist/`                                     |
+| `pnpm serve`    | 预览构建结果                                               |
+| `pnpm fmt`      | 格式化（oxfmt）                                            |
+| `pnpm lint`     | oxlint + ESLint                                            |
+| `pnpm check`    | 类型检查（tsc）                                            |
+| `pnpm test`     | 单元测试（Vitest）                                         |
+| `pnpm test:e2e` | Playwright 端到端测试，先构建再用 preview 服务器测构建产物 |
+
+E2E 默认不重试、不复用已有服务器，端口为 4317。需要时用 `PW_PORT`、`PW_RETRIES`、`PW_REUSE_SERVER=1` 覆盖；调试单个用例用 `CI='' pnpm test:e2e <spec> -g <用例> --reporter=list --max-failures=1`。
+| `pnpm verify` | fmt:check、lint、类型检查与单元测试 |
 
 牌面图片由 `scripts/fetch-tiles.mjs` 从固定提交下载并压缩，产物放在 `src/assets/tiles/`，构建与运行时不请求外部资源。
 
 ## 部署
 
-推送到 `main` 触发 `.github/workflows/build.yml`。`build` 任务运行格式检查、lint、类型检查、单元测试与构建并上传 Pages artifact，`e2e` 任务安装 Chromium 后运行 `pnpm test:e2e`，`deploy` 任务把 `dist/` 发布到 GitHub Pages。
+推送到 `main` 触发 `.github/workflows/build.yml`。`build` 任务运行格式检查、lint、类型检查、单元测试与构建并上传 Pages artifact，`e2e` 任务安装 Chromium 后运行 `pnpm test:e2e`，`deploy` 任务在 `build` 与 `e2e` 都通过后把 `dist/` 发布到 GitHub Pages。
 
-站点部署在项目页 `/mahjong-calculator/`。路由使用 URL hash，不需要服务端重写规则。
+构建产物中所有资源引用保持相对路径，同一份 `dist/` 可挂到域名根目录或任意 `/<repo>/` 子路径。路由使用 URL hash，不需要服务端重写规则。
 
 ## 数据与隐私
 
-所有数据只保存在当前浏览器，没有账号也没有上传。存储使用 localStorage，键名格式为 `mahjong-calc:<名称>:v1`，值是一层 `{ version, data }` 信封。
+所有数据只保存在当前浏览器，没有账号也没有上传。存储使用 localStorage，键名格式为 `riichinya:<名称>:v1`，值是一层 `{ version, data }` 信封。
 
-| 键                                 | 内容                 |
-| ---------------------------------- | -------------------- |
-| `mahjong-calc:settings:v1`         | 默认规则与界面语言   |
-| `mahjong-calc:sessions:v1`         | 对局与逐局记录       |
-| `mahjong-calc:calculator-draft:v1` | 点数计算器的手牌草稿 |
+| 键                              | 内容                 |
+| ------------------------------- | -------------------- |
+| `riichinya:settings:v1`         | 默认规则与界面语言   |
+| `riichinya:sessions:v1`         | 对局与逐局记录       |
+| `riichinya:calculator-draft:v1` | 点数计算器的手牌草稿 |
 
 导出的备份文件是 `{ version, exportedAt, settings, sessions }`，包含设置与对局记录，不含点数计算器的草稿。导入时先完整校验，通过后才替换现有数据。
 

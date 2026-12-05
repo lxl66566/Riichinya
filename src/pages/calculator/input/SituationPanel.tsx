@@ -44,7 +44,7 @@ interface ToggleChipProps {
 function Field(props: { children?: JSX.Element; label: string }): JSX.Element {
   return (
     <div class="flex flex-wrap items-center gap-2">
-      <span class="w-11 shrink-0 text-xs font-semibold text-[var(--text-muted)]">
+      <span class="w-11 shrink-0 text-xs font-semibold whitespace-nowrap text-[var(--text-muted)]">
         {props.label}
       </span>
       {props.children}
@@ -155,7 +155,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
             {t().discarder}
             <select
               aria-label={t().discarder}
-              class="min-h-11 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-xs"
+              class="min-h-[var(--touch-target)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-xs"
               disabled={props.disabled ?? false}
               onChange={event => {
                 const from = discarders().find(
@@ -268,69 +268,62 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           {t().situationSpecial} / {t().situationYakuman}
         </summary>
         <div class="flex flex-col gap-2 pt-2">
-          <Field label={t().situationSpecial}>
-            <div class="flex flex-wrap gap-1">
-              <ToggleChip
-                active={props.value.rinshan}
-                disabled={blocked('rinshan', props.value.rinshan)}
-                hint={specialHint('rinshan')}
-                label={t().specialRinshan}
-                onToggle={() => {
-                  patch({ rinshan: !props.value.rinshan });
-                }}
-              />
-              <ToggleChip
-                active={props.value.chankan}
-                disabled={blocked('chankan', props.value.chankan)}
-                hint={specialHint('chankan')}
-                label={t().specialChankan}
-                onToggle={() => {
-                  patch({ chankan: !props.value.chankan });
-                }}
-              />
-              <ToggleChip
-                active={props.value.haitei}
-                disabled={blocked('haitei', props.value.haitei)}
-                hint={specialHint('haitei')}
-                label={t().specialHaitei}
-                onToggle={() => {
-                  patch({ haitei: !props.value.haitei });
-                }}
-              />
-              <ToggleChip
-                active={props.value.houtei}
-                disabled={blocked('houtei', props.value.houtei)}
-                hint={specialHint('houtei')}
-                label={t().specialHoutei}
-                onToggle={() => {
-                  patch({ houtei: !props.value.houtei });
-                }}
-              />
-            </div>
-          </Field>
-
-          <Field label={t().situationYakuman}>
-            <div class="flex flex-wrap gap-1">
-              <ToggleChip
-                active={props.value.tenhou}
-                disabled={blocked('tenhou', props.value.tenhou)}
-                hint={specialHint('tenhou')}
-                label={t().specialTenhou}
-                onToggle={() => {
-                  patch({ tenhou: !props.value.tenhou });
-                }}
-              />
-              <ToggleChip
-                active={props.value.chiihou}
-                disabled={blocked('chiihou', props.value.chiihou)}
-                hint={specialHint('chiihou')}
-                label={t().specialChiihou}
-                onToggle={() => {
-                  patch({ chiihou: !props.value.chiihou });
-                }}
-              />
-            </div>
-          </Field>
+          <div class="flex flex-wrap gap-1">
+            <ToggleChip
+              active={props.value.rinshan}
+              disabled={blocked('rinshan', props.value.rinshan)}
+              hint={specialHint('rinshan')}
+              label={t().specialRinshan}
+              onToggle={() => {
+                patch({ rinshan: !props.value.rinshan });
+              }}
+            />
+            <ToggleChip
+              active={props.value.chankan}
+              disabled={blocked('chankan', props.value.chankan)}
+              hint={specialHint('chankan')}
+              label={t().specialChankan}
+              onToggle={() => {
+                patch({ chankan: !props.value.chankan });
+              }}
+            />
+            <ToggleChip
+              active={props.value.haitei}
+              disabled={blocked('haitei', props.value.haitei)}
+              hint={specialHint('haitei')}
+              label={t().specialHaitei}
+              onToggle={() => {
+                patch({ haitei: !props.value.haitei });
+              }}
+            />
+            <ToggleChip
+              active={props.value.houtei}
+              disabled={blocked('houtei', props.value.houtei)}
+              hint={specialHint('houtei')}
+              label={t().specialHoutei}
+              onToggle={() => {
+                patch({ houtei: !props.value.houtei });
+              }}
+            />
+            <ToggleChip
+              active={props.value.tenhou}
+              disabled={blocked('tenhou', props.value.tenhou)}
+              hint={specialHint('tenhou')}
+              label={t().specialTenhou}
+              onToggle={() => {
+                patch({ tenhou: !props.value.tenhou });
+              }}
+            />
+            <ToggleChip
+              active={props.value.chiihou}
+              disabled={blocked('chiihou', props.value.chiihou)}
+              hint={specialHint('chiihou')}
+              label={t().specialChiihou}
+              onToggle={() => {
+                patch({ chiihou: !props.value.chiihou });
+              }}
+            />
+          </div>
 
           <Show when={hints().length > 0}>
             <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-[var(--text-muted)]">
@@ -348,7 +341,7 @@ function ToggleChip(props: ToggleChipProps): JSX.Element {
     <button
       aria-pressed={props.active}
       class={cx(
-        'min-h-11 rounded-[var(--radius-pill)] border px-3 text-sm font-semibold',
+        'min-h-[var(--touch-target)] rounded-[var(--radius-pill)] border px-3 text-sm font-semibold',
         props.active
           ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
           : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-muted)]',

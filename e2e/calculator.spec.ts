@@ -4,6 +4,7 @@ import {
   createSession,
   entryLog,
   expectBoardRow,
+  expectCentered,
   expectNoPageErrors,
   standingsRow,
   watchPageErrors,
@@ -49,9 +50,7 @@ async function chooseRule(page: Page, rule: string): Promise<void> {
 /** Clears the draft, types the tiles and waits for a scored result. */
 async function enterHand(page: Page, keys: string): Promise<void> {
   await page.goto('./#/calculator');
-  await expect(
-    page.getByRole('heading', { level: 1, name: '点数计算' }),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
   await page.keyboard.press('Delete');
   await page.keyboard.type(keys);
   await expect(resultPanel(page)).toContainText('和了结果');
@@ -72,10 +71,6 @@ async function fuRows(page: Page): Promise<string[][]> {
       [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()),
     ),
   );
-}
-
-function palette(page: Page): Locator {
-  return page.getByRole('region', { name: '牌选择器' });
 }
 
 function resultPanel(page: Page): Locator {
@@ -189,12 +184,28 @@ test('dora indicators add han and fill the dora chips', async ({ page }) => {
 
   // 7m indicator makes the 8m in 789m a dora, one extra han on the same hand.
   await page.getByRole('button', { name: '添加表宝牌指示牌' }).click();
-  await palette(page).getByRole('button', { name: '七万' }).click();
-
-  await expect(resultPanel(page)).toContainText('2600点');
-  await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 2 翻');
+  const picker = page.getByRole('dialog', { name: '添加表宝牌指示牌' });
+  await picker.getByRole('button', { name: '七万' }).click();
+  await expect(picker).toBeVisible();
   await expect(
     page.getByRole('listitem', { name: '表宝牌 1 张' }),
+  ).toBeVisible();
+
+  // The picker stays open and keeps filling the next slot.
+  await picker.getByRole('button', { name: '七万' }).click();
+  await expect(
+    page.getByRole('listitem', { name: '表宝牌 2 张' }),
+  ).toBeVisible();
+  // A click on empty space beside the row closes it; the triggers stay usable.
+  const row = page.locator('[data-dora-row="ura"]');
+  const rowBox = await row.boundingBox();
+  await row.click({ position: { x: (rowBox?.width ?? 0) - 5, y: 5 } });
+  await expect(picker).toBeHidden();
+
+  await expect(resultPanel(page)).toContainText('5200点');
+  await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 3 翻');
+  await expect(
+    page.getByRole('listitem', { name: '表宝牌 2 张' }),
   ).toBeVisible();
   await expect(
     page.getByRole('listitem', { name: '里宝牌 0 张' }),
@@ -243,6 +254,7 @@ test('records the scored hand into a session', async ({ page }) => {
 
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expectCentered(dialog);
   await expect(dialog.getByLabel('对局')).toHaveValue(/.+/);
   await expect(dialog.getByLabel('和了者')).toHaveValue('south');
   // 南 wins 1300 from the 東 discarder, everyone else stays put.
@@ -394,9 +406,7 @@ test('apply dialog blocks a mismatched rule', async ({ page }) => {
 test('disables chi in sanma', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
-  await expect(
-    page.getByRole('heading', { level: 1, name: '点数计算' }),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
 
   await chooseRule(page, '三麻');
   await page.keyboard.press('Delete');

@@ -231,15 +231,7 @@ function GamePage(): JSX.Element {
   return (
     <div class="game-page">
       <header class="game-page-head">
-        <div>
-          <h1 class="game-page-title">对局记分</h1>
-          <p class="game-page-subtitle">
-            线下免筹码计分，记录只保存在本机浏览器。
-          </p>
-        </div>
-        <a class="game-settings-link" href="#/settings">
-          设置
-        </a>
+        <h1 class="game-page-title">对局记分</h1>
       </header>
 
       <Show when={pageError() !== ''}>

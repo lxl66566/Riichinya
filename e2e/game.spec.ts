@@ -6,6 +6,7 @@ import {
   entryLog,
   expectBoardRow,
   expectBoardRows,
+  expectCentered,
   expectNoPageErrors,
   fillField,
   seedSessions,
@@ -325,13 +326,14 @@ test('create dialog follows the default rule from settings', async ({
   // The store writes behind a debounce, so wait for the payload, not the UI.
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem('mahjong-calc:settings:v1')),
+      page.evaluate(() => localStorage.getItem('riichinya:settings:v1')),
     )
     .toContain('sanma');
 
   await page.goto('./#/game');
   await page.getByRole('button', { name: '新建对局' }).click();
   const dialog = page.getByRole('dialog', { name: '新建对局' });
+  await expectCentered(dialog);
   await expect(
     dialog
       .getByRole('group', { name: '规则' })

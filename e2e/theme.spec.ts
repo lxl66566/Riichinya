@@ -37,9 +37,7 @@ test('dark scheme repaints the reference tables', async ({ page }) => {
 test('dark scheme repaints the calculator cards', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
-  await expect(
-    page.getByRole('heading', { level: 1, name: '点数计算' }),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
   await page.keyboard.type('123p567p234s789m11z');
   const situation = page.getByRole('region', { name: '和了状况' });
   await situation

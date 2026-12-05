@@ -15,7 +15,6 @@ export interface HandShortcutsOptions {
   onAppend: (tiles: readonly Tile[]) => void;
   onClear: () => void;
   onRemoveLast: () => void;
-  redFive: () => Record<Suit, boolean>;
 }
 
 const ARROWS: Record<string, number> = {
@@ -60,9 +59,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
       if (tile === undefined) {
         return;
       }
-      tiles.push(
-        number === 5 && options.redFive()[suit] ? RED_FIVE[suit] : tile,
-      );
+      tiles.push(tile);
     }
     options.onAppend(tiles);
   };

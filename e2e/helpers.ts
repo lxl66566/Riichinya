@@ -1,6 +1,6 @@
 /**
- * Shared helpers for the e2e specs. Not a test file: `playwright.config.ts`
- * points `testDir` at this directory and only `*.spec.ts` files are collected.
+ * Shared helpers for the e2e specs. `testMatch` in `playwright.config.ts` only
+ * collects `*.spec.ts`, so this module is imported, never run as a suite.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -117,6 +117,22 @@ export async function expectBoardRows(
     .toEqual(rows);
 }
 
+/** Modal dialogs sit in the middle of the viewport, not in a corner. */
+export async function expectCentered(locator: Locator): Promise<void> {
+  await expect
+    .poll(async () => {
+      const box = await locator.boundingBox();
+      const viewport = locator.page().viewportSize();
+      if (box === null || viewport === null) {
+        return false;
+      }
+      const offsetX = box.x + box.width / 2 - viewport.width / 2;
+      const offsetY = box.y + box.height / 2 - viewport.height / 2;
+      return Math.max(Math.abs(offsetX), Math.abs(offsetY)) <= 1;
+    })
+    .toBe(true);
+}
+
 /** The document itself must not scroll sideways on a phone viewport. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   await expect
@@ -168,7 +184,7 @@ export async function seedSessions(
   await page.goto('./#/game');
   await page.evaluate(payload => {
     localStorage.setItem(
-      'mahjong-calc:sessions:v1',
+      'riichinya:sessions:v1',
       JSON.stringify({ data: payload, version: 1 }),
     );
   }, sessions as StoredSession[]);

@@ -10,37 +10,10 @@
   gap: 16px;
 }
 
-.game-page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .game-page-title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-}
-
-.game-page-subtitle {
-  margin: 2px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.game-settings-link {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  min-height: var(--touch-target);
-  color: var(--text-muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.game-settings-link:hover {
-  color: var(--accent);
 }
 
 .game-error {

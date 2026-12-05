@@ -7,12 +7,12 @@ describe('exportFileName', () => {
     // Built from local components, so the expected name holds in every zone.
     const now = new Date(2024, 0, 2, 3, 4, 5).getTime();
 
-    expect(exportFileName(now)).toBe('mahjong-calc-20240102-030405.json');
+    expect(exportFileName(now)).toBe('riichinya-20240102-030405.json');
   });
 
   it('pads single-digit parts', () => {
     const now = new Date(2025, 8, 9, 8, 7, 6).getTime();
 
-    expect(exportFileName(now)).toBe('mahjong-calc-20250909-080706.json');
+    expect(exportFileName(now)).toBe('riichinya-20250909-080706.json');
   });
 });

@@ -45,11 +45,11 @@ describe('loadStored', () => {
     expect(
       saveStored('round-trip', pointsSchema, { points: 42 }, { storage }),
     ).toBe(true);
-    expect(storage.items.has('mahjong-calc:round-trip:v1')).toBe(true);
+    expect(storage.items.has('riichinya:round-trip:v1')).toBe(true);
     expect(
       loadStored('round-trip', pointsSchema, { points: 0 }, { storage }),
     ).toEqual({ points: 42 });
-    expect(storageKey('round-trip')).toBe('mahjong-calc:round-trip:v1');
+    expect(storageKey('round-trip')).toBe('riichinya:round-trip:v1');
   });
 
   it('returns the default for a missing key without logging', () => {

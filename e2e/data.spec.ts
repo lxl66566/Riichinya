@@ -37,9 +37,7 @@ async function exportBackup(page: Page): Promise<ExportedBackup> {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出全部数据' }).click();
   const download: Download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(
-    /^mahjong-calc-\d{8}-\d{6}\.json$/,
-  );
+  expect(download.suggestedFilename()).toMatch(/^riichinya-\d{8}-\d{6}\.json$/);
   const path = await download.path();
   if (!path) {
     throw new Error('download was not saved next to the test');

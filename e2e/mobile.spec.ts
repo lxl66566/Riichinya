@@ -94,9 +94,7 @@ test('calculator scores a hand at 360px', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: '点数计算' }),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
   await expectTabBar(page);
 
   // 123p 567p 234s 789m + 東 pair with 立直: 40符1翻 child ron 1300.

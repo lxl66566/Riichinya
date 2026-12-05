@@ -10,24 +10,6 @@
   gap: 16px;
 }
 
-.calc-page-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.calc-page-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.calc-page-subtitle {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
 .calc-layout {
   display: flex;
   flex-direction: column;
@@ -203,14 +185,23 @@
 .calc-tray {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   align-items: flex-end;
   gap: 6px;
-  min-height: calc(var(--tile-h-sm) + 12px);
+  /* Reserve the two-row shape of a full hand so appends never shift the page. */
+  min-height: calc(var(--tile-h-sm) * 2 + 22px);
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
   touch-action: none;
+}
+
+.calc-tray-hint {
+  min-height: 18px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .calc-tray-empty {
@@ -300,16 +291,25 @@
   line-height: 1;
 }
 
-/* Selection actions replace the tray hint while tiles are picked. */
+/* Selection actions float under the picked tiles. */
+.calc-tray-wrap {
+  position: relative;
+}
+
 .calc-selection {
+  position: absolute;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 6px;
+  width: max-content;
+  max-width: min(560px, 100%);
+  padding: 8px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
 }
 
 .calc-selection-count {
@@ -321,6 +321,72 @@
 .calc-selection-hint {
   color: var(--text-muted);
   font-size: 11px;
+}
+
+/* Dashed slot that adds a dora indicator; the glyph makes the action obvious. */
+.calc-dora-add {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--tile-w-sm);
+  height: var(--tile-h-sm);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.calc-dora-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Dora indicator picker, anchored beside the button that opened it. */
+.calc-dora-panel {
+  position: relative;
+}
+
+.calc-dora-picker {
+  --tile-w-sm: clamp(24px, calc((100vw - 120px) / 9), 40px);
+  --tile-h-sm: calc(var(--tile-w-sm) * 1.375);
+  position: absolute;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
+}
+
+.calc-dora-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.calc-dora-picker-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
 }
 
 /*

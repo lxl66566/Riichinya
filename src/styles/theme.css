@@ -55,18 +55,26 @@
   --shadow-md: 0 8px 24px rgb(20 28 38 / 16%);
   --shadow-tile: 0 2px 0 var(--border), 0 1px 3px rgb(20 28 38 / 18%);
 
-  --tile-w-sm: 32px;
-  --tile-h-sm: 44px;
+  /* Palette and hand tiles scale with the viewport width. */
+  --tile-w-sm: clamp(32px, calc((100vw - 80px) / 9), 44px);
+  --tile-h-sm: calc(var(--tile-w-sm) * 1.375);
   --tile-w-md: 40px;
   --tile-h-md: 56px;
   --tile-w-lg: 52px;
   --tile-h-lg: 72px;
 
-  --touch-target: 44px;
+  /* Compact controls on mouse/trackpad; touch devices keep the 44px target. */
+  --touch-target: 36px;
   --shell-max-w: 1024px;
   --header-h: 56px;
   --tabbar-h: 60px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --touch-target: 44px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

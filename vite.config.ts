@@ -4,8 +4,8 @@ import solidPlugin from 'vite-plugin-solid';
 import { defineConfig } from 'vitest/config';
 
 const config: UserConfig = defineConfig({
-  // Project page URL: https://<user>.github.io/mahjong-calculator/
-  base: '/mahjong-calculator/',
+  // Relative base: one build runs at the domain root or any `/<repo>/` subpath.
+  base: './',
   build: {
     target: 'esnext',
   },

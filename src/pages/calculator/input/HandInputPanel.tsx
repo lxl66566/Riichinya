@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import type { HandInput, RuleKind, Tile } from '../../../core/types';
+import type { HandInput, RuleKind } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
 import DoraPanel from './DoraPanel';
@@ -11,7 +11,6 @@ import {
   appendTile,
   appendTiles,
   asHandState,
-  canSetIndicator,
   clearHandInput,
   isInputEmpty,
   makeMeld,
@@ -29,7 +28,6 @@ import {
   type HandState,
   type IndicatorSlot,
   type SituationPatch,
-  type Suit,
 } from './hand';
 import HandArea from './HandArea';
 import ShortcutHelp from './ShortcutHelp';
@@ -44,12 +42,6 @@ export interface HandInputPanelProps {
   value: HandInput;
 }
 
-interface PickRequest {
-  index: number;
-  slot: IndicatorSlot;
-  type: 'dora';
-}
-
 const CARD =
   'flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3';
 
@@ -61,12 +53,6 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
   const [confirmRule, setConfirmRule] = createSignal<null | RuleKind>(null);
-  const [pick, setPick] = createSignal<null | PickRequest>(null);
-  const [redFive, setRedFive] = createSignal<Record<Suit, boolean>>({
-    m: false,
-    p: false,
-    s: false,
-  });
 
   const locale = () => settings.value().locale;
   const state = (): HandState => asHandState(props.value);
@@ -93,20 +79,13 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     onRemoveLast: () => {
       update(removeLastTile);
     },
-    redFive,
   });
-
-  const resetModes = (): void => {
-    setPick(null);
-  };
 
   const selectRule = (rule: RuleKind): void => {
     if (props.disabled === true || rule === props.value.rule) {
       return;
     }
     if (isInputEmpty(props.value)) {
-      resetModes();
-      setRedFive({ m: false, p: false, s: false });
       update(input => switchRule(input, rule));
       return;
     }
@@ -119,33 +98,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     if (rule === null) {
       return;
     }
-    resetModes();
-    setRedFive({ m: false, p: false, s: false });
     update(input => switchRule(input, rule));
-  };
-
-  const pickable = (tile: Tile): boolean => {
-    const request = pick();
-    return request === null
-      ? true
-      : canSetIndicator(state(), request.slot, request.index, tile);
-  };
-
-  const pickLabel = (): string | undefined => {
-    const request = pick();
-    return request === null
-      ? undefined
-      : t().palettePickLabel(t().doraRow(request.slot));
-  };
-
-  const handlePick = (tile: Tile): void => {
-    const request = pick();
-    if (request !== null) {
-      update(input => setIndicator(input, request.slot, request.index, tile));
-      setPick(null);
-      return;
-    }
-    update(input => appendTile(input, tile));
   };
 
   const patchSituation = (patch: SituationPatch): void => {
@@ -204,11 +157,11 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
         )}
       </Show>
 
-      <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <div class="grid gap-3 lg:grid-cols-2 lg:items-start">
         <section
           class={cx(
             CARD,
-            'lg:col-start-1 lg:row-start-1',
+            'lg:col-span-2',
             errors().length > 0 && 'border-[var(--danger)]',
           )}
         >
@@ -277,28 +230,18 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           </Show>
         </section>
 
-        <div class="lg:col-start-2 lg:row-start-1">
+        <div class="lg:col-span-2">
           <TilePalette
             buffer={shortcuts.buffer()}
             disabled={props.disabled}
-            onCancel={() => {
-              setPick(null);
+            onPick={tile => {
+              update(input => appendTile(input, tile));
             }}
-            onPick={handlePick}
-            onToggleRedFive={suit => {
-              setRedFive(previous => ({
-                ...previous,
-                [suit]: !previous[suit],
-              }));
-            }}
-            pickable={pickable}
-            pickLabel={pickLabel()}
-            redFive={redFive()}
             rule={props.value.rule}
           />
         </div>
 
-        <div class="lg:col-start-1 lg:row-start-2">
+        <div class="lg:col-start-1 lg:row-start-3">
           <SituationPanel
             disabled={props.disabled}
             onPatch={patchSituation}
@@ -306,14 +249,14 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           />
         </div>
 
-        <div class="lg:col-start-2 lg:row-start-2">
+        <div class="lg:col-start-2 lg:row-start-3">
           <DoraPanel
             disabled={props.disabled}
             onClear={(slot: IndicatorSlot, index) => {
               update(input => removeIndicator(input, slot, index));
             }}
-            onPick={(slot: IndicatorSlot, index) => {
-              setPick({ index, slot, type: 'dora' });
+            onSetIndicator={(slot: IndicatorSlot, index, tile) => {
+              update(input => setIndicator(input, slot, index, tile));
             }}
             value={props.value}
           />

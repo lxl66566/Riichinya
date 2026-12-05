@@ -93,7 +93,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: build
+    needs: [build, e2e]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

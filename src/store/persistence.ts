@@ -1,7 +1,7 @@
 /**
  * Versioned localStorage persistence with valibot validation.
  *
- * Every value lives under `mahjong-calc:<name>:v<STORAGE_VERSION>`. The stored
+ * Every value lives under `riichinya:<name>:v<STORAGE_VERSION>`. The stored
  * envelope is `{ version, data }`, so a payload that is copied out of storage
  * stays self-describing. Reads validate; anything corrupt, older than
  * `STORAGE_VERSION` without a `migrate` hook, or newer than this build falls
@@ -11,7 +11,7 @@ import { type Accessor, createSignal } from 'solid-js';
 import * as v from 'valibot';
 
 /** Prefix of every key this app owns; keeps foreign localStorage entries untouched. */
-export const STORAGE_PREFIX = 'mahjong-calc';
+export const STORAGE_PREFIX = 'riichinya';
 /** On-disk version of the envelope and of the key namespace. */
 export const STORAGE_VERSION = 1;
 /** Coalescing window for `createPersistentSignal` writes. */

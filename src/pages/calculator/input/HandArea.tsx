@@ -1,4 +1,12 @@
-import { For, Show, createSignal, type JSX } from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
@@ -55,6 +63,47 @@ function HandArea(props: HandAreaProps): JSX.Element {
   // Set once a press has grown into a range pick, so the trailing click is
   // swallowed instead of collapsing the range to one tile.
   let dragged = false;
+  let trayWrap: HTMLDivElement | undefined;
+  let selectionBar: HTMLDivElement | undefined;
+
+  /** Places the floating actions under the picked range. */
+  const positionSelectionBar = (): void => {
+    const picked = new Set(selection());
+    const bar = selectionBar;
+    const wrap = trayWrap;
+    if (!bar || !wrap || props.value.closedTiles.length === 0) {
+      return;
+    }
+    const nodes = [
+      ...wrap.querySelectorAll<HTMLElement>('[data-tray-index]'),
+    ].filter(node => picked.has(Number(node.dataset.trayIndex)));
+    if (nodes.length === 0) {
+      return;
+    }
+    const wrapRect = wrap.getBoundingClientRect();
+    const rects = nodes.map(node => node.getBoundingClientRect());
+    const left = Math.min(...rects.map(rect => rect.left));
+    const right = Math.max(...rects.map(rect => rect.right));
+    const tray = wrap.querySelector('.calc-tray');
+    const trayBottom =
+      tray === null ? wrapRect.bottom : tray.getBoundingClientRect().bottom;
+    const width = bar.offsetWidth;
+    const x = Math.min(
+      Math.max((left + right - width) / 2 - wrapRect.left, 0),
+      Math.max(0, wrap.clientWidth - width),
+    );
+    bar.style.left = `${String(x)}px`;
+    bar.style.top = `${String(trayBottom - wrapRect.top + 6)}px`;
+  };
+
+  createEffect(positionSelectionBar);
+
+  onMount(() => {
+    window.addEventListener('resize', positionSelectionBar);
+  });
+  onCleanup(() => {
+    window.removeEventListener('resize', positionSelectionBar);
+  });
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const winningSet = (): boolean => isWinningTileSet(props.value);
@@ -79,173 +128,185 @@ function HandArea(props: HandAreaProps): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <div
-        aria-label={t().hand}
-        class="calc-tray"
-        onPointerLeave={endDrag}
-        onPointerUp={endDrag}
-        role="group"
+        class="calc-tray-wrap"
+        ref={node => {
+          trayWrap = node;
+        }}
       >
-        <For each={props.value.closedTiles}>
-          {(tile, index) => (
-            <SelectableTile
-              disabled={props.disabled}
-              index={index()}
-              locale={locale()}
-              onDragEnd={endDrag}
-              onDragOver={target => {
-                const start = anchor();
-                if (start === undefined) {
-                  return;
-                }
-                dragged = true;
-                setSelection(range(start, target));
-              }}
-              onDragStart={() => {
-                dragged = false;
-                setAnchor(index());
-              }}
-              onTap={() => {
-                setAnchor(undefined);
-                if (dragged) {
-                  dragged = false;
-                  return;
-                }
-                setSelection(toggle(selection(), index()));
-              }}
-              selected={selection().includes(index())}
-              tile={tile}
-            />
-          )}
-        </For>
-        <Show
-          when={
-            props.value.closedTiles.length === 0 &&
-            props.value.melds.length === 0 &&
-            !winningSet()
-          }
-        >
-          <span class="calc-tray-empty">{t().handTrayEmpty}</span>
-        </Show>
-        <Show when={winningSet()}>
-          <span
-            aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
-            class="calc-tray-win"
-            role="group"
-          >
-            <TileView
-              class="calc-tile--winning"
-              size="sm"
-              tile={props.value.winningTile}
-            />
-            <button
-              aria-label={t().handClearWinning}
-              class="calc-meld-remove"
-              disabled={props.disabled}
-              onClick={() => {
-                props.onClearWinning();
-              }}
-              type="button"
-            >
-              ×
-            </button>
-          </span>
-        </Show>
-        <For each={props.value.melds}>
-          {(meld, index) => (
-            <MeldGroup
-              disabled={props.disabled}
-              index={index()}
-              meld={meld}
-              onChangeFrom={props.onChangeMeldFrom}
-              onRemove={props.onRemoveMeld}
-              value={props.value}
-            />
-          )}
-        </For>
-      </div>
-
-      <Show when={selection().length > 0}>
         <div
-          aria-label={t().handSelection(selection().length)}
-          class="calc-selection"
+          aria-label={t().hand}
+          class="calc-tray"
+          onPointerLeave={endDrag}
+          onPointerUp={endDrag}
           role="group"
         >
-          <span class="calc-selection-count">
-            {t().handSelection(selection().length)}
-          </span>
-          <Show when={selection().length === 1}>
-            <Button
-              disabled={props.disabled}
-              onClick={() => {
-                const index = selection()[0];
-                if (index !== undefined) {
-                  setSelection([]);
-                  props.onMarkWinning(index);
-                }
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              {t().handActionsMarkWinning}
-            </Button>
+          <For each={props.value.closedTiles}>
+            {(tile, index) => (
+              <SelectableTile
+                disabled={props.disabled}
+                index={index()}
+                locale={locale()}
+                onDragEnd={endDrag}
+                onDragOver={target => {
+                  const start = anchor();
+                  if (start === undefined) {
+                    return;
+                  }
+                  dragged = true;
+                  setSelection(range(start, target));
+                }}
+                onDragStart={() => {
+                  dragged = false;
+                  setAnchor(index());
+                }}
+                onTap={() => {
+                  setAnchor(undefined);
+                  if (dragged) {
+                    dragged = false;
+                    return;
+                  }
+                  setSelection(toggle(selection(), index()));
+                }}
+                selected={selection().includes(index())}
+                tile={tile}
+              />
+            )}
+          </For>
+          <Show
+            when={
+              props.value.closedTiles.length === 0 &&
+              props.value.melds.length === 0 &&
+              !winningSet()
+            }
+          >
+            <span class="calc-tray-empty">{t().handTrayEmpty}</span>
           </Show>
-          <For each={meldKindsFor(selection().length)}>
-            {kind => (
-              <Button
-                disabled={(props.disabled ?? false) || !canMeld(kind)}
+          <Show when={winningSet()}>
+            <span
+              aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
+              class="calc-tray-win"
+              role="group"
+            >
+              <TileView
+                class="calc-tile--winning"
+                size="sm"
+                tile={props.value.winningTile}
+              />
+              <button
+                aria-label={t().handClearWinning}
+                class="calc-meld-remove"
+                disabled={props.disabled}
                 onClick={() => {
-                  const indexes = selection();
-                  setSelection([]);
-                  props.onMakeMeld(kind, indexes);
+                  props.onClearWinning();
+                }}
+                type="button"
+              >
+                ×
+              </button>
+            </span>
+          </Show>
+          <For each={props.value.melds}>
+            {(meld, index) => (
+              <MeldGroup
+                disabled={props.disabled}
+                index={index()}
+                meld={meld}
+                onChangeFrom={props.onChangeMeldFrom}
+                onRemove={props.onRemoveMeld}
+                value={props.value}
+              />
+            )}
+          </For>
+        </div>
+
+        <Show when={selection().length > 0}>
+          <div
+            aria-label={t().handSelection(selection().length)}
+            class="calc-selection"
+            ref={node => {
+              selectionBar = node;
+            }}
+            role="group"
+          >
+            <span class="calc-selection-count">
+              {t().handSelection(selection().length)}
+            </span>
+            <Show when={selection().length === 1}>
+              <Button
+                disabled={props.disabled}
+                onClick={() => {
+                  const index = selection()[0];
+                  if (index !== undefined) {
+                    setSelection([]);
+                    props.onMarkWinning(index);
+                  }
                 }}
                 size="sm"
                 variant="ghost"
               >
-                {meldLabel(kind, locale())}
+                {t().handActionsMarkWinning}
               </Button>
-            )}
-          </For>
-          <Button
-            disabled={
-              (props.disabled ?? false) ||
-              !canToggleRedSelection(props.value, selection())
-            }
-            onClick={() => {
-              const indexes = selection();
-              setSelection([]);
-              props.onToggleRed(indexes);
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {t().handActionsRed}
-          </Button>
-          <Button
-            disabled={props.disabled}
-            onClick={() => {
-              const indexes = selection();
-              setSelection([]);
-              props.onRemoveSelection(indexes);
-            }}
-            size="sm"
-            variant="danger"
-          >
-            {t().handActionsRemove}
-          </Button>
-          <Button
-            onClick={() => {
-              setSelection([]);
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {t().cancel}
-          </Button>
-          <Show when={meldHints().length > 0}>
-            <span class="calc-selection-hint">{meldHints().join('；')}</span>
-          </Show>
-        </div>
-      </Show>
+            </Show>
+            <For each={meldKindsFor(selection().length)}>
+              {kind => (
+                <Button
+                  disabled={(props.disabled ?? false) || !canMeld(kind)}
+                  onClick={() => {
+                    const indexes = selection();
+                    setSelection([]);
+                    props.onMakeMeld(kind, indexes);
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {meldLabel(kind, locale())}
+                </Button>
+              )}
+            </For>
+            <Show when={canToggleRedSelection(props.value, selection())}>
+              <Button
+                onClick={() => {
+                  const indexes = selection();
+                  setSelection([]);
+                  props.onToggleRed(indexes);
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                {t().handActionsRed}
+              </Button>
+            </Show>
+            <Button
+              disabled={props.disabled}
+              onClick={() => {
+                const indexes = selection();
+                setSelection([]);
+                props.onRemoveSelection(indexes);
+              }}
+              size="sm"
+              variant="danger"
+            >
+              {t().handActionsRemove}
+            </Button>
+            <Button
+              onClick={() => {
+                setSelection([]);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {t().cancel}
+            </Button>
+            <Show when={meldHints().length > 0}>
+              <span class="calc-selection-hint">{meldHints().join('；')}</span>
+            </Show>
+          </div>
+        </Show>
+      </div>
+
+      <p class="calc-tray-hint">
+        {selection().length === 0 ? t().handTrayHint : undefined}
+      </p>
     </div>
   );
 }
@@ -273,6 +334,7 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
       aria-label={tileName(props.tile, props.locale)}
       aria-pressed={props.selected}
       class={cx('calc-tray-tile', props.selected && 'calc-tray-tile--selected')}
+      data-tray-index={props.index}
       disabled={props.disabled}
       onClick={() => {
         props.onTap(props.index);

@@ -1,18 +1,24 @@
 {
-  "name": "mahjong-calculator",
+  "name": "riichinya",
   "version": "0.1.0",
-  "description": "Riichi mahjong score calculator and offline game scorer with everything stored in the browser",
+  "description": "Riichinya: riichi mahjong score calculator and offline game scorer with everything stored in the browser",
   "keywords": [
     "mahjong",
     "mahjong-soul",
     "offline",
     "riichi",
     "riichi-mahjong",
+    "riichinya",
     "score-calculator",
     "solidjs",
     "vite"
   ],
+  "homepage": "https://lxl66566.github.io/Riichinya/",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lxl66566/Riichinya.git"
+  },
   "type": "module",
   "sideEffects": [
     "./src/index.tsx",
