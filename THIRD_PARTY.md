@@ -58,6 +58,6 @@ CC0 1.0 全文：https://creativecommons.org/publicdomain/zero/1.0/
 
 ## 其他素材
 
-- `src/assets/favicon.ico` 来自项目模板，没有标注第三方来源。
+- `public/favicon.ico` 来自项目模板，没有标注第三方来源。
 - 字体只使用系统字体栈，没有打包字体文件。
 - 图标与背景由 CSS 绘制，没有引入图片或图标库。

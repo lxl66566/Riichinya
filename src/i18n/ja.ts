@@ -409,11 +409,16 @@ export const ja: Messages = {
   storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
   storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
   storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
+  tableSettlementWarning: drift =>
+    `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま作成できます。`,
   umaHint:
     '最終順位ごとの加減点（千点単位、15 は +15000）。満卓でのみ精算します。',
   umaIntegerRequired: 'ウマは整数で入力してください',
   umaLabel: 'ウマ',
   umaThousandField: 'ウマ（千点）',
+  // --- update banner ---
+  updateAvailable: '新しいバージョンがあります',
+  updateReload: '更新',
   waitLabel: '待ち',
   warningAria: 'ヒント',
   winGroup: '和了',

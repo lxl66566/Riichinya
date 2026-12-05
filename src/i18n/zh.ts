@@ -391,10 +391,15 @@ export const zh: Messages = {
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
+  tableSettlementWarning: drift =>
+    `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可创建。`,
   umaHint: '按最终顺位加减的点数，单位千点：15 即 +15000，满桌才结算。',
   umaIntegerRequired: '马点必须是整数',
   umaLabel: '马点',
   umaThousandField: '马点（千点）',
+  // --- update banner ---
+  updateAvailable: '发现新版本',
+  updateReload: '刷新',
   waitLabel: '待',
   warningAria: '提示',
   winGroup: '和了',

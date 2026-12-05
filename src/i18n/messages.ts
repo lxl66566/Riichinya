@@ -379,10 +379,15 @@ export interface Messages {
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;
+  /** Points an unbalanced table creates or destroys; the argument is signed. */
+  tableSettlementWarning: (drift: string) => string;
   umaHint: string;
   umaIntegerRequired: string;
   umaLabel: string;
   umaThousandField: string;
+  // --- update banner ---
+  updateAvailable: string;
+  updateReload: string;
   waitLabel: string;
   warningAria: string;
   winGroup: string;

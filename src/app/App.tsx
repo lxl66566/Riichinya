@@ -1,6 +1,7 @@
 import { createEffect, For, Show, type JSX } from 'solid-js';
 
 import LanguageSwitch from '../components/ui/LanguageSwitch';
+import UpdateBanner from '../components/ui/UpdateBanner';
 import { LOCALE_TAGS } from '../i18n/locale';
 import { useMessages } from '../i18n/use-messages';
 import CalculatorPage from '../pages/calculator/CalculatorPage';
@@ -53,6 +54,7 @@ function App(): JSX.Element {
 
       <main class="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom))] min-[720px]:pb-0">
         <div class="mx-auto w-full max-w-[var(--shell-max-w)] p-4 px-3 min-[720px]:px-4 min-[720px]:py-6">
+          <UpdateBanner class="mb-3" />
           {/* A failed write outlives the page, so the banner has no dismiss; it
               clears itself when a later write succeeds. */}
           <Show when={settings.lastWriteFailed() || sessions.lastWriteFailed()}>
