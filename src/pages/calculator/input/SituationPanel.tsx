@@ -11,6 +11,7 @@ import {
 } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
+import { discarderSeats, kamichaOf, seatRelation, seatsFor } from './seats';
 import {
   MAX_HONBA,
   MAX_KITA,
@@ -19,13 +20,9 @@ import {
   type SituationHint,
   type SituationOption,
   type SituationPatch,
-  discarderSeats,
-  kamichaOf,
   riichiMode,
-  seatRelation,
-  seatsFor,
   situationOptionStates,
-} from './hand';
+} from './situation';
 
 export interface SituationPanelProps {
   disabled?: boolean;

@@ -4,25 +4,17 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
-  onMount,
   type JSX,
 } from 'solid-js';
 
-import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
 import TileView from '../../../components/ui/Tile';
 import type { Direction, HandInput, MeldKind, Tile } from '../../../core/types';
-import { meldLabel, tileName } from '../../../i18n/terms';
+import { tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import {
-  type MeldHint,
-  canAddMeld,
-  canToggleRedSelection,
-  isWinningTileSet,
-  meldFromTiles,
-} from './hand';
+import { isWinningTileSet } from './hand-state';
+import HandSelectionBar from './HandSelectionBar';
 import { MeldGroup } from './MeldEditor';
 
 export interface HandAreaProps {
@@ -52,8 +44,8 @@ interface SelectableTileProps {
 /**
  * All entered tiles in one tray: the concealed hand, the winning tile and the
  * melds built from it. Tiles are picked by tapping or by dragging over a range;
- * the action bar turns the pick into a meld or the winning tile, flips red
- * fives or removes the tiles. The tray itself caps nothing; the result rail
+ * the floating action bar turns the pick into a meld or the winning tile, flips
+ * red fives or removes the tiles. The tray itself caps nothing; the result rail
  * reports a hand that does not add up.
  */
 function HandArea(props: HandAreaProps): JSX.Element {
@@ -65,39 +57,6 @@ function HandArea(props: HandAreaProps): JSX.Element {
   // swallowed instead of collapsing the range to one tile.
   let dragged = false;
   let trayWrap: HTMLDivElement | undefined;
-  let selectionBar: HTMLDivElement | undefined;
-
-  /** Places the floating actions under the picked range. */
-  const positionSelectionBar = (): void => {
-    const picked = new Set(selection());
-    const bar = selectionBar;
-    const wrap = trayWrap;
-    if (!bar || !wrap || props.value.closedTiles.length === 0) {
-      return;
-    }
-    const nodes = [
-      ...wrap.querySelectorAll<HTMLElement>('[data-tray-index]'),
-    ].filter(node => picked.has(Number(node.dataset.trayIndex)));
-    if (nodes.length === 0) {
-      return;
-    }
-    const wrapRect = wrap.getBoundingClientRect();
-    const rects = nodes.map(node => node.getBoundingClientRect());
-    const left = Math.min(...rects.map(rect => rect.left));
-    const right = Math.max(...rects.map(rect => rect.right));
-    const tray = wrap.querySelector('.calc-tray');
-    const trayBottom =
-      tray === null ? wrapRect.bottom : tray.getBoundingClientRect().bottom;
-    const width = bar.offsetWidth;
-    const x = Math.min(
-      Math.max((left + right - width) / 2 - wrapRect.left, 0),
-      Math.max(0, wrap.clientWidth - width),
-    );
-    bar.style.left = `${String(x)}px`;
-    bar.style.top = `${String(trayBottom - wrapRect.top + 6)}px`;
-  };
-
-  createEffect(positionSelectionBar);
 
   // Keyboard shortcuts mutate the tray without going through the pick
   // handlers; stale indexes would point at wrong tiles, so the pick resets
@@ -112,29 +71,9 @@ function HandArea(props: HandAreaProps): JSX.Element {
     return tiles;
   });
 
-  onMount(() => {
-    window.addEventListener('resize', positionSelectionBar);
-  });
-  onCleanup(() => {
-    window.removeEventListener('resize', positionSelectionBar);
-  });
-
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const winningSet = (): boolean => isWinningTileSet(props.value);
-  const hintText = (hint: MeldHint): string =>
-    ({
-      limit: t().handMeldHintLimit,
-      'sanma-no-chi': t().handMeldHintSanmaNoChi,
-    })[hint];
-  const meldHints = (): string[] => {
-    const hints = meldKindsFor(selection().length).flatMap(
-      kind => canAddMeld(props.value, kind).hint ?? [],
-    );
-    return [...new Set(hints)].map(hint => hintText(hint));
-  };
-  const canMeld = (kind: MeldKind): boolean =>
-    meldFromTiles(props.value, kind, selection()) !== undefined;
-  /** Runs one action on the current pick and clears the pick afterwards. */
+  /** Ends the range press. */
   const endDrag = (): void => {
     setAnchor(undefined);
   };
@@ -235,91 +174,19 @@ function HandArea(props: HandAreaProps): JSX.Element {
           </For>
         </div>
 
-        <Show when={selection().length > 0}>
-          <div
-            aria-label={t().handSelection(selection().length)}
-            class="calc-selection"
-            ref={node => {
-              selectionBar = node;
-            }}
-            role="group"
-          >
-            <span class="text-xs font-bold text-[var(--accent)]">
-              {t().handSelection(selection().length)}
-            </span>
-            <Show when={selection().length === 1}>
-              <Button
-                disabled={props.disabled}
-                onClick={() => {
-                  const index = selection()[0];
-                  if (index !== undefined) {
-                    setSelection([]);
-                    props.onMarkWinning(index);
-                  }
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {t().handActionsMarkWinning}
-              </Button>
-            </Show>
-            <For each={meldKindsFor(selection().length)}>
-              {kind => (
-                <Button
-                  disabled={(props.disabled ?? false) || !canMeld(kind)}
-                  onClick={() => {
-                    const indexes = selection();
-                    setSelection([]);
-                    props.onMakeMeld(kind, indexes);
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  {meldLabel(kind, locale())}
-                </Button>
-              )}
-            </For>
-            <Show when={canToggleRedSelection(props.value, selection())}>
-              <Button
-                onClick={() => {
-                  const indexes = selection();
-                  setSelection([]);
-                  props.onToggleRed(indexes);
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {t().handActionsRed}
-              </Button>
-            </Show>
-            <Button
-              disabled={props.disabled}
-              onClick={() => {
-                const indexes = selection();
-                setSelection([]);
-                props.onRemoveSelection(indexes);
-              }}
-              size="sm"
-              variant="danger"
-            >
-              {t().handActionsRemove}
-            </Button>
-            <Button
-              onClick={() => {
-                setSelection([]);
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              {t().cancel}
-            </Button>
-            <Show when={meldHints().length > 0}>
-              <span class="text-[11px] text-[var(--text-muted)]">
-                {meldHints().join('；')}
-              </span>
-            </Show>
-          </div>
-        </Show>
+        <HandSelectionBar
+          anchor={() => trayWrap}
+          disabled={props.disabled}
+          onClearSelection={() => {
+            setSelection([]);
+          }}
+          onMakeMeld={props.onMakeMeld}
+          onMarkWinning={props.onMarkWinning}
+          onRemoveSelection={props.onRemoveSelection}
+          onToggleRed={props.onToggleRed}
+          selection={selection()}
+          value={props.value}
+        />
       </div>
 
       <p class="min-h-[18px] text-xs text-[var(--text-muted)]">
@@ -327,14 +194,6 @@ function HandArea(props: HandAreaProps): JSX.Element {
       </p>
     </div>
   );
-}
-
-/** Melds a selection of this size can become. */
-function meldKindsFor(count: number): readonly MeldKind[] {
-  if (count === 3) {
-    return ['chi', 'pon'];
-  }
-  return count === 4 ? ['daiminkan', 'shouminkan', 'ankan'] : [];
 }
 
 /** Inclusive index range in either direction. */

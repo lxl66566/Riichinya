@@ -5,7 +5,7 @@ import type { RuleKind, Tile as TileValue } from '../../../core/types';
 import { suitName, tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import { HONOR_TILES, SUIT_ROWS, SUIT_TILES, isTileLegal } from './hand';
+import { HONOR_TILES, SUIT_ROWS, SUIT_TILES, isTileLegal } from './tiles';
 
 export interface TilePaletteProps {
   /** Renders only the tile rows, e.g. inside a picker dialog. */

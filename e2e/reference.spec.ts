@@ -86,6 +86,37 @@ test('renders every panel and keeps the known score cells', async ({
   expectNoPageErrors(errors);
 });
 
+test('data tables follow the language switch', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await openReference(page);
+
+  await page.getByRole('button', { name: '语言' }).click();
+  await page
+    .getByRole('group', { name: '语言' })
+    .getByRole('button', { name: '日本語' })
+    .click();
+
+  // The panel chrome was already Japanese; the catalog rows now follow it.
+  await expect(
+    page.getByRole('heading', { level: 2, name: '役一覧' }),
+  ).toBeVisible();
+  await expect(page.getByText('門前も副露も20符から数える')).toBeVisible();
+  await expect(
+    page.getByText('門前で聴牌を宣言し、1000点を供託する'),
+  ).toBeVisible();
+  await expect(page.getByText('门清听牌宣言，押1000点')).toHaveCount(0);
+
+  // Back to Chinese for the steps after this spec within the same flow.
+  await page.getByRole('button', { name: '言語' }).click();
+  await page
+    .getByRole('group', { name: '言語' })
+    .getByRole('button', { name: '中文' })
+    .click();
+  await expect(page.getByText('门清听牌宣言，押1000点')).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
 test('yaku filter narrows the table', async ({ page }) => {
   const errors = watchPageErrors(page);
   await openReference(page);

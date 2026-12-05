@@ -6,31 +6,31 @@ import SegmentedControl from '../../../components/ui/SegmentedControl';
 import type { HandInput, RuleKind } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import DoraPanel from './DoraPanel';
+import DoraSection from './DoraSection';
 import {
   appendTile,
   appendTiles,
+  markWinningTile,
+  removeClosedTiles,
+  removeLastTile,
+} from './hand-mutations';
+import {
   asHandState,
   clearHandInput,
   isInputEmpty,
-  makeMeld,
-  markWinningTile,
   remainingTiles,
-  removeClosedTiles,
-  removeIndicator,
-  removeLastTile,
-  removeMeld,
-  setIndicator,
-  setMeldFrom,
-  switchRule,
-  toggleRedSelection,
-  applySituationPatch,
   type HandState,
-  type IndicatorSlot,
-  type SituationPatch,
-} from './hand';
+} from './hand-state';
 import HandArea from './HandArea';
+import { makeMeld, removeMeld, setMeldFrom } from './melds';
+import { toggleRedSelection } from './red-fives';
+import RuleSwitchConfirm from './RuleSwitchConfirm';
 import ShortcutHelp from './ShortcutHelp';
+import {
+  applySituationPatch,
+  switchRule,
+  type SituationPatch,
+} from './situation';
 import SituationPanel from './SituationPanel';
 import TilePalette from './TilePalette';
 import { useHandShortcuts } from './useHandShortcuts';
@@ -47,7 +47,7 @@ const CARD =
 
 /**
  * Hand input surface: palette, tile tray, melds, dora and situation. All
- * mutations go through the pure helpers in `hand.ts`.
+ * mutations go through the pure helpers of the input modules.
  */
 function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   const settings = getSettingsStore();
@@ -131,29 +131,13 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
 
       <Show when={confirmRule()}>
         {rule => (
-          <div
-            aria-label={t().ruleSwitchConfirm}
-            class="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] p-2"
-            role="group"
-          >
-            <span class="text-xs text-[var(--danger)]">
-              {t().ruleSwitchBody(t().ruleName(rule()))}
-            </span>
-            <div class="ml-auto flex gap-1">
-              <Button onClick={confirmRuleSwitch} size="sm" variant="danger">
-                {t().ruleSwitchConfirm}
-              </Button>
-              <Button
-                onClick={() => {
-                  setConfirmRule(null);
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {t().ruleSwitchCancel}
-              </Button>
-            </div>
-          </div>
+          <RuleSwitchConfirm
+            onCancel={() => {
+              setConfirmRule(null);
+            }}
+            onConfirm={confirmRuleSwitch}
+            rule={rule()}
+          />
         )}
       </Show>
 
@@ -250,14 +234,9 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
         </div>
 
         <div class="lg:col-start-2 lg:row-start-3">
-          <DoraPanel
+          <DoraSection
             disabled={props.disabled}
-            onClear={(slot: IndicatorSlot, index) => {
-              update(input => removeIndicator(input, slot, index));
-            }}
-            onSetIndicator={(slot: IndicatorSlot, index, tile) => {
-              update(input => setIndicator(input, slot, index, tile));
-            }}
+            onUpdate={update}
             value={props.value}
           />
         </div>

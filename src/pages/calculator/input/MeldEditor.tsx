@@ -5,7 +5,8 @@ import type { Direction, HandInput, MeldInput } from '../../../core/types';
 import { meldLabel, seatLabel, seatRelationLabel } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import { isCalledMeld, seatRelation, seatsFor } from './hand';
+import { isCalledMeld } from './melds';
+import { seatRelation, seatsFor } from './seats';
 
 export interface MeldGroupProps {
   disabled?: boolean;

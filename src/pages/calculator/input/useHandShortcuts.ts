@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
 
 import type { Tile } from '../../../core/types';
-import { HONOR_TILES, RED_FIVE, SUIT_TILES, type Suit } from './hand';
+import { HONOR_TILES, RED_FIVE, SUIT_TILES, type Suit } from './tiles';
 
 export interface HandShortcuts {
   buffer: Accessor<string>;

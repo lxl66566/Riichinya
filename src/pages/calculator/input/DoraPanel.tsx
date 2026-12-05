@@ -11,13 +11,13 @@ import {
 import TileView from '../../../components/ui/Tile';
 import type { HandInput, Tile as TileValue } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
+import { akaDoraCount } from './red-fives';
 import {
   MAX_DORA_INDICATORS,
   type IndicatorSlot,
-  akaDoraCount,
   canSetIndicator,
   indicatorSlotTiles,
-} from './hand';
+} from './tile-limits';
 import TilePalette from './TilePalette';
 
 export interface DoraPanelProps {

@@ -7,12 +7,9 @@ import {
   createHandInputDraft,
   defaultRuleOptions,
 } from './input-state';
-import {
-  appendTiles,
-  akaDoraCount,
-  createHandState,
-  toggleRedFive,
-} from './input/hand';
+import { appendTiles } from './input/hand-mutations';
+import { createHandState } from './input/hand-state';
+import { akaDoraCount, toggleRedFive } from './input/red-fives';
 
 afterEach(() => {
   vi.restoreAllMocks();

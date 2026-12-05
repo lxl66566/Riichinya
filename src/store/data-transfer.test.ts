@@ -1,12 +1,17 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
+import { createHandInputDraft } from '../pages/calculator/input-state';
 import {
+  type DraftPayload,
   exportAll,
   exportSchema,
   type ImportTarget,
   importAll,
+  readDraft,
+  writeDraft,
 } from './data-transfer';
+import { FakeStorage } from './fake-storage';
 import {
   addEntry,
   createSession,
@@ -18,8 +23,13 @@ import { defaultSettings, type Settings } from './settings';
 const CREATED_AT = 1_700_000_000_000;
 
 class RecordingTarget implements ImportTarget {
+  draft: DraftPayload | undefined;
   sessions: readonly Session[] = [];
   settings: Settings = defaultSettings;
+
+  replaceDraft(draft: DraftPayload): void {
+    this.draft = draft;
+  }
 
   replaceSessions(sessions: readonly Session[]): void {
     this.sessions = sessions;
@@ -33,6 +43,10 @@ class RecordingTarget implements ImportTarget {
 /** `JSON.parse` yields `any`; validate straight back into the export shape. */
 function parseExport(json: string) {
   return v.parse(exportSchema, JSON.parse(json));
+}
+
+function sampleDraft(): DraftPayload {
+  return { hand: createHandInputDraft('yonma', new FakeStorage()).value() };
 }
 
 function sampleSession(): Session {
@@ -61,7 +75,10 @@ describe('exportAll', () => {
   it('writes a self-describing document', () => {
     const sessions = [sampleSession()];
     const file = parseExport(
-      exportAll({ sessions, settings: defaultSettings }, CREATED_AT),
+      exportAll(
+        { draft: sampleDraft(), sessions, settings: defaultSettings },
+        CREATED_AT,
+      ),
     );
 
     expect(file.version).toBe(1);
@@ -69,6 +86,7 @@ describe('exportAll', () => {
     expect(file.settings).toEqual(defaultSettings);
     expect(file.sessions).toHaveLength(1);
     expect(file.sessions[0]?.uma).toEqual([15, 5, -5, -15]);
+    expect(file.draft).toEqual(sampleDraft());
   });
 });
 
@@ -80,9 +98,41 @@ describe('importAll', () => {
 
     expect(
       importAll(exportAll({ sessions, settings }, CREATED_AT), target),
-    ).toEqual({ ok: true });
+    ).toEqual({ draft: 'none', ok: true });
     expect(target.settings).toEqual(settings);
     expect(target.sessions).toEqual(sessions);
+  });
+
+  it('restores the calculator draft', () => {
+    const draft = sampleDraft();
+    const target = new RecordingTarget();
+
+    expect(
+      importAll(
+        exportAll(
+          { draft, sessions: [], settings: defaultSettings },
+          CREATED_AT,
+        ),
+        target,
+      ),
+    ).toEqual({ draft: 'restored', ok: true });
+    expect(target.draft).toEqual(draft);
+  });
+
+  it('skips a corrupt draft and imports the rest', () => {
+    const target = new RecordingTarget();
+    const file = parseExport(
+      exportAll({ sessions: [sampleSession()], settings: defaultSettings }),
+    );
+    const corrupt = { ...file, draft: { hand: { closedTiles: ['nope'] } } };
+
+    expect(importAll(JSON.stringify(corrupt), target)).toEqual({
+      draft: 'skipped',
+      ok: true,
+    });
+    expect(target.draft).toBeUndefined();
+    expect(target.sessions).toHaveLength(1);
+    expect(target.settings).toEqual(defaultSettings);
   });
 
   it('rejects broken JSON without touching the target', () => {
@@ -116,7 +166,10 @@ describe('importAll', () => {
     // Files written before the store dropped the payload version keep importing.
     const stale = { ...file, settings: { ...file.settings, version: 1 } };
 
-    expect(importAll(JSON.stringify(stale), target)).toEqual({ ok: true });
+    expect(importAll(JSON.stringify(stale), target)).toEqual({
+      draft: 'none',
+      ok: true,
+    });
     expect(target.settings).toEqual(defaultSettings);
   });
 
@@ -157,5 +210,16 @@ describe('importAll', () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.error).toContain('repeated session id');
     expect(target.sessions).toEqual([]);
+  });
+});
+
+describe('readDraft and writeDraft', () => {
+  it('round-trips the draft under its own key', () => {
+    const storage = new FakeStorage();
+    const draft = sampleDraft();
+
+    expect(readDraft(storage)).toBeUndefined();
+    expect(writeDraft(draft, storage)).toBe(true);
+    expect(readDraft(storage)).toEqual(draft);
   });
 });

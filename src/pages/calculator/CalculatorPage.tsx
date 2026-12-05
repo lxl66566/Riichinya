@@ -4,7 +4,7 @@ import { scoreHand } from '../../core/scoring';
 import type { HandInput, ScoreResult } from '../../core/types';
 import { getSettingsStore } from '../../store/settings';
 import { createHandInputDraft, validateHandInput } from './input-state';
-import type { HandState } from './input/hand';
+import type { HandState } from './input/hand-state';
 import HandInputPanel from './input/HandInputPanel';
 import ResultPanel from './result/ResultPanel';
 

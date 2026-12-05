@@ -13,7 +13,8 @@ import {
   createPersistentSignal,
   type StorageLike,
 } from '../../store/persistence';
-import { ALL_TILES, createHandState, type HandState } from './input/hand';
+import { createHandState, type HandState } from './input/hand-state';
+import { ALL_TILES } from './input/tiles';
 
 export { validateHandInput } from './input/validate';
 
@@ -80,7 +81,7 @@ export const handStateSchema = v.object({
 
 // Drafts written before the payload version was dropped still load: `version`
 // is an unknown key the schema strips.
-const draftSchema = v.object({
+export const draftSchema = v.object({
   hand: handStateSchema,
 });
 
