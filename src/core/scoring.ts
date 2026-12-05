@@ -148,9 +148,15 @@ function toInterpretation(
   return { ...shared, tiles: listing.tiles };
 }
 
+/**
+ * The library rehydrates red fives into its groups before yaku detection and
+ * derives a run's start from the tile rank, so a red five reaching it corrupts
+ * every run-based yaku. Hand shapes are identical without red fives, so only
+ * plain fives are passed; `countHandDora` reads the original input instead.
+ */
 function toLibraryInput(input: HandInput): LibraryHandInput {
   return {
-    closedTiles: [...input.closedTiles],
+    closedTiles: input.closedTiles.map(normalizeTile),
     gameState: createGameState({
       doraIndicators: [],
       honbaCount: input.honba,
@@ -174,8 +180,8 @@ function toLibraryInput(input: HandInput): LibraryHandInput {
 }
 
 function toLibraryMeld(meld: MeldInput): Meld {
-  if (meld.kind === 'ankan')
-    return createMeld({ tiles: meld.tiles, type: 'ankan' });
+  const tiles = meld.tiles.map(normalizeTile);
+  if (meld.kind === 'ankan') return createMeld({ tiles, type: 'ankan' });
   const { calledIndex, from } = meld;
   if (from === undefined || calledIndex === undefined) {
     throw new Error(
@@ -185,20 +191,18 @@ function toLibraryMeld(meld: MeldInput): Meld {
   return createMeld({
     calledIndex,
     from,
-    tiles: meld.tiles,
+    tiles,
     type:
       meld.kind === 'chi' ? 'run' : meld.kind === 'pon' ? 'triplet' : meld.kind,
   });
 }
 
 function toLibraryWinningTile(input: HandInput): WinningTile {
-  if (input.winMethod === 'tsumo') {
-    return { isTsumo: true, tile: input.winningTile };
-  }
-  if (input.from === undefined) {
+  const tile = normalizeTile(input.winningTile);
+  if (input.winMethod === 'tsumo') return { isTsumo: true, tile };
+  if (input.from === undefined)
     throw new Error('A ron win needs the seat that discarded');
-  }
-  return { from: input.from, tile: input.winningTile };
+  return { from: input.from, tile };
 }
 
 function toPayment(basicPoints: number, input: HandInput): Payment {

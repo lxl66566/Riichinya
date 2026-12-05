@@ -318,6 +318,37 @@ describe('dora', () => {
   });
 });
 
+describe('red fives in a run', () => {
+  it('keeps sanshoku when a closed run holds the red five', () => {
+    const interpretation = bestOf(handInput('046m234456p456s77z', '6m'));
+    expect(yakuNames(interpretation)).toEqual(['sanshoku']);
+    expect(interpretation.yakuHan).toBe(2);
+    expect(interpretation.dora.aka).toBe(1);
+    expect(interpretation.han).toBe(3);
+    expect(interpretation.fu).toBe(40);
+  });
+
+  it('keeps sanshoku when an open chi holds the red five', () => {
+    const interpretation = bestOf(
+      handInput('234456p456s77z', '5s', {
+        melds: [
+          {
+            calledIndex: 1,
+            from: 'east',
+            kind: 'chi',
+            tiles: ['4m', '0m', '6m'],
+          },
+        ],
+      }),
+    );
+    expect(yakuNames(interpretation)).toEqual(['sanshoku']);
+    expect(interpretation.yakuHan).toBe(1);
+    expect(interpretation.dora.aka).toBe(1);
+    expect(interpretation.han).toBe(2);
+    expect(interpretation.fu).toBe(30);
+  });
+});
+
 describe('honba and riichi sticks', () => {
   it('adds honba to every payer and the pot to the winner', () => {
     const interpretation = bestOf(

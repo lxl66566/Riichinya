@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   hanFuDeltas,
   handLabel,
+  MAX_QUICK_HAN,
   manualDeltas,
   toPlayerDeltas,
 } from './hand-quick';
-
-const YONMA = 4;
-const SANMA = 3;
 
 describe('han/fu payments', () => {
   it('pays a child ron, adds honba and hands the stick pot to the winner', () => {
@@ -18,8 +16,8 @@ describe('han/fu payments', () => {
       fu: 30,
       han: 3,
       honba: 1,
-      playerCount: YONMA,
       riichiSticks: 1,
+      rule: 'yonma',
       winMethod: 'ron',
       winnerSeat: 1,
     });
@@ -36,8 +34,8 @@ describe('han/fu payments', () => {
       fu: 40,
       han: 4,
       honba: 2,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'ron',
       winnerSeat: 1,
     });
@@ -46,14 +44,48 @@ describe('han/fu payments', () => {
     expect(deltas).toEqual([0, 12600, 0, -12600]);
   });
 
+  it('pays haneman instead of capping every hand at mangan', () => {
+    const deltas = hanFuDeltas({
+      dealerSeat: 0,
+      discarderSeat: 3,
+      fu: 30,
+      han: 6,
+      honba: 0,
+      riichiSticks: 0,
+      rule: 'yonma',
+      winMethod: 'ron',
+      winnerSeat: 1,
+    });
+
+    expect(deltas).toEqual([0, 12000, 0, -12000]);
+  });
+
+  it('pays a single yakuman at 8000 base and a double at 16000', () => {
+    const common = {
+      dealerSeat: 0,
+      discarderSeat: 3,
+      fu: 30,
+      honba: 0,
+      riichiSticks: 0,
+      rule: 'yonma' as const,
+      winMethod: 'ron' as const,
+      winnerSeat: 1,
+    };
+    const single = hanFuDeltas({ ...common, han: 13 });
+    const double = hanFuDeltas({ ...common, han: 26 });
+
+    expect(single).toEqual([0, 32000, 0, -32000]);
+    expect(double).toEqual([0, 64000, 0, -64000]);
+  });
+
   it('splits a child tsumo between the dealer and the other players', () => {
     const deltas = hanFuDeltas({
       dealerSeat: 0,
       fu: 40,
       han: 4,
       honba: 0,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'tsumo',
       winnerSeat: 2,
     });
@@ -67,8 +99,8 @@ describe('han/fu payments', () => {
       fu: 40,
       han: 4,
       honba: 0,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'tsumo',
       winnerSeat: 0,
     });
@@ -82,8 +114,8 @@ describe('han/fu payments', () => {
       fu: 40,
       han: 4,
       honba: 2,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'tsumo',
       winnerSeat: 2,
     });
@@ -97,8 +129,8 @@ describe('han/fu payments', () => {
       fu: 30,
       han: 3,
       honba: 0,
-      playerCount: SANMA,
       riichiSticks: 0,
+      rule: 'sanma',
       winMethod: 'tsumo',
       winnerSeat: 2,
     });
@@ -108,14 +140,15 @@ describe('han/fu payments', () => {
       fu: 40,
       han: 4,
       honba: 1,
-      playerCount: SANMA,
       riichiSticks: 0,
+      rule: 'sanma',
       winMethod: 'ron',
       winnerSeat: 1,
     });
 
     expect(tsumo).toEqual([-2000, -1000, 3000]);
-    expect(ron).toEqual([0, 8300, -8300]);
+    // Sanma honba is 200 per counter, not the yonma 300.
+    expect(ron).toEqual([0, 8200, -8200]);
   });
 
   it('rounds each payment up to 100 at the lowest values', () => {
@@ -126,8 +159,8 @@ describe('han/fu payments', () => {
       fu: 20,
       han: 1,
       honba: 0,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'ron',
       winnerSeat: 1,
     });
@@ -136,8 +169,8 @@ describe('han/fu payments', () => {
       fu: 20,
       han: 1,
       honba: 0,
-      playerCount: YONMA,
       riichiSticks: 0,
+      rule: 'yonma',
       winMethod: 'tsumo',
       winnerSeat: 1,
     });
@@ -154,10 +187,26 @@ describe('han/fu payments', () => {
         fu: 30,
         han: 3,
         honba: 0,
-        playerCount: YONMA,
         riichiSticks: 0,
+        rule: 'yonma',
         winMethod: 'ron',
         winnerSeat: 2,
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it('rejects han above the quick-table range', () => {
+    expect(() =>
+      hanFuDeltas({
+        dealerSeat: 0,
+        discarderSeat: 2,
+        fu: 30,
+        han: MAX_QUICK_HAN + 1,
+        honba: 0,
+        riichiSticks: 0,
+        rule: 'yonma',
+        winMethod: 'ron',
+        winnerSeat: 1,
       }),
     ).toThrow(RangeError);
   });
@@ -167,7 +216,7 @@ describe('direct payments', () => {
   it('collects the payer amounts and the stick pot', () => {
     const deltas = manualDeltas({
       payments: [0, 0, 3000, 2000],
-      playerCount: YONMA,
+      playerCount: 4,
       riichiSticks: 1,
       winnerSeat: 0,
     });
@@ -179,7 +228,7 @@ describe('direct payments', () => {
     expect(() =>
       manualDeltas({
         payments: [1000, 0, 0, 0],
-        playerCount: YONMA,
+        playerCount: 4,
         riichiSticks: 0,
         winnerSeat: 0,
       }),
@@ -187,7 +236,7 @@ describe('direct payments', () => {
     expect(() =>
       manualDeltas({
         payments: [0, 0, 0, 0],
-        playerCount: YONMA,
+        playerCount: 4,
         riichiSticks: 0,
         winnerSeat: 0,
       }),

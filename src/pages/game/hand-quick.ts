@@ -1,17 +1,34 @@
 /**
- * Quick-hand arithmetic for the scorekeeper: converts han/fu or direct payments
- * into per-seat point deltas, and builds the audit label stored with the entry.
- * Seats follow `Session.players` order.
+ * Quick-hand arithmetic for the scorekeeper. Base points, limit tiers, rounding,
+ * honba and the riichi stick pot all come from the scoring engine; this module
+ * maps session seat indices onto engine seats and converts the engine's
+ * direction-keyed deltas back into `Session.players` order. Labels stay here
+ * because the engine has no notion of round markers.
  */
-import type { WinMethod } from '../../core/types';
+import {
+  applyPayment,
+  computeRonPayment,
+  computeTsumoPayment,
+} from '../../core/payments';
+import {
+  basicPointsFor,
+  ruleOptionsFor,
+  seatCount,
+  seatsFor,
+  YAKUMAN_HAN,
+} from '../../core/rules';
+import type {
+  Direction,
+  RuleKind,
+  ScoreInterpretation,
+  WinMethod,
+} from '../../core/types';
 
-/** Base points are capped at mangan, per the standard `fu * 2^(han + 2)` table. */
-const BASE_POINTS_CAP = 2000;
-const HONBA_RON = 300;
-const HONBA_TSUMO = 100;
-const RIICHI_STICK_POINTS = 1000;
-/** Every payment is rounded up to this unit after applying the multiplier. */
-const PAYMENT_UNIT = 100;
+/** 13 han is one yakuman and 26 is two; the quick table tops out there. */
+export const MAX_QUICK_HAN = YAKUMAN_HAN * 2;
+
+/** A declared riichi stick is worth 1000 points; direct payments track the pot themselves. */
+const RIICHI_STICK_VALUE = 1000;
 
 export interface HandLabelInput {
   dealerSeat: number;
@@ -29,8 +46,8 @@ export interface HanFuBase {
   fu: number;
   han: number;
   honba: number;
-  playerCount: number;
   riichiSticks: number;
+  rule: RuleKind;
   winnerSeat: number;
 }
 
@@ -75,34 +92,43 @@ export function handLabel(input: HandLabelInput): string {
 /** Deltas from the han/fu table, including honba and the riichi stick pot. */
 export function hanFuDeltas(input: HanFuPaymentInput): number[] {
   assertHanFuInput(input);
-  const deltas = Array.from({ length: input.playerCount }, () => 0);
-  const base = Math.min(input.fu * 2 ** (input.han + 2), BASE_POINTS_CAP);
-  const winnerIsDealer = input.winnerSeat === input.dealerSeat;
-
-  if (input.winMethod === 'ron') {
-    const multiplier = winnerIsDealer ? 6 : 4;
-    const payment = roundUpToUnit(base * multiplier) + input.honba * HONBA_RON;
-    deltas[input.winnerSeat] =
-      payment + input.riichiSticks * RIICHI_STICK_POINTS;
-    deltas[input.discarderSeat] = -payment;
-  } else {
-    let received = 0;
-    for (let seat = 0; seat < input.playerCount; seat += 1) {
-      if (seat === input.winnerSeat) {
-        continue;
-      }
-      // The dealer pays double; a dealer win doubles every non-dealer payment.
-      const multiplier = winnerIsDealer || seat === input.dealerSeat ? 2 : 1;
-      const payment =
-        roundUpToUnit(base * multiplier) + input.honba * HONBA_TSUMO;
-      deltas[seat] = -payment;
-      received += payment;
-    }
-    deltas[input.winnerSeat] =
-      received + input.riichiSticks * RIICHI_STICK_POINTS;
-  }
-
-  return deltas;
+  const winnerSeat = directionForSeat(
+    input.rule,
+    input.dealerSeat,
+    input.winnerSeat,
+  );
+  const common = {
+    basicPoints: basicPointsFor(
+      input.han,
+      input.fu,
+      yakumanMultiplierFor(input.han),
+      ruleOptionsFor(input.rule),
+    ),
+    honba: input.honba,
+    riichiSticks: input.riichiSticks,
+    rule: input.rule,
+    winnerSeat,
+  };
+  const payment =
+    input.winMethod === 'ron'
+      ? computeRonPayment({
+          ...common,
+          from: directionForSeat(
+            input.rule,
+            input.dealerSeat,
+            input.discarderSeat,
+          ),
+        })
+      : computeTsumoPayment(common);
+  const engineDeltas = applyPayment(
+    paymentOnly(payment),
+    winnerSeat,
+    input.rule,
+  );
+  return seatsFor(input.rule).map(
+    (_, seat) =>
+      engineDeltas[directionForSeat(input.rule, input.dealerSeat, seat)],
+  );
 }
 
 /** Deltas from directly entered payer amounts; the winner collects the sum. */
@@ -118,8 +144,7 @@ export function manualDeltas(input: ManualPaymentInput): number[] {
     deltas[seat] = 0 - payment;
     received += payment;
   }
-  deltas[input.winnerSeat] =
-    received + input.riichiSticks * RIICHI_STICK_POINTS;
+  deltas[input.winnerSeat] = received + input.riichiSticks * RIICHI_STICK_VALUE;
   return deltas;
 }
 
@@ -147,18 +172,23 @@ function assertCount(value: number, name: string): void {
 }
 
 function assertHanFuInput(input: HanFuPaymentInput): void {
-  assertSeats(input.playerCount, input.winnerSeat, 'winner');
-  assertSeats(input.playerCount, input.dealerSeat, 'dealer');
+  const count = seatCount(input.rule);
+  assertSeats(count, input.winnerSeat, 'winner');
+  assertSeats(count, input.dealerSeat, 'dealer');
   if (!Number.isInteger(input.fu) || input.fu < 20 || input.fu > 110) {
     throw new RangeError(`fu out of range: ${String(input.fu)}`);
   }
-  if (!Number.isInteger(input.han) || input.han < 1 || input.han > 13) {
+  if (
+    !Number.isInteger(input.han) ||
+    input.han < 1 ||
+    input.han > MAX_QUICK_HAN
+  ) {
     throw new RangeError(`han out of range: ${String(input.han)}`);
   }
   assertCount(input.honba, 'honba');
   assertCount(input.riichiSticks, 'riichiSticks');
   if (input.winMethod === 'ron') {
-    assertSeats(input.playerCount, input.discarderSeat, 'discarder');
+    assertSeats(count, input.discarderSeat, 'discarder');
     if (input.discarderSeat === input.winnerSeat) {
       throw new RangeError('the winner cannot discard the winning tile');
     }
@@ -197,6 +227,43 @@ function assertSeats(playerCount: number, seat: number, name: string): void {
   }
 }
 
-function roundUpToUnit(value: number): number {
-  return Math.ceil(value / PAYMENT_UNIT) * PAYMENT_UNIT;
+/**
+ * Engine seat of a table position, rotating so the chosen dealer is east. The
+ * payment builders only distinguish the dealer from the other players.
+ */
+function directionForSeat(
+  rule: RuleKind,
+  dealerSeat: number,
+  seat: number,
+): Direction {
+  const seats = seatsFor(rule);
+  const direction = seats[(seat - dealerSeat + seats.length) % seats.length];
+  if (!direction) {
+    throw new RangeError(`seat out of range: ${String(seat)}`);
+  }
+  return direction;
+}
+
+/** `applyPayment` reads only `payment`; the rest is a type-complete stub. */
+function paymentOnly(
+  payment: ScoreInterpretation['payment'],
+): ScoreInterpretation {
+  return {
+    basicPoints: 0,
+    dora: { aka: 0, dora: 0, kita: 0, total: 0, ura: 0 },
+    fu: 0,
+    fuEntries: [],
+    han: 0,
+    isStandardHand: false,
+    payment,
+    rawFu: 0,
+    waitType: 'tanki',
+    yaku: [],
+    yakuHan: 0,
+  };
+}
+
+/** A 13-han entry is a yakuman; 26 han doubles it. */
+function yakumanMultiplierFor(han: number): number {
+  return han >= YAKUMAN_HAN ? Math.floor(han / YAKUMAN_HAN) : 0;
 }

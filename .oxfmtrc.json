@@ -16,6 +16,7 @@
     "dist",
     "coverage",
     "node_modules",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    "src/core/__fixtures__"
   ]
 }

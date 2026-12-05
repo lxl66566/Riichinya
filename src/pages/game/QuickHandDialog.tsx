@@ -12,6 +12,7 @@ import Dialog from '../../components/ui/Dialog';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
+import { seatCount } from '../../core/rules';
 import type { WinMethod } from '../../core/types';
 import type { Session } from '../../store/sessions';
 import { deltaTone, parseIntegerInput, signedPoints } from './deltas';
@@ -20,6 +21,7 @@ import { PointsField, TextField } from './Fields';
 import {
   hanFuDeltas,
   handLabel,
+  MAX_QUICK_HAN,
   manualDeltas,
   toPlayerDeltas,
 } from './hand-quick';
@@ -119,8 +121,14 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       const han = requireInteger(hanText(), '番数');
       const fu = requireInteger(fuText(), '符数');
       const honba = requireInteger(honbaText(), '本场数');
-      if (han < 1 || han > 13) {
-        throw new Error('番数需在 1–13 之间');
+      const expectedPlayers = seatCount(props.session.rule);
+      if (props.session.players.length !== expectedPlayers) {
+        throw new Error(
+          `番/符早见需要 ${String(expectedPlayers)} 名玩家，当前对局有 ${String(props.session.players.length)} 名`,
+        );
+      }
+      if (han < 1 || han > MAX_QUICK_HAN) {
+        throw new Error(`番数需在 1–${String(MAX_QUICK_HAN)} 之间`);
       }
       if (fu < 20 || fu > 110) {
         throw new Error('符数需在 20–110 之间');
@@ -133,8 +141,8 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
         fu,
         han,
         honba,
-        playerCount: props.session.players.length,
         riichiSticks: sticks,
+        rule: props.session.rule,
         winnerSeat: winner,
       };
       const deltas =
@@ -302,6 +310,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
               value={honbaText()}
             />
           </div>
+          <p class="game-form-hint">13 翻起为役满，26 翻为二倍役满。</p>
         </Show>
 
         <div class="game-field-row">
