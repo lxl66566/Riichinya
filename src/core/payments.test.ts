@@ -5,7 +5,37 @@ import {
   computeRonPayment,
   computeTsumoPayment,
 } from './payments';
+import { basicPointsFor, seatsFor } from './rules';
 import type { ScoreInterpretation } from './types';
+
+/** One riichi stick, already deducted before the hand is scored. */
+const STICK = 1000;
+
+/**
+ * Han/fu pairs covering every limit tier plus the fu boundaries a cap depends
+ * on; `basicPointsFor` turns them into the base points payments use.
+ */
+const HAN_FU: readonly (readonly [number, number])[] = [
+  [1, 30],
+  [1, 40],
+  [2, 25],
+  [2, 30],
+  [2, 40],
+  [2, 70],
+  [3, 25],
+  [3, 30],
+  [3, 40],
+  [3, 60],
+  [4, 20],
+  [4, 25],
+  [4, 30],
+  [4, 40],
+  [5, 30],
+  [6, 30],
+  [8, 30],
+  [11, 30],
+  [13, 30],
+];
 
 /** Only `payment` matters to `applyPayment`, so the rest of the hand is a stub. */
 function paymentOnly(
@@ -131,6 +161,12 @@ describe('tsumo', () => {
       fromEachNonDealer: 1500,
     });
   });
+
+  it('adds honba to both sanma payers', () => {
+    expect(
+      tsumoPayment(2000, 'south', { honba: 1, rule: 'sanma' }).tsumo,
+    ).toEqual({ fromDealer: 4100, fromEachNonDealer: 2100 });
+  });
 });
 
 describe('applyPayment', () => {
@@ -174,5 +210,65 @@ describe('applyPayment', () => {
       'sanma',
     );
     expect(deltas).toEqual({ east: -4000, north: 0, south: 6000, west: -2000 });
+  });
+
+  it('moves a sanma ron payment from the discarder', () => {
+    const deltas = applyPayment(
+      paymentOnly(ronPayment(2000, 'east', { rule: 'sanma' })),
+      'east',
+      'sanma',
+    );
+    expect(deltas).toEqual({ east: 12000, north: 0, south: 0, west: -12000 });
+  });
+});
+
+describe('payment invariants', () => {
+  it('keeps every payment zero-sum apart from the stick pot', () => {
+    let checked = 0;
+    for (const [han, fu] of HAN_FU) {
+      const basicPoints = basicPointsFor(han, fu, 0);
+      for (const rule of ['sanma', 'yonma'] as const) {
+        for (const winnerSeat of seatsFor(rule)) {
+          const discarder = seatsFor(rule).find(seat => seat !== winnerSeat);
+          if (discarder === undefined) throw new Error('no other seat');
+          for (const honba of [0, 1, 2]) {
+            for (const riichiSticks of [0, 1]) {
+              const payments = [
+                computeRonPayment({
+                  basicPoints,
+                  from: discarder,
+                  honba,
+                  riichiSticks,
+                  rule,
+                  winnerSeat,
+                }),
+                computeTsumoPayment({
+                  basicPoints,
+                  honba,
+                  riichiSticks,
+                  rule,
+                  winnerSeat,
+                }),
+              ];
+              for (const payment of payments) {
+                const deltas = applyPayment(
+                  paymentOnly(payment),
+                  winnerSeat,
+                  rule,
+                );
+                const pot = riichiSticks * STICK;
+                // The winner takes the pot, so every other delta gives it up.
+                expect(deltas[winnerSeat]).toBe(payment.fromPlayers + pot);
+                expect(
+                  Object.values(deltas).reduce((sum, delta) => sum + delta, 0),
+                ).toBe(pot);
+                checked++;
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
   });
 });

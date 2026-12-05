@@ -17,7 +17,9 @@
  *
  * Notation is parsed with kobalab's own `lib/shoupai.js` (plain CommonJS, no
  * dependencies), so this script must read a checkout. Point `KOBALAB_MAJIANG_CORE`
- * at an existing clone, or let it shallow-clone into the OS temp directory.
+ * at an existing clone, or let it clone into the OS temp directory; either
+ * checkout is moved to `KOBALAB_COMMIT`. Its `git rev-parse HEAD` is written to
+ * the fixture, so a frozen expectation set always names the code producing it.
  *
  * Usage: node scripts/fetch-kobalab-oracle.mjs
  */
@@ -29,6 +31,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const KOBALAB_REPOSITORY = 'https://github.com/kobalab/majiang-core.git';
+/** Pinned upstream commit; the fixture records the clone's `HEAD` for it. */
+const KOBALAB_COMMIT = '7e964296dd8eb5ff5a32f8182acdc6a0c2a81cbb';
 const KOBALAB_CLONE =
   process.env.KOBALAB_MAJIANG_CORE ?? join(tmpdir(), 'kobalab-majiang-core');
 const SAMPLE_STEP = 30;
@@ -137,16 +141,33 @@ function compactInput(input) {
   );
 }
 
-function ensureClone() {
-  const huleData = join(KOBALAB_CLONE, 'test/data/hule.json');
-  if (existsSync(huleData)) return huleData;
-  mkdirSync(dirname(KOBALAB_CLONE), { recursive: true });
-  execFileSync(
-    'git',
-    ['clone', '--depth', '1', KOBALAB_REPOSITORY, KOBALAB_CLONE],
-    { stdio: 'inherit' },
-  );
-  return huleData;
+function ensureCheckout() {
+  if (!existsSync(join(KOBALAB_CLONE, '.git'))) {
+    mkdirSync(dirname(KOBALAB_CLONE), { recursive: true });
+    execFileSync(
+      'git',
+      [
+        'clone',
+        '--quiet',
+        '--filter=blob:none',
+        KOBALAB_REPOSITORY,
+        KOBALAB_CLONE,
+      ],
+      { stdio: 'inherit' },
+    );
+  }
+  if (headCommit() !== KOBALAB_COMMIT) {
+    execFileSync(
+      'git',
+      ['-C', KOBALAB_CLONE, 'checkout', '--quiet', KOBALAB_COMMIT],
+      { stdio: 'inherit' },
+    );
+  }
+  const commit = headCommit();
+  if (commit !== KOBALAB_COMMIT) {
+    throw new Error(`clone at ${commit}, expected ${KOBALAB_COMMIT}`);
+  }
+  return { commit, huleData: join(KOBALAB_CLONE, 'test/data/hule.json') };
 }
 
 /** Tiles of one suit in ascending order, a red five printed as `0`. */
@@ -164,6 +185,18 @@ function expandCounts(suit, counts) {
     }
   }
   return tiles;
+}
+
+/** Commit the checkout currently holds; empty when `KOBALAB_CLONE` is no repo. */
+function headCommit() {
+  try {
+    return execFileSync('git', ['-C', KOBALAB_CLONE, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
 }
 
 function isSampled(index, expected) {
@@ -185,7 +218,7 @@ function limitOf(expected, basicPoints) {
 }
 
 function main() {
-  const huleData = ensureClone();
+  const { commit, huleData } = ensureCheckout();
   const Shoupai = createRequire(import.meta.url)(
     join(KOBALAB_CLONE, 'lib/shoupai.js'),
   );
@@ -230,7 +263,7 @@ function main() {
   // One case per line keeps the generated file compact and diffable;
   // `.oxfmtrc.json` excludes the fixture directory from formatting.
   const lines = cases.map(entry => JSON.stringify(entry));
-  const header = JSON.stringify({ ruleOptions: RULE_OPTIONS, skipped });
+  const header = JSON.stringify({ commit, ruleOptions: RULE_OPTIONS, skipped });
   writeFileSync(
     FIXTURE_PATH,
     `{"cases":[\n${lines.join(',\n')}\n],"source":${JSON.stringify(
@@ -238,7 +271,7 @@ function main() {
     )},${header.slice(1)}\n`,
   );
   console.log(
-    `Wrote ${String(cases.length)} cases to ${FIXTURE_PATH} ` +
+    `Wrote ${String(cases.length)} cases from ${commit} to ${FIXTURE_PATH} ` +
       `(${JSON.stringify(skipped)} skipped).`,
   );
 }

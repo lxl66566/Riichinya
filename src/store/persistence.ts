@@ -36,8 +36,8 @@ export interface PersistentOptions extends LoadOptions {
 export interface PersistentSignal<T> {
   /** Cancels a pending debounced write after flushing it; drops event listeners. */
   dispose(): void;
-  /** Writes a pending value immediately. */
-  flush(): void;
+  /** Writes a pending value immediately; false when storage rejected it. */
+  flush(): boolean;
   set(next: ((previous: T) => T) | T): void;
   readonly value: Accessor<T>;
 }
@@ -77,16 +77,17 @@ export function createPersistentSignal<T>(
   let pending: undefined | { value: T };
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const flush = (): void => {
+  const flush = (): boolean => {
     if (timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
     }
     const next = pending;
     pending = undefined;
-    if (next) {
-      saveStored(name, schema, next.value, options);
+    if (!next) {
+      return true;
     }
+    return saveStored(name, schema, next.value, options);
   };
 
   const set = (next: ((previous: T) => T) | T): void => {

@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+
+import { computeRonPayment, computeTsumoPayment } from '../../../core/payments';
+import { SOUL_RULES } from '../../../core/rules';
+import type {
+  HandInput,
+  RuleKind,
+  ScoreInterpretation,
+} from '../../../core/types';
+import { createSession, type Session } from '../../../store/sessions';
+import {
+  applyBlockReason,
+  handRecordLabel,
+  playerDeltas,
+  seatDeltasForHand,
+  sessionBlockReason,
+  sessionSeats,
+} from './apply-hand';
+
+function handOf(overrides: Partial<HandInput> = {}): HandInput {
+  return {
+    chankan: false,
+    chiihou: false,
+    closedTiles: [],
+    doraIndicators: [],
+    doubleRiichi: false,
+    from: 'west',
+    haitei: false,
+    honba: 0,
+    houtei: false,
+    ippatsu: false,
+    kita: 0,
+    melds: [],
+    riichi: false,
+    riichiSticks: 0,
+    rinshan: false,
+    roundWind: 'east',
+    rule: 'yonma',
+    rules: SOUL_RULES,
+    seatWind: 'south',
+    tenhou: false,
+    uraIndicators: [],
+    winMethod: 'ron',
+    winningTile: '4m',
+    ...overrides,
+  };
+}
+
+function interpretationOf(
+  rule: RuleKind,
+  winMethod: 'ron' | 'tsumo',
+  overrides: Partial<ScoreInterpretation> = {},
+): ScoreInterpretation {
+  const shared = {
+    basicPoints: 2000,
+    honba: 0,
+    riichiSticks: 0,
+    rule,
+    winnerSeat: 'south' as const,
+  };
+  return {
+    basicPoints: 2000,
+    dora: { aka: 0, dora: 0, kita: 0, total: 0, ura: 0 },
+    fu: 30,
+    fuEntries: [],
+    han: 5,
+    isStandardHand: true,
+    limit: 'mangan',
+    payment:
+      winMethod === 'ron'
+        ? computeRonPayment({ ...shared, from: 'west' })
+        : computeTsumoPayment(shared),
+    rawFu: 30,
+    waitType: 'ryanmen',
+    yaku: [{ han: 1, name: 'tanyao' }],
+    yakuHan: 1,
+    ...overrides,
+  };
+}
+
+/** Deltas in session seat order, so random player ids do not matter. */
+function seatDeltas(
+  session: Session,
+  interpretation: ScoreInterpretation,
+): number[] {
+  const deltas = playerDeltas(
+    session,
+    seatDeltasForHand(interpretation, 'south', session.rule),
+  );
+  return sessionSeats(session).map(item => deltas[item.player.id] ?? 0);
+}
+
+function sessionOf(rule: RuleKind): Session {
+  return createSession({
+    createdAt: 0,
+    name: '测试',
+    playerNames: ['东', '南', '西', '北'].slice(0, rule === 'sanma' ? 3 : 4),
+    rule,
+  });
+}
+
+describe('session seats', () => {
+  it('maps seats to players in turn order', () => {
+    const session = sessionOf('sanma');
+
+    expect(
+      sessionSeats(session).map(item => [item.seat, item.player.name]),
+    ).toEqual([
+      ['east', '东'],
+      ['south', '南'],
+      ['west', '西'],
+    ]);
+  });
+});
+
+describe('session compatibility', () => {
+  it('rejects a different rule kind', () => {
+    expect(sessionBlockReason(sessionOf('sanma'), 'yonma')).toContain('三麻');
+  });
+
+  it('rejects a player count that does not match the rule', () => {
+    const session = sessionOf('yonma');
+    const short = { ...session, players: session.players.slice(0, 3) };
+
+    expect(sessionBlockReason(short, 'yonma')).toContain('3 名玩家');
+  });
+
+  it('does not let the winner discard the winning tile', () => {
+    const session = sessionOf('yonma');
+
+    expect(applyBlockReason(handOf({ from: 'south' }), session, 'south')).toBe(
+      '和了者不能是放铳者。',
+    );
+  });
+
+  it('rejects a winner seat the session does not have', () => {
+    const session = sessionOf('sanma');
+
+    expect(
+      applyBlockReason(handOf({ rule: 'sanma' }), session, 'north'),
+    ).toContain('不在该对局中');
+  });
+});
+
+describe('seat deltas', () => {
+  it('debits only the discarder on a ron', () => {
+    const session = sessionOf('yonma');
+
+    expect(seatDeltas(session, interpretationOf('yonma', 'ron'))).toEqual([
+      0, 8000, -8000, 0,
+    ]);
+  });
+
+  it('splits a yonma tsumo between dealer and children', () => {
+    const session = sessionOf('yonma');
+
+    expect(seatDeltas(session, interpretationOf('yonma', 'tsumo'))).toEqual([
+      -4000, 8000, -2000, -2000,
+    ]);
+  });
+
+  it('uses the two sanma payers instead of a fourth seat', () => {
+    const session = sessionOf('sanma');
+
+    expect(seatDeltas(session, interpretationOf('sanma', 'tsumo'))).toEqual([
+      -4000, 6000, -2000,
+    ]);
+  });
+});
+
+describe('handRecordLabel', () => {
+  it('joins round, method, yaku, fu/han and points in a fixed order', () => {
+    const interpretation = interpretationOf('yonma', 'ron', {
+      fu: 30,
+      han: 2,
+      limit: undefined,
+      payment: computeRonPayment({
+        basicPoints: 500,
+        from: 'west',
+        honba: 0,
+        riichiSticks: 0,
+        rule: 'yonma',
+        winnerSeat: 'south',
+      }),
+      yaku: [
+        { han: 1, name: 'tanyao' },
+        { han: 1, name: 'pinfu' },
+      ],
+    });
+
+    expect(handRecordLabel(handOf(), interpretation)).toBe(
+      '東场 荣和 断幺九、平和 30符2翻 2000点',
+    );
+  });
+
+  it('shows the limit tier instead of the han count and keeps honba', () => {
+    expect(
+      handRecordLabel(handOf({ honba: 2 }), interpretationOf('yonma', 'ron')),
+    ).toBe('東场 荣和 断幺九 满贯 2本场 8000点');
+  });
+});

@@ -191,6 +191,7 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     [],
     { storage },
   );
+  dropInvalidSessions(persisted);
 
   const update = (
     sessionId: string,
@@ -346,7 +347,8 @@ export function replaceEntries(
 export function sessionIssues(session: Session): string[] {
   const issues: string[] = [];
   const count = session.players.length;
-  if (count < MIN_PLAYERS || count > MAX_PLAYERS) {
+  const expected = RULE_PLAYER_COUNT[session.rule];
+  if (count < MIN_PLAYERS || count > expected) {
     issues.push(`session ${session.id} has ${String(count)} players`);
   }
   const ids = new Set<string>();
@@ -356,9 +358,10 @@ export function sessionIssues(session: Session): string[] {
     }
     ids.add(player.id);
   }
-  if (session.uma.length < count) {
+  // Uma is indexed by rank, so it covers the full table even when seats are empty.
+  if (session.uma.length !== expected) {
     issues.push(
-      `session ${session.id} has ${String(session.uma.length)} uma slots`,
+      `session ${session.id} has ${String(session.uma.length)} uma slots, expected ${String(expected)}`,
     );
   }
   for (const entry of session.entries) {
@@ -389,6 +392,30 @@ function assertValidEntry(session: Session, entry: SessionEntry): void {
   if (issues.length > 0) {
     throw new TypeError(issues.join('; '));
   }
+}
+
+/**
+ * Drops stored sessions that fail `sessionIssues`; their entries would silently
+ * lose deltas of players the session no longer holds. Reported once.
+ */
+function dropInvalidSessions(persisted: PersistentSignal<Session[]>): void {
+  const loaded = persisted.value();
+  const valid: Session[] = [];
+  const dropped: string[] = [];
+  for (const session of loaded) {
+    if (sessionIssues(session).length > 0) {
+      dropped.push(session.id);
+    } else {
+      valid.push(session);
+    }
+  }
+  if (dropped.length === 0) {
+    return;
+  }
+  console.warn(
+    `[sessions] dropped ${String(dropped.length)} of ${String(loaded.length)} stored sessions: ${dropped.join(', ')}`,
+  );
+  persisted.set(valid);
 }
 
 function newId(): string {

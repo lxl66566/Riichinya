@@ -1,0 +1,185 @@
+/** Result rail: multiple interpretations, copy text and the session bridge. */
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
+
+import Badge from '../../../components/ui/Badge';
+import Button from '../../../components/ui/Button';
+import SegmentedControl from '../../../components/ui/SegmentedControl';
+import type { HandInput, ScoreResult } from '../../../core/types';
+import ApplyHandDialog from '../apply/ApplyHandDialog';
+import type { HandIssue } from '../input/validate';
+import { copyText } from './copy-text';
+import FuBreakdown from './FuBreakdown';
+import HandDisplay from './HandDisplay';
+import ResultCard from './ResultCard';
+import YakuList from './YakuList';
+
+export interface ResultPanelProps {
+  hand: HandInput;
+  issues: readonly HandIssue[];
+  result: ScoreResult;
+}
+
+interface CopyStatus {
+  text: string;
+  tone: 'danger' | 'success';
+}
+
+function ResultPanel(props: ResultPanelProps): JSX.Element {
+  const [selected, setSelected] = createSignal(0);
+  const [copyStatus, setCopyStatus] = createSignal<CopyStatus>();
+  const [applyOpen, setApplyOpen] = createSignal(false);
+
+  const interpretations = (): ScoreResult['interpretations'] =>
+    props.result.interpretations;
+  const activeIndex = (): number =>
+    Math.min(selected(), Math.max(0, interpretations().length - 1));
+  const active = createMemo(
+    () => interpretations()[activeIndex()] ?? props.result.best,
+  );
+  const problems = createMemo(() => {
+    const errors = props.issues
+      .filter(issue => issue.level === 'error')
+      .map(issue => issue.message);
+    return [...new Set([...errors, ...props.result.errors])].slice(0, 6);
+  });
+  const warnings = createMemo(() =>
+    props.issues
+      .filter(issue => issue.level === 'warning')
+      .map(issue => issue.message),
+  );
+  const validationErrors = createMemo(() =>
+    props.issues
+      .filter(issue => issue.level === 'error')
+      .map(issue => issue.message),
+  );
+
+  const handleCopy = async (): Promise<void> => {
+    const interpretation = active();
+    if (interpretation === undefined) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(
+        copyText({ hand: props.hand, interpretation }),
+      );
+      setCopyStatus({ text: '已复制结果', tone: 'success' });
+    } catch {
+      setCopyStatus({
+        text: '复制失败，请检查浏览器剪贴板权限',
+        tone: 'danger',
+      });
+    }
+  };
+
+  return (
+    <section aria-label="计算结果" class="calc-result">
+      <Show
+        fallback={
+          <div class="calc-card calc-empty">
+            <h2 class="calc-result-title">和了结果</h2>
+            <p class="calc-empty-text">完成 14 张手牌后自动计算。</p>
+            <div aria-live="polite" class="calc-empty-status">
+              <Show when={problems().length > 0}>
+                <ul class="calc-problems">
+                  <For each={problems()}>{problem => <li>{problem}</li>}</For>
+                </ul>
+              </Show>
+            </div>
+          </div>
+        }
+        when={active()}
+      >
+        {interpretation => (
+          <>
+            <Show when={interpretations().length > 1}>
+              <div class="calc-interpretations">
+                <span class="calc-section-hint">
+                  高点法: {activeIndex() + 1}/{interpretations().length}
+                </span>
+                <SegmentedControl
+                  label={`高点法: ${String(activeIndex() + 1)}/${String(interpretations().length)}`}
+                  onChange={value => {
+                    setSelected(Number(value));
+                  }}
+                  options={interpretations().map((_, index) => ({
+                    label: `#${String(index + 1)}`,
+                    value: String(index),
+                  }))}
+                  value={String(activeIndex())}
+                />
+              </div>
+            </Show>
+
+            <div class="calc-card">
+              <h2 class="calc-result-title">和了结果</h2>
+              <ResultCard hand={props.hand} interpretation={interpretation()} />
+              <HandDisplay
+                interpretation={interpretation()}
+                winningTile={props.hand.winningTile}
+              />
+              <YakuList interpretation={interpretation()} />
+              <FuBreakdown
+                interpretation={interpretation()}
+                winMethod={props.hand.winMethod}
+              />
+
+              <div class="calc-actions">
+                <Button
+                  onClick={() => {
+                    void handleCopy();
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  复制结果
+                </Button>
+                <Button
+                  onClick={() => {
+                    setApplyOpen(true);
+                  }}
+                  size="sm"
+                >
+                  记入牌局
+                </Button>
+              </div>
+
+              <Show when={copyStatus()}>
+                {status => (
+                  <div aria-live="polite" class="calc-status">
+                    <Badge tone={status().tone}>{status().text}</Badge>
+                  </div>
+                )}
+              </Show>
+
+              <Show when={validationErrors().length > 0}>
+                <ul class="calc-problems">
+                  <For each={validationErrors()}>
+                    {problem => <li>{problem}</li>}
+                  </For>
+                </ul>
+              </Show>
+
+              <Show when={warnings().length > 0}>
+                <ul class="calc-warnings">
+                  <For each={warnings()}>{warning => <li>{warning}</li>}</For>
+                </ul>
+              </Show>
+            </div>
+
+            <Show when={applyOpen()}>
+              <ApplyHandDialog
+                hand={props.hand}
+                interpretation={interpretation()}
+                onClose={() => {
+                  setApplyOpen(false);
+                }}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+    </section>
+  );
+}
+
+export default ResultPanel;

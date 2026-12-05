@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { SOUL_RULES } from './rules';
-import { scoreHand } from './scoring';
+import { scoreHand, validateHandInput } from './scoring';
 import { parseTiles } from './tiles';
 import type {
   HandInput,
   MeldInput,
+  RuleOptions,
   ScoreInterpretation,
   ScoreResult,
   Tile,
@@ -195,6 +196,21 @@ describe('rules-spec regression examples', () => {
     expect(yakuNames(interpretation)).toEqual(['tanyao']);
     expect(interpretation.payment.ron?.amount).toBe(1000);
   });
+
+  it('counts a 連風牌 pair as 4 fu', () => {
+    const interpretation = bestOf(
+      handInput('234m456m678p11z345s', '5s', {
+        riichi: true,
+        seatWind: 'east',
+      }),
+    );
+    expect(interpretation.fuEntries).toEqual(
+      expect.arrayContaining([{ reason: 'double wind pair', value: 4 }]),
+    );
+    expect(interpretation.rawFu).toBe(34);
+    expect(interpretation.fu).toBe(40);
+    expect(interpretation.payment.ron?.amount).toBe(2000);
+  });
 });
 
 describe('yakuman', () => {
@@ -256,6 +272,65 @@ describe('yakuman', () => {
     );
     expect(interpretation.dora.dora).toBe(2);
     expect(interpretation.han).toBe(26);
+  });
+
+  it('pays 大四喜 as a double yakuman', () => {
+    const interpretation = bestOf(
+      handInput('111z222z333z99m', '9m', {
+        melds: [
+          {
+            calledIndex: 0,
+            from: 'west',
+            kind: 'pon',
+            tiles: ['4z', '4z', '4z'],
+          },
+        ],
+      }),
+    );
+    expect(yakuNames(interpretation)).toEqual(['daisuushii']);
+    expect(interpretation.yakuHan).toBe(26);
+    expect(interpretation.limit).toBe('double-yakuman');
+    expect(interpretation.basicPoints).toBe(16000);
+    expect(interpretation.payment.ron?.amount).toBe(64000);
+  });
+
+  it('pays 純正九蓮宝燈 as a double yakuman', () => {
+    const interpretation = bestOf(handInput('1112345678999m5m', '5m'));
+    expect(yakuNames(interpretation)).toEqual(['chuuren-poutou']);
+    expect(interpretation.limit).toBe('double-yakuman');
+    expect(interpretation.payment.ron?.amount).toBe(64000);
+  });
+
+  it('pays a tenhou and a chiihou as a single yakuman', () => {
+    const dealer = bestOf(
+      handInput('234m456m678p34s55p5s', '5s', {
+        seatWind: 'east',
+        tenhou: true,
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(yakuNames(dealer)).toEqual(['tenhou']);
+    expect(dealer.han).toBe(13);
+    expect(dealer.limit).toBe('yakuman');
+    expect(dealer.payment.tsumo).toEqual({
+      fromDealer: 0,
+      fromEachNonDealer: 16000,
+    });
+    expect(dealer.payment.fromPlayers).toBe(48000);
+
+    const child = bestOf(
+      handInput('234m456m678p34s55p5s', '5s', {
+        chiihou: true,
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(yakuNames(child)).toEqual(['chiihou']);
+    expect(child.han).toBe(13);
+    expect(child.payment.tsumo).toEqual({
+      fromDealer: 16000,
+      fromEachNonDealer: 8000,
+    });
+    expect(child.payment.fromPlayers).toBe(32000);
   });
 
   it('ranks every interpretation by payout', () => {
@@ -385,7 +460,6 @@ describe('sanma', () => {
     kind: 'pon',
     tiles: ['8p', '8p', '8p'],
   };
-
   it('pays mangan to a child and the dealer on a ron', () => {
     const child = bestOf(
       handInput('123p456p345p55p', '5p', {
@@ -425,15 +499,33 @@ describe('sanma', () => {
     expect(interpretation.payment.fromPlayers).toBe(6000);
   });
 
+  it('pays a dealer mangan tsumo from the two other players', () => {
+    const interpretation = bestOf(
+      handInput('123p123p456p345s55s', '5s', {
+        ippatsu: true,
+        riichi: true,
+        rule: 'sanma',
+        seatWind: 'east',
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(interpretation.limit).toBe('mangan');
+    expect(interpretation.payment.tsumo).toEqual({
+      fromDealer: 0,
+      fromEachNonDealer: 4000,
+    });
+    expect(interpretation.payment.fromPlayers).toBe(8000);
+  });
+
   it('counts 北 and kan tiles as dora without changing the yaku', () => {
     const interpretation = bestOf(
       handInput('234s55s', '5s', {
-        doraIndicators: ['9m'],
+        doraIndicators: ['1m'],
         kita: 2,
         melds: [
-          { kind: 'ankan', tiles: ['1m', '1m', '1m', '1m'] },
           { kind: 'ankan', tiles: ['9m', '9m', '9m', '9m'] },
           { kind: 'ankan', tiles: ['1p', '1p', '1p', '1p'] },
+          { kind: 'ankan', tiles: ['2p', '2p', '2p', '2p'] },
         ],
         rule: 'sanma',
       }),
@@ -443,7 +535,7 @@ describe('sanma', () => {
       2,
     );
     expect(interpretation.dora.kita).toBe(2);
-    // The 1m kan holds four copies of the dora tile.
+    // In sanma a 1m indicator wraps onto 9m; the 9m kan holds four of them.
     expect(interpretation.dora.dora).toBe(4);
     expect(interpretation.dora.total).toBe(6);
     expect(interpretation.han).toBe(interpretation.yakuHan + 6);
@@ -462,6 +554,75 @@ describe('sanma', () => {
     expect(interpretation.dora.total).toBe(3);
     expect(interpretation.han).toBe(4);
     expect(interpretation.payment.ron?.amount).toBe(8000);
+  });
+});
+
+describe('situations', () => {
+  const KAN: MeldInput = { kind: 'ankan', tiles: ['1m', '1m', '1m', '1m'] };
+  const SHOUMINKAN: MeldInput = {
+    calledIndex: 3,
+    from: 'west',
+    kind: 'shouminkan',
+    tiles: ['1m', '1m', '1m', '1m'],
+  };
+
+  it('accepts rinshan after a kan', () => {
+    const interpretation = bestOf(
+      handInput('234s567s999s55s', '5s', {
+        melds: [KAN],
+        rinshan: true,
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(yakuNames(interpretation)).toEqual([
+      'rinshan-kaihou',
+      'menzen-tsumo',
+    ]);
+  });
+
+  it('accepts chankan on a shouminkan', () => {
+    const interpretation = bestOf(
+      handInput('234s567s999s55s', '5s', {
+        chankan: true,
+        melds: [SHOUMINKAN],
+      }),
+    );
+    expect(yakuNames(interpretation)).toEqual(['chankan']);
+  });
+
+  it('accepts rinshan after a 北 set aside in sanma', () => {
+    const pon: MeldInput = {
+      calledIndex: 0,
+      from: 'west',
+      kind: 'pon',
+      tiles: ['1p', '1p', '1p'],
+    };
+    const interpretation = bestOf(
+      handInput('234s567s999s55s', '5s', {
+        kita: 1,
+        melds: [pon],
+        rinshan: true,
+        rule: 'sanma',
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(yakuNames(interpretation)).toContain('rinshan-kaihou');
+  });
+
+  it('keeps 三槓子 at 2 han in yonma', () => {
+    const interpretation = bestOf(
+      handInput('234s55s', '5s', {
+        melds: [
+          { kind: 'ankan', tiles: ['9m', '9m', '9m', '9m'] },
+          { kind: 'ankan', tiles: ['1p', '1p', '1p', '1p'] },
+          { kind: 'ankan', tiles: ['2p', '2p', '2p', '2p'] },
+        ],
+      }),
+    );
+    expect(interpretation.yaku.find(hit => hit.name === 'sankantsu')?.han).toBe(
+      2,
+    );
+    expect(interpretation.limit).toBe('mangan');
   });
 });
 
@@ -544,11 +705,14 @@ describe('validation', () => {
     ).toContain('Seat north does not exist in sanma.');
   });
 
-  it('rejects 北 outside sanma and called melds outside the seats', () => {
+  it('rejects 北 outside sanma', () => {
     const base = '234m456m678p34s55p5s';
-    expect(errorOf(handInput(base, '5s', { kita: 1 }))).toContain(
+    expect(errorOf(handInput(base, '5s', { kita: 1 }))).toEqual([
       'Kita can only be declared in sanma.',
-    );
+    ]);
+  });
+
+  it('rejects chi from any seat but the previous one', () => {
     expect(
       errorOf(
         handInput('234m456m678p55p', '4m', {
@@ -562,11 +726,7 @@ describe('validation', () => {
           ],
         }),
       ),
-    ).toEqual([
-      expect.stringContaining(
-        'A run was called from west, but a south seat can only chi from east.',
-      ),
-    ]);
+    ).toEqual(['chi 234s can only chi from east, called from west.']);
   });
 
   it('rejects malformed melds', () => {
@@ -598,5 +758,161 @@ describe('validation', () => {
 
   it('accepts a strictly normal hand', () => {
     expect(score(handInput('234m456m678p34s55p5s', '5s')).valid).toBe(true);
+  });
+
+  it('caps the dora and ura indicators at five', () => {
+    const indicators: Tile[] = ['1z', '2z', '3z', '5z', '6z', '7z'];
+    expect(
+      errorOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          doraIndicators: indicators,
+        }),
+      ),
+    ).toContain('6 dora indicators; a hand flips 5 at most.');
+    expect(
+      errorOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          riichi: true,
+          uraIndicators: indicators,
+        }),
+      ),
+    ).toContain('6 ura indicators; a hand flips 5 at most.');
+  });
+
+  it('counts indicators as physical copies of a tile', () => {
+    // The hand holds two 5p; two more indicators leave no fourth copy behind.
+    expect(
+      errorOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          doraIndicators: ['5p', '5p', '5p'],
+        }),
+      ),
+    ).toContain('5 copies of 5p; only four exist.');
+    expect(errorOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
+      '2 red fives of 5p; one exists.',
+    );
+  });
+
+  it('limits red fives per suit without touching the plain copies', () => {
+    // Three plain 5p are within the four copies a tile has.
+    expect(score(handInput('234m456m678p34s55p5s', '5s')).valid).toBe(true);
+    // One red 5p beside two plain ones is still a single red five.
+    expect(score(handInput('234m406p678p34s55p5s', '5s')).valid).toBe(true);
+    // Two red fives of the same suit cannot exist.
+    expect(errorOf(handInput('234m456m678p34s0p0p5s', '5s'))).toContain(
+      '2 red fives of 5p; one exists.',
+    );
+  });
+
+  it('bounds the 北 of a sanma hand', () => {
+    expect(
+      errorOf(handInput('234s456s678s55s', '5s', { kita: 5, rule: 'sanma' })),
+    ).toContain('Kita is a count of 0-4; found 5.');
+    // Three 北 in a pon plus two set aside is a fifth north tile.
+    expect(
+      errorOf(
+        handInput('123p456p789s55s', '5s', {
+          kita: 2,
+          melds: [
+            {
+              calledIndex: 0,
+              from: 'west',
+              kind: 'pon',
+              tiles: ['4z', '4z', '4z'],
+            },
+          ],
+          rule: 'sanma',
+        }),
+      ),
+    ).toContain(
+      '5 北 between the declared kita and the hand; only four exist.',
+    );
+  });
+
+  it('validates the round wind against the seats of the rule', () => {
+    expect(
+      errorOf(
+        handInput('234m456m678p34s55p5s', '5s', {
+          roundWind: 'north',
+          rule: 'sanma',
+        }),
+      ),
+    ).toContain('Round wind north does not exist in sanma.');
+  });
+
+  it('rejects win flags that no hand could produce', () => {
+    const base = '234m456m678p34s55p5s';
+    const errorsOf = (overrides: Partial<HandInput>): string[] =>
+      errorOf(handInput(base, '5s', overrides));
+
+    expect(errorsOf({ rinshan: true, winMethod: 'tsumo' })).toContain(
+      'Rinshan needs a kan, or a 北 set aside in sanma.',
+    );
+    expect(errorsOf({ chankan: true })).toContain('Chankan robs a shouminkan.');
+    expect(
+      errorsOf({ haitei: true, houtei: true, winMethod: 'tsumo' }),
+    ).toContain('Haitei and houtei are mutually exclusive.');
+    expect(
+      errorsOf({ haitei: true, rinshan: true, winMethod: 'tsumo' }),
+    ).toContain('Haitei and rinshan are mutually exclusive.');
+    expect(
+      errorsOf({
+        chiihou: true,
+        seatWind: 'east',
+        tenhou: true,
+        winMethod: 'tsumo',
+      }),
+    ).toContain('Tenhou and chiihou are mutually exclusive.');
+    expect(
+      errorsOf({
+        honba: 1,
+        seatWind: 'east',
+        tenhou: true,
+        winMethod: 'tsumo',
+      }),
+    ).toContain('Tenhou and chiihou need honba 0.');
+    expect(
+      errorsOf({
+        riichi: true,
+        seatWind: 'east',
+        tenhou: true,
+        winMethod: 'tsumo',
+      }),
+    ).toContain('Tenhou and chiihou cannot declare riichi.');
+    expect(errorsOf({ doubleRiichi: true })).toContain(
+      'Double riichi includes a riichi declaration.',
+    );
+    expect(errorsOf({ ippatsu: true })).toContain(
+      'Ippatsu needs a riichi declaration.',
+    );
+  });
+
+  it('rejects rule switches outside their possible values', () => {
+    const rules: RuleOptions = {
+      ...SOUL_RULES,
+      doubleWindPairFu: 3 as 2 | 4,
+      kansaiChiitoitsu: 'no' as unknown as boolean,
+      openPinfuMinimumFu: 25 as 20 | 30,
+    };
+    const errors = errorOf(handInput('234m456m678p34s55p5s', '5s', { rules }));
+    expect(errors).toContain(
+      'Rule switch doubleWindPairFu is one of 2/4; found 3.',
+    );
+    expect(errors).toContain(
+      'Rule switch openPinfuMinimumFu is one of 20/30; found 25.',
+    );
+    expect(errors).toContain(
+      'Rule switch kansaiChiitoitsu is a boolean; found no.',
+    );
+  });
+
+  it('warns that ura indicators need a riichi win', () => {
+    const { errors, warnings } = validateHandInput(
+      handInput('234m456m678p34s55p5s', '5s', { uraIndicators: ['3s'] }),
+    );
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([
+      'Ura indicators are revealed only after a riichi win.',
+    ]);
   });
 });

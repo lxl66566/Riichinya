@@ -1,12 +1,258 @@
-import { test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import {
+  createSession,
+  entryLog,
+  expectBoardRow,
+  expectNoPageErrors,
+  watchPageErrors,
+} from './helpers';
 
 /**
- * Blocked on the calculator result panel: `src/pages/calculator/CalculatorPage.tsx`
- * is still a heading-only stub and imports none of the scoring modules, so a hand
- * cannot be entered or scored through the UI yet. The lane that wires the result
- * panel replaces this placeholder with the palette/keyboard hand flow plus the
- * session round trip.
+ * Hands are typed with the palette shortcuts: digits followed by the suit key
+ * append a run, the fourteenth tile becomes the winning tile.
+ *
+ * Expected points below were cross-checked against `scoreHand` for exactly these
+ * tile sets, so the spec fails if the engine or the result panel drifts.
  */
-test.skip('calculator scores a known hand and records it into a session', () => {
-  // Intentionally empty: see the module comment for the blocking reason.
+
+/** 123p 567p 234s 789m + 東 pair, 単騎 on 東. 40符1翻 child ron 1300. */
+const RIICHI_KEYS = '123p567p234s789m11z';
+/** 123p 567m 234s 23m 88s, ryanmen on 4m. 平和ツモ 20符2翻 400/700. */
+const PINFU_KEYS = '123p567m234s23m88s4m';
+/** 223344m 223344p 88s: 七対子 25符3翻 or 二盃口 40符4翻. */
+const AMBIGUOUS_KEYS = '223344m223344p88s';
+
+const PLAYERS = ['玩家甲', '玩家乙', '玩家丙', '玩家丁'] as const;
+
+async function choose(
+  page: Page,
+  group: string,
+  option: string,
+): Promise<void> {
+  await situationPanel(page)
+    .getByRole('group', { name: group })
+    .getByRole('button', { name: option })
+    .click();
+}
+
+/** Clears the draft, types the tiles and waits for a scored result. */
+async function enterHand(page: Page, keys: string): Promise<void> {
+  await page.goto('./#/calculator');
+  await expect(
+    page.getByRole('heading', { level: 1, name: '点数计算' }),
+  ).toBeVisible();
+  await page.keyboard.press('Delete');
+  await page.keyboard.type(keys);
+  await expect(resultPanel(page)).toContainText('和了结果');
+}
+
+/** Opens a collapsed `<details>` in the result rail and returns its body. */
+async function expandFu(page: Page): Promise<Locator> {
+  const result = resultPanel(page);
+  await result.getByText('符内訳').click();
+  return result.getByRole('table');
+}
+
+function palette(page: Page): Locator {
+  return page.getByRole('region', { name: '牌选择器' });
+}
+
+function resultPanel(page: Page): Locator {
+  return page.getByRole('region', { name: '计算结果' });
+}
+
+function situationPanel(page: Page): Locator {
+  return page.getByRole('region', { name: '和了状况' });
+}
+
+function yakuPanel(page: Page): Locator {
+  return page.getByRole('region', { name: '役与宝牌' });
+}
+
+test('scores a pinfu tsumo with yaku and fu rows', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, PINFU_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '和了方法', 'ツモ');
+
+  const result = resultPanel(page);
+  // Announcement is 親-子 per payer; the headline is the total receipt.
+  await expect(result).toContainText('700-400');
+  await expect(result).toContainText('1,500点');
+  await expect(result).toContainText('20符 2翻');
+
+  const yaku = yakuPanel(page);
+  await expect(yaku).toContainText('門前清自摸和');
+  await expect(yaku).toContainText('平和');
+  await expect(yaku).toContainText('合计 2 翻');
+  await expect(result.getByRole('group', { name: /高点法/ })).toHaveCount(0);
+
+  const fu = await expandFu(page);
+  await expect(fu.getByRole('row', { name: /副底/ })).toContainText('+20');
+  await expect(fu.getByRole('row', { name: /合计/ })).toContainText('20符');
+
+  expectNoPageErrors(errors);
+});
+
+test('riichi hand tallies fu and reacts to a situation flag', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+
+  const result = resultPanel(page);
+  await expect(result).toContainText('1300点');
+  await expect(result).toContainText('40符 1翻');
+
+  const yaku = yakuPanel(page);
+  await expect(yaku).toContainText('役 1 翻 · 合计 1 翻');
+  await expect(yaku).toContainText('立直');
+
+  const fu = await expandFu(page);
+  await expect(fu.getByRole('row', { name: /副底/ })).toContainText('+20');
+  await expect(fu.getByRole('row', { name: /役牌雀头/ })).toContainText('+2');
+  await expect(fu.getByRole('row', { name: /单骑待/ })).toContainText('+2');
+  await expect(fu.getByRole('row', { name: /门前荣和/ })).toContainText('+10');
+  await expect(fu.getByRole('row', { name: /合计/ })).toContainText(
+    '34 → 40符',
+  );
+
+  // 一発 adds one han: 40符2翻 pays 2600.
+  await situationPanel(page).getByRole('button', { name: '一発' }).click();
+  await expect(
+    situationPanel(page).getByRole('button', { name: '一発' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(result).toContainText('2600点');
+  await expect(yaku).toContainText('役 2 翻 · 合计 2 翻');
+  await expect(yaku).toContainText('一発');
+
+  expectNoPageErrors(errors);
+});
+
+test('dora indicators add han and fill the dora chips', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  await expect(yakuPanel(page)).toContainText('合计 1 翻');
+
+  // 7m indicator makes the 8m in 789m a dora, one extra han on the same hand.
+  await page.getByText('ドラ表示牌').click();
+  await page.getByRole('button', { name: '添加表ドラ表示牌' }).first().click();
+  await palette(page).getByRole('button', { name: '七万' }).click();
+
+  await expect(resultPanel(page)).toContainText('2600点');
+  await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 2 翻');
+  await expect(
+    page.getByRole('listitem', { name: '表宝牌 1 张' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: '裏宝牌 0 张' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: '赤宝牌 0 张' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('switches between interpretations of the same hand', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, AMBIGUOUS_KEYS);
+  await choose(page, '自風', '南');
+
+  const result = resultPanel(page);
+  const picker = result.getByRole('group', { name: /高点法/ });
+  await expect(picker).toBeVisible();
+  await expect(result).toContainText('8,000点');
+  await expect(yakuPanel(page)).toContainText('二盃口');
+
+  // The 七対子 reading pays less; the selector drives the whole result rail.
+  await picker.getByRole('button', { name: '#2' }).click();
+  await expect(result).toContainText('3,200点');
+  await expect(yakuPanel(page)).toContainText('七対子');
+  await expect(result.getByRole('group', { name: /高点法/ })).toHaveAttribute(
+    'aria-label',
+    '高点法: 2/2',
+  );
+
+  expectNoPageErrors(errors);
+});
+
+test('records the scored hand into a session', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '计算牌局', playerNames: PLAYERS });
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  // The 放铳 select is explicit; the default keeps the seat chosen before 自風.
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+  await expect(resultPanel(page)).toContainText('1300点');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByLabel('对局')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('和了者')).toHaveValue('south');
+  // 南 wins 1300 from the 東 discarder, everyone else stays put.
+  await expect(dialog).toContainText('放铳者：東 玩家甲');
+  await expect(dialog).toContainText('+1,300');
+  await expect(dialog).toContainText('-1,300');
+  await dialog.getByRole('button', { name: '记入牌局' }).click();
+  await expect(dialog).toContainText('已记入「计算牌局」。');
+
+  await page.goto('./#/game');
+  await expect(
+    page.getByRole('heading', { level: 2, name: '计算牌局' }),
+  ).toBeVisible();
+  await expect(entryLog(page).getByRole('listitem')).toContainText(
+    '東场 荣和 立直 40符1翻 1300点',
+  );
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '26,300',
+    '+1,300',
+    '+15,000',
+    '+16,300',
+    '改分',
+  ]);
+  await expectBoardRow(page, '玩家甲', [
+    '4位',
+    '玩家甲',
+    '23,700',
+    '-1,300',
+    '-15,000',
+    '-16,300',
+    '改分',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('apply dialog blocks a mismatched rule', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, {
+    name: '三麻牌局',
+    playerNames: ['三麻甲', '三麻乙', '三麻丙'],
+    rule: 'sanma',
+  });
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByRole('alert')).toContainText(
+    '该对局为三麻，当前计算为四麻。',
+  );
+  await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeDisabled();
+
+  expectNoPageErrors(errors);
 });

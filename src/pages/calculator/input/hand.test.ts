@@ -237,7 +237,7 @@ describe('situation consistency', () => {
     expect(chankan.winMethod).toBe('ron');
   });
 
-  it('keeps double riichi implying riichi and warns about ippatsu', () => {
+  it('keeps double riichi implying riichi and blocks ippatsu without it', () => {
     const input = applySituationPatch(hand(COMPLETE), {
       ippatsu: true,
       riichiMode: 'double',
@@ -250,8 +250,8 @@ describe('situation consistency', () => {
       riichiMode: 'none',
     });
     expect(
-      validateHandInput(ippatsuOnly).filter(issue => issue.level === 'warning'),
-    ).toHaveLength(1);
+      validateHandInput(ippatsuOnly).map(issue => issue.message),
+    ).toContain('Ippatsu needs a riichi declaration.');
   });
 
   it('disables options that cannot combine with the current flags', () => {
@@ -299,13 +299,13 @@ describe('validateHandInput', () => {
 
     const noCaller = { ...hand(COMPLETE), from: undefined };
     expect(validateHandInput(noCaller).map(issue => issue.message)).toContain(
-      '荣和需要选择放铳者',
+      'A ron win needs the seat that discarded the winning tile.',
     );
 
     const tsumoWithCaller = { ...hand(COMPLETE), winMethod: 'tsumo' as const };
     expect(
       validateHandInput(tsumoWithCaller).map(issue => issue.message),
-    ).toContain('自摸没有放铳者');
+    ).toContain('A tsumo win has no discarder.');
 
     const bothFlags = {
       ...hand(COMPLETE),
@@ -334,7 +334,7 @@ describe('validateHandInput', () => {
     expect(meld).toBeDefined();
     const illegal = addMeld(input, { ...meld!, from: 'south' });
     expect(validateHandInput(illegal).map(issue => issue.message)).toContain(
-      'チー 1 只能吃上家',
+      'chi 345m can only chi from north, called from south.',
     );
   });
 

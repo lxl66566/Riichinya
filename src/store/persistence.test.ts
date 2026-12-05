@@ -7,9 +7,19 @@ import {
   loadStored,
   saveStored,
   storageKey,
+  type StorageLike,
 } from './persistence';
 
 const pointsSchema = v.object({ points: v.number() });
+
+/** A backend that refuses every write, as an exhausted quota does. */
+const rejectingStorage: StorageLike = {
+  getItem: () => null,
+  removeItem: () => undefined,
+  setItem: () => {
+    throw new Error('quota exceeded');
+  },
+};
 
 /** Version 0 stored the points as a string. */
 function migrateOlderPoints(
@@ -140,6 +150,28 @@ describe('saveStored', () => {
     ).toBe(false);
     expect(storage.items.size).toBe(0);
   });
+
+  it('reports a write the backend rejects', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      saveStored(
+        'quota',
+        pointsSchema,
+        { points: 1 },
+        {
+          storage: rejectingStorage,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it('falls back without a storage backend', () => {
+    expect(loadStored('no-backend', pointsSchema, { points: 5 })).toEqual({
+      points: 5,
+    });
+    expect(saveStored('no-backend', pointsSchema, { points: 5 })).toBe(false);
+  });
 });
 
 describe('createPersistentSignal', () => {
@@ -189,6 +221,36 @@ describe('createPersistentSignal', () => {
       loadStored('flushed', pointsSchema, { points: 0 }, { storage }),
     ).toEqual({ points: 5 });
 
+    signal.dispose();
+  });
+
+  it('flushes a pending value on dispose', () => {
+    const storage = new FakeStorage();
+    const signal = createPersistentSignal(
+      'disposed',
+      pointsSchema,
+      { points: 0 },
+      { storage },
+    );
+
+    signal.set({ points: 3 });
+    signal.dispose();
+    expect(
+      loadStored('disposed', pointsSchema, { points: 0 }, { storage }),
+    ).toEqual({ points: 3 });
+  });
+
+  it('reports a rejected write from flush', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const signal = createPersistentSignal(
+      'rejected',
+      pointsSchema,
+      { points: 0 },
+      { storage: rejectingStorage },
+    );
+
+    signal.set({ points: 1 });
+    expect(signal.flush()).toBe(false);
     signal.dispose();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { FakeStorage } from './fake-storage';
-import { loadStored } from './persistence';
+import { loadStored, saveStored } from './persistence';
 import {
   addEntry,
   computeStandings,
@@ -315,5 +315,70 @@ describe('stored sessions', () => {
       store.deleteSession('ghost');
     }).toThrow(RangeError);
     store.dispose();
+  });
+
+  it('rejects uma that does not cover the table of the rule', () => {
+    const yonma = yonmaSession();
+    expect(sessionIssues({ ...yonma, uma: yonma.uma.slice(0, 3) })).toEqual([
+      `session ${yonma.id} has 3 uma slots, expected 4`,
+    ]);
+
+    const sanma = createSession({
+      name: '三麻',
+      playerNames: ['甲', '乙', '丙'],
+      rule: 'sanma',
+    });
+    expect(sessionIssues({ ...sanma, uma: yonma.uma })).toEqual([
+      `session ${sanma.id} has 4 uma slots, expected 3`,
+    ]);
+  });
+
+  it('rejects more players than the rule deals in', () => {
+    const sanma = createSession({
+      name: '三麻',
+      playerNames: ['甲', '乙', '丙'],
+      rule: 'sanma',
+    });
+    const four = {
+      ...sanma,
+      players: [...sanma.players, { id: 'fourth', name: '丁' }],
+    };
+
+    expect(sessionIssues(four)).toEqual([`session ${sanma.id} has 4 players`]);
+  });
+
+  it('drops stored sessions whose entries reference unknown players', () => {
+    const storage = new FakeStorage();
+    const valid = yonmaSession();
+    const dangling = yonmaSession();
+    const broken: Session = {
+      ...dangling,
+      entries: [
+        {
+          createdAt: CREATED_AT + 1,
+          deltas: { ghost: 1000 },
+          id: 'entry-ghost',
+          kind: 'hand',
+          label: '幽灵玩家',
+        },
+      ],
+    };
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [valid, broken], {
+      storage,
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const store = createSessionsStore(storage);
+    expect(store.value().map(session => session.id)).toEqual([valid.id]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain(dangling.id);
+
+    store.flush();
+    const stored = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {
+      storage,
+    });
+    expect(stored.map(session => session.id)).toEqual([valid.id]);
+    store.dispose();
+    vi.restoreAllMocks();
   });
 });

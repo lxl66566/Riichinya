@@ -13,6 +13,8 @@ import type {
 
 /** Basic points of four stacked yakuman, the largest tier our preset pays. */
 const QUADRUPLE_YAKUMAN_BASE = 8000 * 4;
+/** The fixture holds 344 cases; a regression that stops cases running must fail. */
+const MIN_CHECKED_CASES = 200;
 
 interface OracleCase {
   expected: OracleExpected;
@@ -34,6 +36,8 @@ interface OracleExpected {
 
 interface OracleFixture {
   cases: OracleCase[];
+  /** `git rev-parse HEAD` of the upstream checkout the cases came from. */
+  commit: string;
   ruleOptions: RuleOptions;
   skipped: Record<string, number>;
   source: string;
@@ -142,6 +146,11 @@ describe('@kobalab/majiang-core oracle', () => {
     expect(FIXTURE.ruleOptions).toEqual(ruleOptionsFor('yonma'));
   });
 
+  it('names the upstream commit it was generated from', () => {
+    expect(FIXTURE.source).toBe('https://github.com/kobalab/majiang-core.git');
+    expect(FIXTURE.commit).toMatch(/^[\da-f]{40}$/);
+  });
+
   it('reproduces the frozen han, fu, limit and payment', () => {
     const rules = ruleOptionsFor('yonma');
     const failures: string[] = [];
@@ -171,5 +180,8 @@ describe('@kobalab/majiang-core oracle', () => {
         `${String(skips.length)} skipped, ${String(failures.length)} failed.`,
     );
     expect(failures).toEqual([]);
+    // Every case that is neither rejected nor skipped has to be compared.
+    expect(checked).toBe(FIXTURE.cases.length - skips.length);
+    expect(checked).toBeGreaterThan(MIN_CHECKED_CASES);
   });
 });

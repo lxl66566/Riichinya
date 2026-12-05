@@ -79,7 +79,7 @@ test('game records a hand with the card layout', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
-test('calculator page fits 360px', async ({ page }) => {
+test('calculator scores a hand at 360px', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
 
@@ -87,6 +87,28 @@ test('calculator page fits 360px', async ({ page }) => {
     page.getByRole('heading', { level: 1, name: '点数计算' }),
   ).toBeVisible();
   await expectTabBar(page);
+
+  // 123p 567p 234s 789m + 東 pair with 立直: 40符1翻 child ron 1300.
+  await page.keyboard.type('123p567p234s789m11z');
+  await page
+    .getByRole('region', { name: '和了状况' })
+    .getByRole('group', { name: '自風' })
+    .getByRole('button', { name: '南' })
+    .click();
+  await page
+    .getByRole('region', { name: '和了状况' })
+    .getByRole('group', { name: '立直' })
+    .getByRole('button', { name: '立直' })
+    .click();
+
+  const result = page.getByRole('region', { name: '计算结果' });
+  await expect(result).toContainText('1,300点');
+  await expect(page.getByRole('region', { name: '役与宝牌' })).toContainText(
+    '立直',
+  );
+
+  // The fu table is the widest block in the result card.
+  await result.getByText('符内訳').click();
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);
 });
