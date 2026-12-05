@@ -4,6 +4,7 @@ import {
   applyPayment,
   computeRonPayment,
   computeTsumoPayment,
+  honbaBonus,
 } from './payments';
 import { basicPointsFor, seatsFor } from './rules';
 import type { ScoreInterpretation } from './types';
@@ -166,6 +167,19 @@ describe('tsumo', () => {
     expect(
       tsumoPayment(2000, 'south', { honba: 1, rule: 'sanma' }).tsumo,
     ).toEqual({ fromDealer: 4100, fromEachNonDealer: 2100 });
+  });
+});
+
+describe('honbaBonus', () => {
+  it('charges the whole ron surcharge to the discarder', () => {
+    expect(honbaBonus('yonma', 'ron', 2)).toBe(600);
+    expect(honbaBonus('sanma', 'ron', 2)).toBe(400);
+  });
+
+  it('charges 100 per honba to each tsumo payer', () => {
+    expect(honbaBonus('yonma', 'tsumo', 2)).toBe(200);
+    expect(honbaBonus('sanma', 'tsumo', 1)).toBe(100);
+    expect(honbaBonus('yonma', 'tsumo', 0)).toBe(0);
   });
 });
 

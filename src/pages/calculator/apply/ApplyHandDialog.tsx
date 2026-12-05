@@ -62,9 +62,10 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const selected = createMemo<Session | undefined>(() =>
     sessions().find(session => session.id === sessionId()),
   );
-  const seats = createMemo(() =>
-    selected() === undefined ? [] : sessionSeats(selected()!),
-  );
+  const seats = createMemo(() => {
+    const session = selected();
+    return session === undefined ? [] : sessionSeats(session);
+  });
   const discarder = createMemo(() =>
     seats().find(item => item.seat === props.hand.from),
   );
@@ -226,11 +227,16 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           </label>
 
           <p class="calc-apply-line">
-            {props.hand.winMethod === 'tsumo'
-              ? '自摸，没有放铳者。'
-              : discarder() === undefined
-                ? '放铳者不在该对局中。'
-                : `放铳者：${SEAT_LABELS[discarder()!.seat]} ${discarder()!.player.name}`}
+            <Show
+              fallback={'自摸，没有放铳者。'}
+              when={props.hand.winMethod === 'ron'}
+            >
+              <Show fallback={'放铳者不在该对局中。'} when={discarder()}>
+                {item =>
+                  `放铳者：${SEAT_LABELS[item().seat]} ${item().player.name}`
+                }
+              </Show>
+            </Show>
           </p>
 
           <Show when={pot()}>

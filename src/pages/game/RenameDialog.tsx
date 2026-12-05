@@ -1,25 +1,29 @@
-import { Show, createSignal, untrack, type JSX } from 'solid-js';
+import { Show, createSignal, type JSX } from 'solid-js';
 
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
-import type { Session } from '../../store/sessions';
 import { TextField } from './Fields';
 
-export interface SessionRenameDialogProps {
+export interface RenameDialogProps {
+  /** Current name; the field starts here so a typo fix stays cheap. */
+  initialName: string;
+  /** Accessible label of the text field, e.g. 对局名称. */
+  label: string;
   onClose: () => void;
   /** Returns an error message, or undefined when the store accepted the name. */
   onRename: (name: string) => string | undefined;
-  session: Session;
+  title: string;
 }
 
-function SessionRenameDialog(props: SessionRenameDialogProps): JSX.Element {
-  const [name, setName] = createSignal(untrack(() => props.session.name));
+/** Renames a session or one of its players. */
+function RenameDialog(props: RenameDialogProps): JSX.Element {
+  const [name, setName] = createSignal(props.initialName);
   const [error, setError] = createSignal('');
 
   const submit = () => {
     const next = name().trim();
     if (next === '') {
-      setError('请填写对局名称');
+      setError(`请填写${props.label}`);
       return;
     }
     const failure = props.onRename(next);
@@ -42,10 +46,10 @@ function SessionRenameDialog(props: SessionRenameDialogProps): JSX.Element {
       }
       onClose={props.onClose}
       open
-      title="重命名对局"
+      title={props.title}
     >
       <div class="game-form">
-        <TextField label="对局名称" onChange={setName} value={name()} />
+        <TextField label={props.label} onChange={setName} value={name()} />
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>
         </Show>
@@ -54,4 +58,4 @@ function SessionRenameDialog(props: SessionRenameDialogProps): JSX.Element {
   );
 }
 
-export default SessionRenameDialog;
+export default RenameDialog;

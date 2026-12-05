@@ -8,7 +8,12 @@ import {
   createHandInputDraft,
   defaultRuleOptions,
 } from './input-state';
-import { appendTiles, createHandState } from './input/hand';
+import {
+  appendTiles,
+  akaDoraCount,
+  createHandState,
+  toggleRedFive,
+} from './input/hand';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -43,6 +48,27 @@ describe('createHandInputDraft', () => {
       '2m',
       '3m',
     ]);
+  });
+
+  it('persists a red five in the draft and counts it', () => {
+    const storage = new FakeStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    const hand = appendTiles(createHandState('yonma', defaultRuleOptions()), [
+      '5p',
+      '1p',
+    ]);
+    const red = toggleRedFive(hand, {
+      index: hand.closedTiles.indexOf('5p'),
+      kind: 'closed',
+    });
+
+    draft.set(red);
+    draft.flush();
+
+    expect(akaDoraCount(red)).toBe(1);
+    const restored = createHandInputDraft('yonma', storage).value();
+    expect(restored.closedTiles).toContain('0p');
+    expect(akaDoraCount(restored)).toBe(1);
   });
 
   it('discards a draft saved under another rule', () => {

@@ -1,7 +1,7 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
 
 /** Quiet window before a change is announced; typing arrives far faster. */
-const ANNOUNCE_DELAY_MS = 500;
+export const ANNOUNCE_DELAY_MS = 600;
 
 /**
  * Text for an `aria-live` region. The hand input changes on every keystroke, so

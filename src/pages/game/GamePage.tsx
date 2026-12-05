@@ -19,28 +19,28 @@ import CorrectScoreDialog from './CorrectScoreDialog';
 import {
   correctionDelta,
   correctionLabel,
+  entryDeltaSummary,
   formatPoints,
   signedPoints,
 } from './deltas';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
+import RenameDialog from './RenameDialog';
 import ScoreBoard from './ScoreBoard';
 import SessionCreateDialog from './SessionCreateDialog';
-import SessionRenameDialog from './SessionRenameDialog';
+import { describeStoreError } from './store-errors';
 
 type DialogState =
+  | { entry: SessionEntry; kind: 'deleteEntry' }
   | { entry: SessionEntry; kind: 'editEntry' }
   | { kind: 'addEntry' }
   | { kind: 'correct'; playerId: string }
   | { kind: 'createSession' }
   | { kind: 'deleteSession' }
   | { kind: 'quickHand' }
+  | { kind: 'renamePlayer'; playerId: string }
   | { kind: 'renameSession' };
-
-function failureOf(caught: unknown): string {
-  return caught instanceof Error ? caught.message : String(caught);
-}
 
 /** Team scorekeeper: sessions, live standings and an auditable entry log. */
 function GamePage(): JSX.Element {
@@ -60,6 +60,22 @@ function GamePage(): JSX.Element {
     return state?.kind === 'editEntry' && session
       ? { entry: state.entry, session }
       : undefined;
+  });
+  const deleteTarget = createMemo(() => {
+    const state = dialog();
+    const session = activeSession();
+    return state?.kind === 'deleteEntry' && session
+      ? { entry: state.entry, session }
+      : undefined;
+  });
+  const renamePlayerTarget = createMemo(() => {
+    const state = dialog();
+    const session = activeSession();
+    if (state?.kind !== 'renamePlayer' || !session) {
+      return undefined;
+    }
+    const player = session.players.find(item => item.id === state.playerId);
+    return player ? { player, session } : undefined;
   });
   const correctTarget = createMemo(() => {
     const state = dialog();
@@ -84,7 +100,7 @@ function GamePage(): JSX.Element {
       setActiveId(session.id);
       closeDialog();
     } catch (caught) {
-      setPageError(failureOf(caught));
+      setPageError(describeStoreError(caught));
     }
   };
 
@@ -96,7 +112,20 @@ function GamePage(): JSX.Element {
       store.renameSession(session.id, name);
       return undefined;
     } catch (caught) {
-      return failureOf(caught);
+      return describeStoreError(caught);
+    }
+  };
+
+  const handleRenamePlayer = (
+    session: Session,
+    playerId: string,
+    name: string,
+  ): string | undefined => {
+    try {
+      store.renamePlayer(session.id, playerId, name);
+      return undefined;
+    } catch (caught) {
+      return describeStoreError(caught);
     }
   };
 
@@ -106,7 +135,7 @@ function GamePage(): JSX.Element {
       setActiveId(undefined);
       return undefined;
     } catch (caught) {
-      return failureOf(caught);
+      return describeStoreError(caught);
     }
   };
 
@@ -122,7 +151,7 @@ function GamePage(): JSX.Element {
       });
       return undefined;
     } catch (caught) {
-      return failureOf(caught);
+      return describeStoreError(caught);
     }
   };
 
@@ -135,15 +164,19 @@ function GamePage(): JSX.Element {
       store.updateEntry(session.id, entry.id, draft);
       return undefined;
     } catch (caught) {
-      return failureOf(caught);
+      return describeStoreError(caught);
     }
   };
 
-  const handleDeleteEntry = (session: Session, entry: SessionEntry) => {
+  const handleDeleteEntry = (
+    session: Session,
+    entry: SessionEntry,
+  ): string | undefined => {
     try {
       store.deleteEntry(session.id, entry.id);
+      return undefined;
     } catch (caught) {
-      setPageError(failureOf(caught));
+      return describeStoreError(caught);
     }
   };
 
@@ -162,7 +195,7 @@ function GamePage(): JSX.Element {
         potDelta: RIICHI_STICK_VALUE,
       });
     } catch (caught) {
-      setPageError(failureOf(caught));
+      setPageError(describeStoreError(caught));
     }
   };
 
@@ -191,7 +224,7 @@ function GamePage(): JSX.Element {
       });
       return undefined;
     } catch (caught) {
-      return failureOf(caught);
+      return describeStoreError(caught);
     }
   };
 
@@ -308,6 +341,9 @@ function GamePage(): JSX.Element {
               onCorrect={playerId => {
                 setDialog({ kind: 'correct', playerId });
               }}
+              onRename={playerId => {
+                setDialog({ kind: 'renamePlayer', playerId });
+              }}
               onRiichi={playerId => {
                 handleDeclareRiichi(session(), playerId);
               }}
@@ -336,7 +372,7 @@ function GamePage(): JSX.Element {
 
             <EntryLog
               onDelete={entry => {
-                handleDeleteEntry(session(), entry);
+                setDialog({ entry, kind: 'deleteEntry' });
               }}
               onEdit={entry => {
                 setDialog({ entry, kind: 'editEntry' });
@@ -359,10 +395,26 @@ function GamePage(): JSX.Element {
         when={dialog()?.kind === 'renameSession' ? activeSession() : undefined}
       >
         {session => (
-          <SessionRenameDialog
+          <RenameDialog
+            initialName={session().name}
+            label="对局名称"
             onClose={closeDialog}
             onRename={name => handleRenameSession(session(), name)}
-            session={session()}
+            title="重命名对局"
+          />
+        )}
+      </Show>
+
+      <Show when={renamePlayerTarget()}>
+        {target => (
+          <RenameDialog
+            initialName={target().player.name}
+            label="玩家名称"
+            onClose={closeDialog}
+            onRename={name =>
+              handleRenamePlayer(target().session, target().player.id, name)
+            }
+            title="重命名玩家"
           />
         )}
       </Show>
@@ -397,6 +449,20 @@ function GamePage(): JSX.Element {
             onClose={closeDialog}
             onSubmit={draft => handleAddEntry(session(), draft)}
             session={session()}
+          />
+        )}
+      </Show>
+
+      <Show when={deleteTarget()}>
+        {target => (
+          <ConfirmDialog
+            body={`删除「${target().entry.label}」？将同时撤回 ${entryDeltaSummary(target().session, target().entry)}。`}
+            confirmLabel="删除"
+            onClose={closeDialog}
+            onConfirm={() =>
+              handleDeleteEntry(target().session, target().entry)
+            }
+            title="删除记录"
           />
         )}
       </Show>

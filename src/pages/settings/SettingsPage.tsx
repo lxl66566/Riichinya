@@ -11,6 +11,7 @@ import type { RuleKind } from '../../core/types';
 import { type DataSnapshot, exportAll } from '../../store/data-transfer';
 import { getSessionsStore } from '../../store/sessions';
 import { defaultSettings, getSettingsStore } from '../../store/settings';
+import { clearAuxiliaryStorage } from './clear-data';
 import { copyText, downloadTextFile, exportFileName } from './export-file';
 import { summarizeImport, summarizeSessions } from './import-summary';
 
@@ -126,6 +127,7 @@ function SettingsPage(): JSX.Element {
 
   const clearAll = (): void => {
     const counts = currentCounts();
+    clearAuxiliaryStorage();
     sessionsStore.replaceSessions([]);
     settingsStore.set(() => ({ ...defaultSettings }));
     setClearOpen(false);
@@ -178,7 +180,7 @@ function SettingsPage(): JSX.Element {
         </Show>
         <div class="settings-danger">
           <p class="settings-text">
-            删除本浏览器中的全部对局与偏好设置，并把默认规则恢复为
+            删除本浏览器中的全部对局、偏好设置与点数计算器草稿，并把默认规则恢复为
             {ruleLabel(defaultSettings.rule)}。此操作无法撤销。
           </p>
           <Button
@@ -306,7 +308,8 @@ function SettingsPage(): JSX.Element {
       >
         <p class="settings-text">
           将删除 {String(currentCounts().sessions)} 个对局 /{' '}
-          {String(currentCounts().entries)} 条记录，并把默认规则恢复为
+          {String(currentCounts().entries)}{' '}
+          条记录，清空点数计算器的草稿，并把默认规则恢复为
           {ruleLabel(defaultSettings.rule)}。
         </p>
       </Dialog>

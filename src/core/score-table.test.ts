@@ -4,7 +4,6 @@ import {
   buildFuScoreRows,
   buildTierScoreRows,
   type FuScoreRow,
-  tsumoReceipt,
 } from './score-table';
 
 const rows = buildFuScoreRows();
@@ -158,21 +157,5 @@ describe('tier rows', () => {
     }
     expect(tierOf('yakuman').hanMin).toBe(13);
     expect(tierOf('double-yakuman').hanMin).toBeNull();
-  });
-});
-
-describe('tsumoReceipt', () => {
-  it('counts every payer of the mode', () => {
-    const yakuman = tierOf('yakuman');
-    expect(tsumoReceipt(yakuman, 'yonma', false)).toBe(32000);
-    expect(tsumoReceipt(yakuman, 'sanma', false)).toBe(24000);
-    expect(tsumoReceipt(yakuman, 'yonma', true)).toBe(48000);
-    expect(tsumoReceipt(yakuman, 'sanma', true)).toBe(32000);
-  });
-
-  it('keeps the 満貫 amounts identical for both modes', () => {
-    const mangan = tierOf('mangan');
-    expect(mangan.childRon).toBe(8000);
-    expect(tsumoReceipt(mangan, 'sanma', false)).toBe(6000);
   });
 });

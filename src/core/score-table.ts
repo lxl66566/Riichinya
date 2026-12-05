@@ -1,10 +1,9 @@
 /**
  * 点数表 generation: fu × han for 1-4 han plus the 満貫 tiers above.
- *
  * Payments are per payer and identical for 四麻 and 三麻; only the number of
- * payers differs, which `tsumoReceipt` accounts for.
+ * payers differs.
  */
-import type { LimitId, RuleKind } from './types';
+import type { LimitId } from './types';
 
 export interface FuScoreRow {
   /** One cell per han from `minHan` to 4. */
@@ -106,19 +105,6 @@ export function buildTierScoreRows(): readonly TierScoreRow[] {
       tier: row.tier,
     };
   });
-}
-
-/** Total a tsumo winner receives from all payers; 三麻 has one payer fewer. */
-export function tsumoReceipt(
-  values: ScoreAmounts,
-  rule: RuleKind,
-  dealer: boolean,
-): number {
-  if (dealer) {
-    return values.dealerTsumo * (rule === 'sanma' ? 2 : 3);
-  }
-  const others = rule === 'sanma' ? 1 : 2;
-  return values.childTsumo.dealer + values.childTsumo.nonDealer * others;
 }
 
 function amountsOf(basicPoints: number): ScoreAmounts {

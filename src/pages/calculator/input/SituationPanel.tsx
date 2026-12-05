@@ -146,7 +146,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         />
         <Show when={props.value.winMethod === 'ron'}>
           <label class="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-            放铳
+            放铳家
             <select
               class="min-h-11 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-xs"
               disabled={props.disabled ?? false}

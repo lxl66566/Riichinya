@@ -6,20 +6,28 @@
  * `total - returnScore + uma[rank - 1] * UMA_UNIT`. Riichi sticks are not a
  * player's score: they live in `SessionEntry.potDelta`, and for hands, draws and
  * riichi the player deltas plus that pot delta sum to zero.
+ *
+ * Edits that would break those invariants throw `SessionError`, whose `failures`
+ * carry stable codes so the UI can explain them in Chinese.
  */
 import * as v from 'valibot';
 
+import { RIICHI_STICK_VALUE } from '../core/payments';
 import type { RuleKind } from '../core/types';
 import {
   createPersistentSignal,
   type PersistentSignal,
+  saveStored,
   type StorageLike,
+  type StorageOptions,
+  storageKey,
 } from './persistence';
 
 /** Multiplier turning `Session.uma` entries into points. */
 export const UMA_UNIT = 1000;
-/** Points one declared riichi stick puts into the pot. */
-export const RIICHI_STICK_VALUE = 1000;
+// Re-exported so the calculator pages keep one import site for table constants.
+export { RIICHI_STICK_VALUE };
+
 /** A session may be created before it has a full table. */
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -103,6 +111,9 @@ const sessionSchema = v.object({
 
 export const sessionsSchema = v.array(sessionSchema);
 
+/** Storage key name of the diagnostic copy of sessions dropped at load. */
+export const DROPPED_SESSIONS_STORAGE_NAME = 'sessions-dropped';
+
 /** Storage key name of the session list. */
 export const SESSIONS_STORAGE_NAME = 'sessions';
 
@@ -126,6 +137,17 @@ export interface RankedTotal {
   total: number;
 }
 
+/** Rejection reason of a store edit; the codes are stable, the message is for logs. */
+export type SessionFailure =
+  | { amount: number; code: 'potUnderflow'; entryId: string; pot: number }
+  | { code: 'entryNotFound'; entryId: string }
+  | { code: 'nonZeroSum'; entryId: string; sum: number }
+  | { code: 'playerCount'; count: number }
+  | { code: 'playerNotFound'; playerId: string }
+  | { code: 'sessionNotFound'; sessionId: string }
+  | { code: 'uncoveredPlayers'; entryId: string }
+  | { code: 'unknownPlayers'; entryId: string; playerIds: string[] };
+
 export interface SessionsStore extends PersistentSignal<Session[]> {
   addEntry(sessionId: string, entry: SessionEntry): void;
   addSession(session: Session): void;
@@ -148,6 +170,17 @@ export interface Standing extends RankedTotal {
 export type StandingsResult =
   | { error: string; ok: false }
   | { ok: true; standings: Standing[] };
+
+/** A rejected store edit: `failures` lets the UI translate without parsing text. */
+export class SessionError extends Error {
+  readonly failures: readonly SessionFailure[];
+
+  constructor(failures: readonly SessionFailure[]) {
+    super(failures.map(failureMessage).join('; '));
+    this.failures = failures;
+    this.name = 'SessionError';
+  }
+}
 
 export function addEntry(session: Session, entry: SessionEntry): Session {
   const entries = [...session.entries, entry];
@@ -176,9 +209,7 @@ export function computeStandings(session: Session): StandingsResult {
 export function createSession(input: CreateSessionInput): Session {
   const count = input.playerNames.length;
   if (count < MIN_PLAYERS || count > MAX_PLAYERS) {
-    throw new RangeError(
-      `session needs ${String(MIN_PLAYERS)}-${String(MAX_PLAYERS)} players, got ${String(count)}`,
-    );
+    throw new SessionError([{ code: 'playerCount', count }]);
   }
   const preset = RULE_PRESETS[input.rule];
   return {
@@ -201,7 +232,7 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     [],
     { storage },
   );
-  dropInvalidSessions(persisted);
+  dropInvalidSessions(persisted, { storage });
 
   const update = (
     sessionId: string,
@@ -211,7 +242,7 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
       const index = previous.findIndex(session => session.id === sessionId);
       const current = previous[index];
       if (!current) {
-        throw new RangeError(`session not found: ${sessionId}`);
+        throw new SessionError([{ code: 'sessionNotFound', sessionId }]);
       }
       const sessions = [...previous];
       sessions[index] = updater(current);
@@ -234,7 +265,7 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
       persisted.set(previous => {
         const sessions = previous.filter(session => session.id !== sessionId);
         if (sessions.length === previous.length) {
-          throw new RangeError(`session not found: ${sessionId}`);
+          throw new SessionError([{ code: 'sessionNotFound', sessionId }]);
         }
         return sessions;
       });
@@ -260,7 +291,7 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
 export function deleteEntry(session: Session, entryId: string): Session {
   const entries = session.entries.filter(entry => entry.id !== entryId);
   if (entries.length === session.entries.length) {
-    throw new RangeError(`entry not found: ${entryId}`);
+    throw new SessionError([{ code: 'entryNotFound', entryId }]);
   }
   // Deleting a riichi under a scored hand would leave the pot negative.
   assertValidEntries(session, entries);
@@ -268,8 +299,11 @@ export function deleteEntry(session: Session, entryId: string): Session {
 }
 
 /** Problem list for one entry against its session; empty when consistent. */
-export function entryIssues(session: Session, entry: SessionEntry): string[] {
-  return entryIssuesAgainst(session, entry, session.entries);
+export function entryFailures(
+  session: Session,
+  entry: SessionEntry,
+): SessionFailure[] {
+  return entryFailuresAgainst(session, entry, session.entries);
 }
 
 /** Running totals per player id, starting from `startScore`. */
@@ -309,7 +343,7 @@ export function renamePlayer(
   name: string,
 ): Session {
   if (!session.players.some(player => player.id === playerId)) {
-    throw new RangeError(`player not found: ${playerId}`);
+    throw new SessionError([{ code: 'playerNotFound', playerId }]);
   }
   return {
     ...session,
@@ -354,7 +388,7 @@ export function sessionIssues(session: Session): string[] {
     );
   }
   for (const entry of session.entries) {
-    issues.push(...entryIssues(session, entry));
+    issues.push(...entryFailures(session, entry).map(failureMessage));
   }
   return issues;
 }
@@ -372,7 +406,7 @@ export function updateEntry(
   const index = session.entries.findIndex(entry => entry.id === entryId);
   const current = session.entries[index];
   if (!current) {
-    throw new RangeError(`entry not found: ${entryId}`);
+    throw new SessionError([{ code: 'entryNotFound', entryId }]);
   }
   const next = { ...current, ...patch };
   const entries = [...session.entries];
@@ -386,11 +420,11 @@ function assertValidEntries(
   session: Session,
   entries: readonly SessionEntry[],
 ): void {
-  const issues = entries.flatMap(entry =>
-    entryIssuesAgainst(session, entry, entries),
+  const failures = entries.flatMap(entry =>
+    entryFailuresAgainst(session, entry, entries),
   );
-  if (issues.length > 0) {
-    throw new TypeError(issues.join('; '));
+  if (failures.length > 0) {
+    throw new SessionError(failures);
   }
 }
 
@@ -401,15 +435,20 @@ function compareEntries(a: SessionEntry, b: SessionEntry): number {
 
 /**
  * Drops stored sessions that fail `sessionIssues`; their entries would silently
- * lose deltas of players the session no longer holds. Reported once.
+ * lose deltas of players the session no longer holds. The dropped payload is
+ * copied to its own key before the active list is rewritten, so a user can
+ * still recover it from storage.
  */
-function dropInvalidSessions(persisted: PersistentSignal<Session[]>): void {
+function dropInvalidSessions(
+  persisted: PersistentSignal<Session[]>,
+  options: StorageOptions,
+): void {
   const loaded = persisted.value();
   const valid: Session[] = [];
-  const dropped: string[] = [];
+  const dropped: Session[] = [];
   for (const session of loaded) {
     if (sessionIssues(session).length > 0) {
-      dropped.push(session.id);
+      dropped.push(session);
     } else {
       valid.push(session);
     }
@@ -417,51 +456,83 @@ function dropInvalidSessions(persisted: PersistentSignal<Session[]>): void {
   if (dropped.length === 0) {
     return;
   }
+  const backupKey = storageKey(DROPPED_SESSIONS_STORAGE_NAME);
+  const backedUp = saveStored(
+    DROPPED_SESSIONS_STORAGE_NAME,
+    sessionsSchema,
+    dropped,
+    options,
+  );
   console.warn(
-    `[sessions] dropped ${String(dropped.length)} of ${String(loaded.length)} stored sessions: ${dropped.join(', ')}`,
+    `[sessions] dropped ${String(dropped.length)} of ${String(loaded.length)} stored sessions: ${dropped.map(session => session.id).join(', ')}; ${backedUp ? `backup in ${backupKey}` : 'backup failed'}`,
   );
   persisted.set(valid);
 }
 
 /**
- * Issues of one entry judged against the entries replayed before it. The pot
+ * Failures of one entry judged against the entries replayed before it. The pot
  * balance depends on the order, so every candidate list is checked as a whole.
  */
-function entryIssuesAgainst(
+function entryFailuresAgainst(
   session: Session,
   entry: SessionEntry,
   entries: readonly SessionEntry[],
-): string[] {
-  const issues: string[] = [];
+): SessionFailure[] {
+  const failures: SessionFailure[] = [];
   const ids = new Set(session.players.map(player => player.id));
   const keys = Object.keys(entry.deltas);
   const unknown = keys.filter(key => !ids.has(key));
   if (unknown.length > 0) {
-    issues.push(
-      `entry ${entry.id} references unknown players: ${unknown.join(', ')}`,
-    );
+    failures.push({
+      code: 'unknownPlayers',
+      entryId: entry.id,
+      playerIds: unknown,
+    });
   }
   if (entry.kind !== 'adjust') {
     // A riichi debits one player; hands and draws distribute across the table.
     if (entry.kind !== 'riichi' && keys.length !== ids.size) {
-      issues.push(`entry ${entry.id} must cover every player`);
+      failures.push({ code: 'uncoveredPlayers', entryId: entry.id });
     }
     const sum =
       keys.reduce((total, key) => total + (entry.deltas[key] ?? 0), 0) +
       entry.potDelta;
     if (sum !== 0) {
-      issues.push(
-        `entry ${entry.id} deltas and pot delta sum to ${String(sum)}, expected 0`,
-      );
+      failures.push({ code: 'nonZeroSum', entryId: entry.id, sum });
     }
   }
   const pot = potBefore(entries, entry);
   if (pot + entry.potDelta < 0) {
-    issues.push(
-      `entry ${entry.id} takes ${String(-entry.potDelta)} from a pot of ${String(pot)}`,
-    );
+    failures.push({
+      amount: -entry.potDelta,
+      code: 'potUnderflow',
+      entryId: entry.id,
+      pot,
+    });
   }
-  return issues;
+  return failures;
+}
+
+/** English log text of one failure; user-facing copy lives in the game page. */
+function failureMessage(failure: SessionFailure): string {
+  switch (failure.code) {
+    case 'entryNotFound':
+      return `entry not found: ${failure.entryId}`;
+    case 'nonZeroSum':
+      return `entry ${failure.entryId} deltas and pot delta sum to ${String(failure.sum)}, expected 0`;
+    case 'playerCount':
+      return `session needs ${String(MIN_PLAYERS)}-${String(MAX_PLAYERS)} players, got ${String(failure.count)}`;
+    case 'playerNotFound':
+      return `player not found: ${failure.playerId}`;
+    case 'potUnderflow':
+      return `entry ${failure.entryId} takes ${String(failure.amount)} from a pot of ${String(failure.pot)}`;
+    case 'sessionNotFound':
+      return `session not found: ${failure.sessionId}`;
+    case 'uncoveredPlayers':
+      return `entry ${failure.entryId} must cover every player`;
+    case 'unknownPlayers':
+      return `entry ${failure.entryId} references unknown players: ${failure.playerIds.join(', ')}`;
+  }
 }
 
 function newId(): string {

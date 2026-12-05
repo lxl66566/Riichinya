@@ -30,15 +30,23 @@ export interface MeldListProps {
   value: HandInput;
 }
 
-/** Meld buttons; disabled with the reason available as a title. */
+/** Meld buttons; the reason a kind is unavailable is rendered next to them. */
 export function MeldActions(props: MeldActionsProps): JSX.Element {
-  const state = (): MeldOptionState => canAddMeld(props.value);
+  const option = (kind: MeldKind): MeldOptionState =>
+    canAddMeld(props.value, kind);
+  const hints = (): string[] => [
+    ...new Set(
+      MELD_KINDS.map(kind => option(kind).hint).filter(
+        (hint): hint is string => hint !== undefined,
+      ),
+    ),
+  ];
   return (
     <div class="flex flex-wrap gap-1">
       <For each={MELD_KINDS}>
         {kind => (
           <Button
-            disabled={(props.disabled ?? false) || state().disabled}
+            disabled={(props.disabled ?? false) || option(kind).disabled}
             onClick={() => {
               props.onAdd(kind);
             }}
@@ -49,12 +57,10 @@ export function MeldActions(props: MeldActionsProps): JSX.Element {
           </Button>
         )}
       </For>
-      <Show when={state().hint}>
-        {hint => (
-          <span class="self-center text-xs text-[var(--text-muted)]">
-            {hint()}
-          </span>
-        )}
+      <Show when={hints().length > 0}>
+        <span class="self-center text-xs text-[var(--text-muted)]">
+          {hints().join('；')}
+        </span>
       </Show>
     </div>
   );
@@ -110,7 +116,7 @@ export function MeldList(props: MeldListProps): JSX.Element {
               </div>
               <Show when={isCalledMeld(meld.kind)}>
                 <div class="flex items-center gap-2 text-xs">
-                  <span class="text-[var(--text-muted)]">放铳</span>
+                  <span class="text-[var(--text-muted)]">鸣牌来源</span>
                   <Show
                     fallback={
                       <span>
@@ -122,7 +128,7 @@ export function MeldList(props: MeldListProps): JSX.Element {
                     when={meld.kind !== 'chi'}
                   >
                     <select
-                      aria-label="放铳者"
+                      aria-label="鸣牌来源"
                       class="min-h-11 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-raised)] px-2 text-xs"
                       disabled={props.disabled ?? false}
                       onChange={event => {

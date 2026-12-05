@@ -1,5 +1,5 @@
 /** Yaku badges and dora chips for one interpretation. */
-import { For, type JSX } from 'solid-js';
+import { For, Show, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import type { ScoreInterpretation } from '../../../core/types';
@@ -27,7 +27,9 @@ function YakuList(props: YakuListProps): JSX.Element {
               <li class="calc-yaku">
                 <span class="calc-yaku-names">
                   <span class="calc-yaku-ja">{badge.ja}</span>
-                  <span class="calc-yaku-zh">{badge.zh}</span>
+                  <Show when={badge.zh !== badge.ja}>
+                    <span class="calc-yaku-zh">{badge.zh}</span>
+                  </Show>
                 </span>
                 <span
                   class={cx(

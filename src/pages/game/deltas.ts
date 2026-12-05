@@ -1,4 +1,5 @@
 /** Presentation and validation helpers shared by the score board and the entry log. */
+import type { Session, SessionEntry } from '../../store/sessions';
 
 export type DeltaTone = 'negative' | 'neutral' | 'positive';
 
@@ -25,6 +26,20 @@ export function deltaTone(value: number): DeltaTone {
   return 'neutral';
 }
 
+/** One-line deltas of an entry, e.g. `甲 +3,900 · 乙 -3,900 · 供托 +1,000`. */
+export function entryDeltaSummary(
+  session: Session,
+  entry: SessionEntry,
+): string {
+  const parts = session.players.map(
+    player => `${player.name} ${signedPoints(entry.deltas[player.id] ?? 0)}`,
+  );
+  if (entry.potDelta !== 0) {
+    parts.push(`供托 ${signedPoints(entry.potDelta)}`);
+  }
+  return parts.join(' · ');
+}
+
 /** Rounds to whole points and groups thousands, e.g. 12345 -> 12,345. */
 export function formatPoints(value: number): string {
   const rounded = Math.round(value);
@@ -34,7 +49,7 @@ export function formatPoints(value: number): string {
 
 /** Parses a whole-point input; rejects empty text, decimals and exponents. */
 export function parseIntegerInput(text: string): number | undefined {
-  const trimmed = text.trim();
+  const trimmed = normalizeIntegerText(text);
   if (!/^[+-]?\d+$/.test(trimmed)) {
     return undefined;
   }
@@ -56,4 +71,15 @@ export function sumDeltas(deltas: Readonly<Record<string, number>>): number {
 
 function groupThousands(value: number): string {
   return String(value).replace(/\B(?=(?:\d{3})+(?!\d))/g, ',');
+}
+
+/** Minus signs of mobile and typographic keyboards, all read as the ASCII one. */
+const UNICODE_MINUS = /[\u2013\u2014\u2212\uFF0D]/g;
+
+/**
+ * Maps a raw input value back to ASCII digits and sign. `PointsField` accepts
+ * any of these minus signs because negative deltas are normal input.
+ */
+export function normalizeIntegerText(text: string): string {
+  return text.replace(UNICODE_MINUS, '-').trim();
 }

@@ -247,7 +247,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           <div
             aria-label="确认切换规则"
             class="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] p-2"
-            role="alert"
+            role="group"
           >
             <span class="text-xs text-[var(--danger)]">
               切换为{rule() === 'sanma' ? '三麻' : '四麻'}

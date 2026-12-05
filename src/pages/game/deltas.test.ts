@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { createSession, type SessionEntry } from '../../store/sessions';
 import {
   correctionDelta,
   correctionLabel,
   deltaTone,
+  entryDeltaSummary,
   formatPoints,
+  normalizeIntegerText,
   parseIntegerInput,
   signedPoints,
   sumDeltas,
@@ -42,6 +45,26 @@ describe('entry validation helpers', () => {
     expect(correctionDelta(25000, 25000)).toBe(0);
     expect(correctionLabel('甲')).toBe('修正 · 甲');
   });
+
+  it('summarizes the deltas of an entry for the delete confirmation', () => {
+    const session = createSession({
+      name: '测试对局',
+      playerNames: ['甲', '乙'],
+      rule: 'yonma',
+    });
+    const entry: SessionEntry = {
+      createdAt: 1,
+      deltas: { [session.players[0]?.id ?? '']: -1000 },
+      id: 'entry-stick',
+      kind: 'riichi',
+      label: '立直 · 甲',
+      potDelta: 1000,
+    };
+
+    expect(entryDeltaSummary(session, entry)).toBe(
+      '甲 -1,000 · 乙 0 · 供托 +1,000',
+    );
+  });
 });
 
 describe('integer input parsing', () => {
@@ -50,6 +73,14 @@ describe('integer input parsing', () => {
     expect(parseIntegerInput('+300')).toBe(300);
     expect(parseIntegerInput('-300')).toBe(-300);
     expect(parseIntegerInput('0')).toBe(0);
+  });
+
+  it('accepts the minus signs of mobile keyboards', () => {
+    expect(parseIntegerInput('−1200')).toBe(-1200);
+    expect(parseIntegerInput('－300')).toBe(-300);
+    expect(parseIntegerInput('—300')).toBe(-300);
+    expect(normalizeIntegerText(' －300 ')).toBe('-300');
+    expect(normalizeIntegerText('300')).toBe('300');
   });
 
   it('rejects empty, decimal and exponent input', () => {

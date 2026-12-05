@@ -349,7 +349,9 @@ function ReferencePage(): JSX.Element {
                     <div class="ref-yaku-row grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem] gap-x-2 py-1.5 md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)] md:gap-x-3">
                       <div class="flex flex-wrap items-baseline gap-1">
                         <span class="ref-yaku-name">{meta.ja}</span>
-                        <span class="ref-yaku-zh">{meta.zh}</span>
+                        <Show when={meta.zh !== meta.ja}>
+                          <span class="ref-yaku-zh">{meta.zh}</span>
+                        </Show>
                         <Show when={row.yakumanMultiplier > 0}>
                           <span
                             class={

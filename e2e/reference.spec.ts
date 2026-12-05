@@ -59,6 +59,11 @@ test('renders every panel and keeps the known score cells', async ({
   await expect(
     page.getByRole('heading', { level: 2, name: '役种表' }),
   ).toBeVisible();
+  // 三麻 differences are a data panel, not a table.
+  await expect(
+    page.getByRole('heading', { level: 2, name: '三麻差异' }),
+  ).toBeVisible();
+  await expect(page.getByText('108张（无2m-8m）')).toBeVisible();
 
   // 子・ロン is the initial state: 30符3翻 pays 3900, 40符4翻 is capped at 満貫.
   expect((await scoreRow(page, 30))[3]).toBe('3900');

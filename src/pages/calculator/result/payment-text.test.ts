@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { computeRonPayment, computeTsumoPayment } from '../../../core/payments';
-import type { Direction, RuleKind, WinMethod } from '../../../core/types';
+import type {
+  Direction,
+  Payment,
+  RuleKind,
+  WinMethod,
+} from '../../../core/types';
 import { paymentText } from './payment-text';
 
 function ron(
@@ -22,15 +27,13 @@ function ron(
 }
 
 function textOf(
-  basicPoints: number,
   honba: number,
-  payment: ReturnType<typeof computeRonPayment>,
+  payment: Payment,
   rule: RuleKind,
   seatWind: Direction,
   winMethod: WinMethod,
 ): ReturnType<typeof paymentText> {
   return paymentText({
-    basicPoints,
     honba,
     payment,
     riichiSticks: 3,
@@ -58,7 +61,6 @@ function tsumo(
 describe('paymentText', () => {
   it('announces a child ron and folds honba and the stick pot into the receipt', () => {
     const text = textOf(
-      2000,
       2,
       ron(2000, 2, 'yonma', 'south', 3),
       'yonma',
@@ -77,7 +79,6 @@ describe('paymentText', () => {
 
   it('splits a child tsumo into 親-子 and counts every payer', () => {
     const text = textOf(
-      2000,
       2,
       tsumo(2000, 2, 'yonma', 'south'),
       'yonma',
@@ -96,7 +97,6 @@ describe('paymentText', () => {
 
   it('announces a dealer tsumo as オール for all three payers', () => {
     const text = textOf(
-      2000,
       0,
       tsumo(2000, 0, 'yonma', 'east'),
       'yonma',
@@ -111,7 +111,6 @@ describe('paymentText', () => {
 
   it('pays a sanma child tsumo from the dealer and one child only', () => {
     const text = textOf(
-      2000,
       2,
       tsumo(2000, 2, 'sanma', 'south'),
       'sanma',
@@ -130,7 +129,6 @@ describe('paymentText', () => {
 
   it('does not count the winner as a payer of a sanma dealer tsumo', () => {
     const text = textOf(
-      2000,
       0,
       tsumo(2000, 0, 'sanma', 'east'),
       'sanma',

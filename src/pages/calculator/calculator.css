@@ -207,6 +207,48 @@
   gap: 6px 10px;
 }
 
+/* Anchor for the red-five chip that floats over a tile corner. */
+.calc-hand-slot {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/*
+ * Small chip, wide target: the pseudo-element below enlarges the pointer area
+ * to --touch-target without changing the painted box.
+ */
+.calc-target {
+  position: relative;
+}
+
+.calc-target::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.calc-red-chip {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .calc-hand-group {
   display: flex;
   flex-wrap: wrap;

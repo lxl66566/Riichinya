@@ -75,16 +75,13 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
           {props.pickLabel ?? '牌选择器'}
         </span>
         <Show when={props.buffer}>
-          <span
-            aria-live="polite"
-            class="rounded-[var(--radius-sm)] bg-[var(--surface-sunken)] px-1.5 font-mono text-xs text-[var(--accent)]"
-          >
+          <span class="rounded-[var(--radius-sm)] bg-[var(--surface-sunken)] px-1.5 font-mono text-xs text-[var(--accent)]">
             {props.buffer}
           </span>
         </Show>
         <Show when={props.pickLabel}>
           <button
-            class="ml-auto min-h-6 rounded-[var(--radius-pill)] px-2 text-xs text-[var(--text-muted)]"
+            class="calc-target ml-auto min-h-6 rounded-[var(--radius-pill)] px-2 text-xs text-[var(--text-muted)]"
             onClick={() => {
               props.onCancel?.();
             }}

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 import { expect, test, type Download, type Page } from '@playwright/test';
 
@@ -20,6 +20,12 @@ interface Backup {
 
 const PLAYERS = ['玩家甲', '玩家乙', '玩家丙', '玩家丁'] as const;
 
+/** Exported backup together with the file the browser downloaded. */
+interface ExportedBackup {
+  path: string;
+  text: string;
+}
+
 /** The data management line, e.g. `当前 1 个对局，1 条记录。`. */
 function countsText(sessions: number, entries: number): RegExp {
   return new RegExp(
@@ -27,7 +33,7 @@ function countsText(sessions: number, entries: number): RegExp {
   );
 }
 
-async function exportBackup(page: Page): Promise<string> {
+async function exportBackup(page: Page): Promise<ExportedBackup> {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出全部数据' }).click();
   const download: Download = await downloadPromise;
@@ -38,7 +44,7 @@ async function exportBackup(page: Page): Promise<string> {
   if (!path) {
     throw new Error('download was not saved next to the test');
   }
-  return readFile(path, 'utf8');
+  return { path, text: await readFile(path, 'utf8') };
 }
 
 async function importBackup(page: Page, json: string): Promise<void> {
@@ -80,7 +86,7 @@ test('export downloads a complete backup file', async ({ page }) => {
   await navigate(page, '设置');
 
   const text = await exportBackup(page);
-  const backup = JSON.parse(text) as Backup;
+  const backup = JSON.parse(text.text) as Backup;
 
   // Mirrors EXPORT_VERSION and the settings schema version of the stores.
   expect(backup.version).toBe(1);
@@ -107,7 +113,7 @@ test('importing a backup restores the exported state', async ({ page }) => {
     .click();
   await expect(page.getByText(countsText(0, 0))).toBeVisible();
 
-  await importBackup(page, text);
+  await importBackup(page, text.text);
 
   await expect(
     page.getByText('已导入 1 个对局 / 1 条记录', { exact: false }),
@@ -137,6 +143,72 @@ test('rejects malformed JSON and keeps the current data', async ({ page }) => {
   await expect(dialog.getByRole('button', { name: '替换并导入' })).toBeHidden();
 
   await dialog.getByRole('button', { name: '关闭' }).click();
+  await expect(page.getByText(countsText(1, 1))).toBeVisible();
+  await navigate(page, '对局记分');
+  await expect(
+    page.getByRole('heading', { level: 2, name: '现有对局' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('imports an exported file through the file picker', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await seedSession(page, '文件导入');
+  await navigate(page, '设置');
+  const backup = await exportBackup(page);
+
+  await page.getByRole('button', { name: '清空所有数据' }).click();
+  await page
+    .getByRole('dialog', { name: '清空所有数据' })
+    .getByRole('button', { name: '清空' })
+    .click();
+  await expect(page.getByText(countsText(0, 0))).toBeVisible();
+
+  // The picker fills the same textarea the paste flow uses.
+  await openImport(page);
+  await page.getByLabel('选择备份文件').setInputFiles(backup.path);
+  const textarea = page.getByLabel('备份文件内容');
+  await expect(textarea).toHaveValue(/"version": 1/);
+  await page.getByRole('button', { name: '校验数据' }).click();
+  const confirm = page.getByRole('dialog', { name: '确认导入' });
+  await confirm.getByRole('button', { name: '替换并导入' }).click();
+
+  await expect(page.getByText(countsText(1, 1))).toBeVisible();
+  await navigate(page, '对局记分');
+  await expect(
+    page.getByRole('heading', { level: 2, name: '文件导入' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('rejects a backup from another version and keeps the data', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await seedSession(page, '现有对局');
+  await navigate(page, '设置');
+  const backup = await exportBackup(page);
+
+  // A newer format is not migrated; the import must fail before writing.
+  const nextVersion = test.info().outputPath('backup-v2.json');
+  await writeFile(
+    nextVersion,
+    JSON.stringify({ ...(JSON.parse(backup.text) as Backup), version: 2 }),
+  );
+
+  await openImport(page);
+  await page.getByLabel('选择备份文件').setInputFiles(nextVersion);
+  await expect(page.getByLabel('备份文件内容')).toHaveValue(/"version":2\}/);
+  await page.getByRole('button', { name: '校验数据' }).click();
+
+  const dialog = page.getByRole('dialog', { name: '导入数据' });
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '替换并导入' })).toBeHidden();
+  await dialog.getByRole('button', { name: '关闭' }).click();
+  await expect(dialog).toBeHidden();
+
   await expect(page.getByText(countsText(1, 1))).toBeVisible();
   await navigate(page, '对局记分');
   await expect(

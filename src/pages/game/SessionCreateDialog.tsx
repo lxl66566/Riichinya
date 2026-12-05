@@ -8,13 +8,13 @@ import SegmentedControl, {
 import type { RuleKind } from '../../core/types';
 import {
   createSession,
-  MAX_PLAYERS,
   RULE_PLAYER_COUNT,
-  RULE_PRESETS,
   type Session,
 } from '../../store/sessions';
+import { getSettingsStore } from '../../store/settings';
 import { parseIntegerInput } from './deltas';
 import { PointsField, TextField } from './Fields';
+import { seedSessionForm, sessionPresetFields } from './session-form';
 
 const RULE_OPTIONS: readonly SegmentedOption<RuleKind>[] = [
   { label: '四麻', value: 'yonma' },
@@ -29,32 +29,30 @@ export interface SessionCreateDialogProps {
 
 /** Creates a table with the 雀魂 preset and lets the host fine-tune it. */
 function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
-  const [rule, setRule] = createSignal<RuleKind>('yonma');
-  const [name, setName] = createSignal(
-    untrack(() => `对局 ${String(props.existingCount + 1)}`),
+  // The default rule of the settings page decides the table type and preset.
+  const initialRule = getSettingsStore().value().rule;
+  const seed = seedSessionForm(
+    initialRule,
+    untrack(() => props.existingCount),
   );
+  const [rule, setRule] = createSignal<RuleKind>(initialRule);
+  const [name, setName] = createSignal(seed.name);
   const [playerNames, setPlayerNames] = createSignal<string[]>(
-    Array.from({ length: MAX_PLAYERS }, (_, seat) => `玩家${String(seat + 1)}`),
+    seed.playerNames,
   );
-  const [startScore, setStartScore] = createSignal(
-    String(RULE_PRESETS.yonma.startScore),
-  );
-  const [returnScore, setReturnScore] = createSignal(
-    String(RULE_PRESETS.yonma.returnScore),
-  );
-  const [umaTexts, setUmaTexts] = createSignal<string[]>(
-    RULE_PRESETS.yonma.uma.map(value => String(value)),
-  );
+  const [startScore, setStartScore] = createSignal(seed.startScore);
+  const [returnScore, setReturnScore] = createSignal(seed.returnScore);
+  const [umaTexts, setUmaTexts] = createSignal<string[]>(seed.uma);
   const [error, setError] = createSignal('');
 
   const playerCount = () => RULE_PLAYER_COUNT[rule()];
 
   const applyRule = (next: RuleKind) => {
     setRule(next);
-    const preset = RULE_PRESETS[next];
-    setStartScore(String(preset.startScore));
-    setReturnScore(String(preset.returnScore));
-    setUmaTexts(preset.uma.map(value => String(value)));
+    const preset = sessionPresetFields(next);
+    setStartScore(preset.startScore);
+    setReturnScore(preset.returnScore);
+    setUmaTexts(preset.uma);
   };
 
   const updatePlayerName = (seat: number, value: string) => {
@@ -191,7 +189,7 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
           </div>
         </div>
         <p class="game-form-hint">
-          默认值来自雀魂规则，可按线下约定修改；之后仍可随时改分。
+          默认桌型与数值来自设置里的默认规则，可在此切换；之后仍可随时改分。
         </p>
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>

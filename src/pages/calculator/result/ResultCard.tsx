@@ -29,7 +29,6 @@ const SHARE_LABELS: Record<PaymentShareKind, string> = {
 function ResultCard(props: ResultCardProps): JSX.Element {
   const payment = () =>
     paymentText({
-      basicPoints: props.interpretation.basicPoints,
       honba: props.hand.honba,
       payment: props.interpretation.payment,
       riichiSticks: props.hand.riichiSticks,
@@ -41,7 +40,7 @@ function ResultCard(props: ResultCardProps): JSX.Element {
   // The headline changes with every tile, so it is announced once it settles.
   const announced = createAnnouncedText(
     () =>
-      `${METHOD_NAMES[props.hand.winMethod]} ${formatPoints(props.interpretation.payment.totalReceipt)}点`,
+      `${METHOD_NAMES[props.hand.winMethod]} ${formatPoints(props.interpretation.payment.fromPlayers)}点`,
   );
   const shareLabel = (share: PaymentShare): string => {
     const label =
@@ -71,7 +70,7 @@ function ResultCard(props: ResultCardProps): JSX.Element {
       </div>
       <div class="calc-headline">
         <span class="calc-headline-number">
-          {formatPoints(props.interpretation.payment.totalReceipt)}
+          {formatPoints(props.interpretation.payment.fromPlayers)}
         </span>
         <span class="calc-headline-unit">点</span>
       </div>
@@ -81,6 +80,12 @@ function ResultCard(props: ResultCardProps): JSX.Element {
       <ul class="calc-notes">
         <Show when={payment().honba}>{text => <li>{text()}</li>}</Show>
         <Show when={payment().sticks}>{text => <li>{text()}</li>}</Show>
+        <Show when={props.interpretation.payment.riichiStickBonus > 0}>
+          <li>
+            含供托合计 {formatPoints(props.interpretation.payment.totalReceipt)}
+            点
+          </li>
+        </Show>
         <li>
           {String(props.interpretation.fu)}符 {String(props.interpretation.han)}
           翻

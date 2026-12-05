@@ -1,5 +1,7 @@
 import { type JSX } from 'solid-js';
 
+import { normalizeIntegerText } from './deltas';
+
 export interface PointsFieldProps {
   label: string;
   onChange: (value: string) => void;
@@ -15,19 +17,23 @@ export interface TextFieldProps {
 
 /**
  * Whole-point input. The value stays a string so partial edits such as `-`
- * survive; callers parse with `parseIntegerInput` on submit.
+ * survive; callers parse with `parseIntegerInput` on submit. A text input keeps
+ * the minus key, which `type="number"` keypads often hide although negative
+ * deltas are normal input.
  */
 export function PointsField(props: PointsFieldProps): JSX.Element {
   return (
     <label class="game-field">
       <span class="game-field-label">{props.label}</span>
       <input
+        autocomplete="off"
         class="game-input"
-        inputmode="numeric"
+        inputmode="text"
         onChange={event => {
-          props.onChange(event.currentTarget.value);
+          props.onChange(normalizeIntegerText(event.currentTarget.value));
         }}
-        type="number"
+        pattern="[+\-]?[0-9]*"
+        type="text"
         value={props.value}
       />
     </label>

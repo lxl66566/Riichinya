@@ -3,10 +3,10 @@
  * schema version; a stored draft written under another rule is discarded so a
  * 四麻/三麻 switch never restores illegal tiles.
  */
-import { createRuleset } from 'riichi-score';
 import type { Accessor } from 'solid-js';
 import * as v from 'valibot';
 
+import { ruleOptionsFor } from '../../core/rules';
 import type { RuleKind, RuleOptions } from '../../core/types';
 import {
   createPersistentSignal,
@@ -125,23 +125,7 @@ export function createHandInputDraft(
   };
 }
 
-/** 雀魂 rule preset; `RuleOptions` mirrors the scoring engine's switches. */
+/** 雀魂 rule preset; every rule kind shares it. */
 export function defaultRuleOptions(): RuleOptions {
-  const preset = createRuleset({
-    doubleYakuman: {
-      daisuushii: true,
-      junseiChuuren: true,
-      kokushi13Wait: true,
-      suuankouTanki: true,
-    },
-  });
-  return {
-    doubleWindPairFu: preset.doubleWindPairFu,
-    doubleYakuman: { ...preset.doubleYakuman },
-    kansaiChiitoitsu: preset.kansaiChiitoitsu,
-    kazoeYakuman: preset.kazoeYakuman,
-    kiriageMangan: preset.kiriageMangan,
-    openPinfuMinimumFu: preset.openPinfuMinimumFu,
-    openTanyao: preset.openTanyao,
-  };
+  return ruleOptionsFor('yonma');
 }

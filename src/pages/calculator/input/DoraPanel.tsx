@@ -99,7 +99,7 @@ function DoraRow(props: DoraRowProps): JSX.Element {
                   </button>
                   <button
                     aria-label="删除表示牌"
-                    class="h-4 w-4 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
+                    class="calc-target h-4 w-4 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
                     disabled={props.disabled ?? false}
                     onClick={() => {
                       props.onClear(props.slot, index());

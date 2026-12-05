@@ -8,6 +8,7 @@ import type { HandInput, Tile as TileValue } from '../../../core/types';
 import {
   canToggleRedFive,
   concealedCapacity,
+  isRedFive,
   isWinningTileSet,
   type TileRef,
 } from './hand';
@@ -32,6 +33,8 @@ interface HandTileProps {
   marked?: boolean;
   onLongPress: () => void;
   onTap: () => void;
+  /** Renders the corner 赤/普 chip when the tile can flip. */
+  onToggleRed?: () => void;
   tile: TileValue;
 }
 
@@ -69,6 +72,16 @@ function HandArea(props: HandAreaProps): JSX.Element {
                   props.onRemove({ index: index(), kind: 'closed' });
                 }
               }}
+              onToggleRed={
+                canToggleRedFive(props.value, {
+                  index: index(),
+                  kind: 'closed',
+                })
+                  ? () => {
+                      props.onToggleRed({ index: index(), kind: 'closed' });
+                    }
+                  : undefined
+              }
               tile={tile}
             />
           )}
@@ -86,6 +99,13 @@ function HandArea(props: HandAreaProps): JSX.Element {
             onTap={() => {
               props.onRemove({ kind: 'winning' });
             }}
+            onToggleRed={
+              canToggleRedFive(props.value, { kind: 'winning' })
+                ? () => {
+                    props.onToggleRed({ kind: 'winning' });
+                  }
+                : undefined
+            }
             tile={props.value.winningTile}
           />
         </Show>
@@ -197,50 +217,74 @@ function HandTile(props: HandTileProps): JSX.Element {
       timer = undefined;
     }
   };
+  const reading = (): string => tileFace(props.tile).reading;
   return (
-    <button
-      aria-label={`${props.marked === true ? '和了牌 ' : ''}${tileFace(props.tile).reading}`}
-      class={cx(
-        'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
-        props.marked === true &&
-          'outline-2 outline-[var(--accent)] outline-offset-1',
-      )}
-      data-hand-tile=""
-      disabled={props.disabled}
-      onClick={() => {
-        stop();
-        if (longPressed) {
-          longPressed = false;
-          return;
-        }
-        props.onTap();
-      }}
-      onContextMenu={event => {
-        event.preventDefault();
-        stop();
-        props.onLongPress();
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Enter') {
+    <div class="calc-hand-slot">
+      <button
+        aria-label={`${props.marked === true ? '和了牌 ' : ''}${reading()}`}
+        class={cx(
+          'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+          props.marked === true &&
+            'outline-2 outline-[var(--accent)] outline-offset-1',
+        )}
+        data-hand-tile=""
+        disabled={props.disabled}
+        onClick={() => {
+          stop();
+          if (longPressed) {
+            longPressed = false;
+            return;
+          }
+          props.onTap();
+        }}
+        onContextMenu={event => {
           event.preventDefault();
+          stop();
           props.onLongPress();
-        }
-      }}
-      onPointerCancel={stop}
-      onPointerDown={() => {
-        longPressed = false;
-        stop();
-        timer = setTimeout(() => {
-          longPressed = true;
-          props.onLongPress();
-        }, 400);
-      }}
-      onPointerLeave={stop}
-      onPointerUp={stop}
-      type="button"
-    >
-      <TileView size="sm" tile={props.tile} />
-    </button>
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            props.onLongPress();
+          }
+        }}
+        onPointerCancel={stop}
+        onPointerDown={() => {
+          longPressed = false;
+          stop();
+          timer = setTimeout(() => {
+            longPressed = true;
+            props.onLongPress();
+          }, 400);
+        }}
+        onPointerLeave={stop}
+        onPointerUp={stop}
+        type="button"
+      >
+        <TileView size="sm" tile={props.tile} />
+      </button>
+      <Show when={props.onToggleRed}>
+        {onToggleRed => (
+          <button
+            aria-label={`${reading()} ${isRedFive(props.tile) ? '取消赤5' : '设为赤5'}`}
+            class={cx(
+              'calc-red-chip calc-target',
+              isRedFive(props.tile)
+                ? 'text-[var(--danger)]'
+                : 'text-[var(--text-muted)]',
+            )}
+            data-red-chip=""
+            disabled={props.disabled}
+            onClick={() => {
+              onToggleRed()();
+            }}
+            type="button"
+          >
+            {isRedFive(props.tile) ? '普' : '赤'}
+          </button>
+        )}
+      </Show>
+    </div>
   );
 }
 

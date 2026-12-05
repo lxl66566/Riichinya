@@ -10,30 +10,32 @@ export interface TabItem<TId extends string> {
 export interface TabsProps<TId extends string> {
   active: TId;
   class?: string;
-  /** Tab ids in display order. */
+  /** Item ids in display order. */
   items: readonly TabItem<TId>[];
-  /** Accessible name of the tab list. */
+  /** Accessible name of the button group. */
   label: string;
   onChange: (id: TId) => void;
 }
 
-/** Tab list only; the caller renders the panel and links it by content. */
+/**
+ * Button group for switching the visible item; the caller swaps the panel
+ * itself, so no `tab`/`tablist` roles or `aria-controls` are claimed.
+ */
 export function Tabs<TId extends string>(props: TabsProps<TId>): JSX.Element {
   return (
     <div
       aria-label={props.label}
       class={cx('ui-tabs', props.class)}
-      role="tablist"
+      role="group"
     >
       <For each={props.items}>
         {item => (
           <button
-            aria-selected={props.active === item.id}
+            aria-pressed={props.active === item.id}
             class="ui-tab"
             onClick={() => {
               props.onChange(item.id);
             }}
-            role="tab"
             type="button"
           >
             {item.label}

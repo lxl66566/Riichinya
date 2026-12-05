@@ -169,7 +169,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
 
               <Show when={copyStatus()}>
                 {status => (
-                  <div aria-live="polite" class="calc-status">
+                  <div class="calc-status">
                     <Badge tone={status().tone}>{status().text}</Badge>
                   </div>
                 )}

@@ -12,6 +12,7 @@ import {
   buildMeld,
   canAddTile,
   canBuildMeld,
+  canAddMeld,
   canSetIndicator,
   canToggleRedFive,
   clearHandInput,
@@ -155,6 +156,13 @@ describe('remove and mark', () => {
       false,
     );
     expect(akaDoraCount(red)).toBe(1);
+    expect(akaDoraCount(input)).toBe(0);
+    const back = toggleRedFive(red, {
+      index: red.closedTiles.indexOf('0p'),
+      kind: 'closed',
+    });
+    expect(back.closedTiles).toContain('5p');
+    expect(akaDoraCount(back)).toBe(0);
     expect(hand(['0p']).closedTiles).toHaveLength(1);
     expect(appendTile(hand(['0p']), '0p').closedTiles).toHaveLength(1);
   });
@@ -175,9 +183,21 @@ describe('melds', () => {
     });
     expect(canBuildMeld(input, 'chi', '8m')).toBe(false);
     expect(canBuildMeld(input, 'chi', '1z')).toBe(false);
-    expect(canBuildMeld(createHandState('sanma', RULES), 'chi', '3m')).toBe(
-      false,
+    expect(canBuildMeld(createHandState('yonma', RULES), 'chi', '3p')).toBe(
+      true,
     );
+  });
+
+  it('rejects chi outright in sanma', () => {
+    const sanma = createHandState('sanma', RULES);
+    expect(buildMeld(sanma, 'chi', '3p')).toBeUndefined();
+    expect(canBuildMeld(sanma, 'chi', '3p')).toBe(false);
+    expect(canAddMeld(sanma, 'chi')).toEqual({
+      disabled: true,
+      hint: '三麻没有吃',
+    });
+    expect(canAddMeld(sanma, 'pon').disabled).toBe(false);
+    expect(buildMeld(sanma, 'pon', '3p')?.kind).toBe('pon');
   });
 
   it('builds pon and both kan shapes with the right tile counts', () => {

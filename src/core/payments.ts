@@ -5,10 +5,11 @@ import type {
   RuleKind,
   ScoreInterpretation,
   SeatDeltas,
+  WinMethod,
 } from './types';
 
-/** Payout of one riichi stick to the winner. */
-const RIICHI_STICK_VALUE = 1000;
+/** Points one declared riichi stick puts into the pot and pays to the winner. */
+export const RIICHI_STICK_VALUE = 1000;
 
 /** Honba paid by the discarder of a ron win, per honba. */
 const RON_HONBA: Record<RuleKind, number> = { sanma: 200, yonma: 300 };
@@ -68,7 +69,7 @@ export function computeRonPayment(options: RonPaymentOptions): Payment {
   const { basicPoints, from, honba, riichiSticks, rule, winnerSeat } = options;
   const multiplier = winnerSeat === 'east' ? 6 : 4;
   const amount =
-    roundUpToHundred(multiplier * basicPoints) + RON_HONBA[rule] * honba;
+    roundUpToHundred(multiplier * basicPoints) + honbaBonus(rule, 'ron', honba);
   return {
     fromPlayers: amount,
     kind: 'ron',
@@ -86,9 +87,9 @@ export function computeRonPayment(options: RonPaymentOptions): Payment {
  */
 export function computeTsumoPayment(options: TsumoPaymentOptions): Payment {
   const { basicPoints, honba, riichiSticks, rule, winnerSeat } = options;
-  const honbaBonus = TSUMO_HONBA * honba;
-  const dealerAmount = roundUpToHundred(2 * basicPoints) + honbaBonus;
-  const childAmount = roundUpToHundred(basicPoints) + honbaBonus;
+  const bonus = honbaBonus(rule, 'tsumo', honba);
+  const dealerAmount = roundUpToHundred(2 * basicPoints) + bonus;
+  const childAmount = roundUpToHundred(basicPoints) + bonus;
   const winnerIsDealer = winnerSeat === 'east';
   const fromDealer = winnerIsDealer ? 0 : dealerAmount;
   const fromEachNonDealer = winnerIsDealer ? dealerAmount : childAmount;
@@ -106,6 +107,18 @@ export function computeTsumoPayment(options: TsumoPaymentOptions): Payment {
     totalReceipt: fromPlayers + stickBonus(riichiSticks),
     tsumo: { fromDealer, fromEachNonDealer },
   };
+}
+
+/**
+ * Honba portion of a payment: the whole surcharge of a ron discarder, or one
+ * tsumo payer's share.
+ */
+export function honbaBonus(
+  rule: RuleKind,
+  winMethod: WinMethod,
+  honba: number,
+): number {
+  return (winMethod === 'ron' ? RON_HONBA[rule] : TSUMO_HONBA) * honba;
 }
 
 /** Individual payments are rounded up to the next 100. */

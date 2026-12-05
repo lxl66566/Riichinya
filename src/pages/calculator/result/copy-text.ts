@@ -13,7 +13,6 @@ export interface CopyTextInput {
 export function copyText(input: CopyTextInput): string {
   const { hand, interpretation } = input;
   const payment = paymentText({
-    basicPoints: interpretation.basicPoints,
     honba: hand.honba,
     payment: interpretation.payment,
     riichiSticks: hand.riichiSticks,

@@ -10,6 +10,8 @@
  */
 import { sortTiles } from 'riichi-score';
 
+import { seatsFor as seatsForRule } from '../../../core/rules';
+import { AKA_SUITS, isTileAllowedIn } from '../../../core/tiles';
 import type {
   Direction,
   HandInput,
@@ -104,8 +106,6 @@ export const SEAT_LABELS: Record<Direction, string> = {
   west: '西',
 };
 
-const SEAT_ORDER: readonly Direction[] = ['east', 'south', 'west', 'north'];
-
 export const SUIT_ROWS: readonly SuitRow[] = [
   { label: '萬', suit: 'm' },
   { label: '筒', suit: 'p' },
@@ -174,7 +174,7 @@ export const ALL_TILES = [
 export type IndicatorSlot = 'dora' | 'ura';
 
 export function addMeld(input: HandState, meld: MeldInput): HandState {
-  if (canAddMeld(input).disabled) {
+  if (canAddMeld(input, meld.kind).disabled) {
     return input;
   }
   return { ...input, melds: [...input.melds, meld] };
@@ -191,9 +191,9 @@ export function akaDoraCount(input: HandInput): number {
 
 /** One red five exists per suit in the 雀魂 preset. */
 export function akaTiles(rule: RuleKind): readonly Tile[] {
-  return rule === 'sanma'
-    ? [RED_FIVE.p, RED_FIVE.s]
-    : [RED_FIVE.m, RED_FIVE.p, RED_FIVE.s];
+  return AKA_SUITS[rule].flatMap(suit =>
+    suit === 'm' || suit === 'p' || suit === 's' ? [RED_FIVE[suit]] : [],
+  );
 }
 
 export function appendTile(input: HandState, tile: Tile): HandState {
@@ -309,6 +309,9 @@ export function buildMeld(
   kind: MeldKind,
   tile: Tile,
 ): MeldInput | undefined {
+  if (kind === 'chi' && input.rule === 'sanma') {
+    return undefined;
+  }
   if (!isTileLegal(tile, input.rule)) {
     return undefined;
   }
@@ -359,7 +362,10 @@ export function buildMeld(
   };
 }
 
-export function canAddMeld(input: HandInput): MeldOptionState {
+export function canAddMeld(input: HandInput, kind: MeldKind): MeldOptionState {
+  if (kind === 'chi' && input.rule === 'sanma') {
+    return { disabled: true, hint: '三麻没有吃' };
+  }
   if (input.melds.length >= MAX_MELDS) {
     return { disabled: true, hint: '副露最多 4 组' };
   }
@@ -557,11 +563,7 @@ export function isRedFive(tile: Tile): boolean {
 }
 
 export function isTileLegal(tile: Tile, rule: RuleKind): boolean {
-  if (rule === 'yonma' || tileSuit(tile) !== 'm') {
-    return true;
-  }
-  const number = tileNumber(tile);
-  return number === 1 || number === 9;
+  return isTileAllowedIn(rule, tile);
 }
 
 /** True when the winning tile was appended or picked; fresh hands have none. */
@@ -577,7 +579,7 @@ export function isWinningTileSet(input: HandInput): boolean {
 export function kamichaOf(seat: Direction, rule: RuleKind): Direction {
   const seats = seatsFor(rule);
   const index = seats.indexOf(seat);
-  return seats[(index - 1 + seats.length) % seats.length] ?? 'east';
+  return seats[(index - 1 + seats.length) % seats.length] ?? seat;
 }
 
 /** Moves a concealed tile into the winning slot; the marker never duplicates. */
@@ -756,7 +758,7 @@ export function seatRelationLabel(
 
 /** Seats in turn order for the rule. */
 export function seatsFor(rule: RuleKind): readonly Direction[] {
-  return rule === 'sanma' ? SEAT_ORDER.slice(0, 3) : SEAT_ORDER;
+  return seatsForRule(rule);
 }
 
 export function setIndicator(

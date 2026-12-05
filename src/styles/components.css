@@ -85,7 +85,6 @@
   bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 6px 8px calc(6px + var(--safe-bottom));
   border-top: 1px solid var(--border);
@@ -369,7 +368,7 @@
   white-space: nowrap;
 }
 
-.ui-tab[aria-selected='true'] {
+.ui-tab[aria-pressed='true'] {
   border-bottom-color: var(--accent);
   color: var(--accent);
   font-weight: 600;

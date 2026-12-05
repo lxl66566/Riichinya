@@ -2,15 +2,13 @@
  * 雀魂-style announcement strings for a scored hand. Base payments exclude
  * honba; the annotations and the headline receipt include it.
  */
+import { honbaBonus } from '../../../core/payments';
 import type {
   Direction,
   Payment,
   RuleKind,
   WinMethod,
 } from '../../../core/types';
-
-/** Every individual payment is rounded up to the next 100 points. */
-const PAYMENT_UNIT = 100;
 
 export interface PaymentShare {
   /** Per-player amount including honba. */
@@ -33,7 +31,6 @@ export interface PaymentText {
 }
 
 export interface PaymentTextInput {
-  basicPoints: number;
   honba: number;
   payment: Payment;
   riichiSticks: number;
@@ -43,8 +40,6 @@ export interface PaymentTextInput {
 }
 
 export function paymentText(input: PaymentTextInput): PaymentText {
-  const baseDealer = roundUp(2 * input.basicPoints);
-  const baseChild = roundUp(input.basicPoints);
   const winnerIsDealer = input.seatWind === 'east';
   const payerCount = input.rule === 'sanma' ? 2 : 3;
   const shared = {
@@ -56,14 +51,13 @@ export function paymentText(input: PaymentTextInput): PaymentText {
   };
 
   if (input.winMethod === 'ron') {
-    const baseRon = roundUp((winnerIsDealer ? 6 : 4) * input.basicPoints);
-    const honbaTotal = input.payment.ron
-      ? input.payment.ron.amount - baseRon
-      : 0;
+    const honba = honbaBonus(input.rule, 'ron', input.honba);
+    const baseRon =
+      (input.payment.ron?.amount ?? input.payment.fromPlayers) - honba;
     return {
       ...shared,
       amount: String(baseRon),
-      honba: honbaText(input.honba, honbaTotal),
+      honba: honbaText(input.honba, honba),
       shares: [
         {
           amount: input.payment.ron?.amount ?? input.payment.fromPlayers,
@@ -78,15 +72,16 @@ export function paymentText(input: PaymentTextInput): PaymentText {
   if (!tsumo) {
     throw new Error('A tsumo payment needs its per-player amounts');
   }
-  const honbaPerPayer = winnerIsDealer
-    ? tsumo.fromEachNonDealer - baseDealer
-    : tsumo.fromDealer - baseDealer;
+  const honba = honbaBonus(input.rule, 'tsumo', input.honba);
+  const baseDealer =
+    (winnerIsDealer ? tsumo.fromEachNonDealer : tsumo.fromDealer) - honba;
+  const baseChild = tsumo.fromEachNonDealer - honba;
   return {
     ...shared,
     amount: winnerIsDealer
       ? `${String(baseDealer)}オール`
       : `${String(baseDealer)}-${String(baseChild)}`,
-    honba: honbaText(input.honba, honbaPerPayer * payerCount),
+    honba: honbaText(input.honba, honba * payerCount),
     shares: winnerIsDealer
       ? [
           {
@@ -110,8 +105,4 @@ function honbaText(honba: number, total: number): string | undefined {
   return honba > 0 && total > 0
     ? `本場${String(honba)} +${String(total)}`
     : undefined;
-}
-
-function roundUp(value: number): number {
-  return Math.ceil(value / PAYMENT_UNIT) * PAYMENT_UNIT;
 }

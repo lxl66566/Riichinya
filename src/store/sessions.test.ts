@@ -9,8 +9,9 @@ import {
   createSession,
   createSessionsStore,
   deleteEntry,
+  DROPPED_SESSIONS_STORAGE_NAME,
   type EntryKind,
-  entryIssues,
+  entryFailures,
   playerTotals,
   rankPlayers,
   renamePlayer,
@@ -18,6 +19,7 @@ import {
   replaceEntries,
   type Session,
   type SessionEntry,
+  SessionError,
   sessionIssues,
   sessionPot,
   sessionsSchema,
@@ -93,9 +95,9 @@ describe('session presets', () => {
 
   it('allows an incomplete table but refuses fewer than two players', () => {
     expect(yonmaSession(['甲', '乙']).players).toHaveLength(2);
-    expect(() => yonmaSession(['甲'])).toThrow(RangeError);
+    expect(() => yonmaSession(['甲'])).toThrow(SessionError);
     expect(() => yonmaSession(['甲', '乙', '丙', '丁', '戊'])).toThrow(
-      RangeError,
+      SessionError,
     );
   });
 });
@@ -178,8 +180,10 @@ describe('entry guards', () => {
       potDelta: 0,
     };
 
-    expect(() => addEntry(session, entry)).toThrow(TypeError);
-    expect(entryIssues(session, entry)).toHaveLength(1);
+    expect(() => addEntry(session, entry)).toThrow(SessionError);
+    expect(entryFailures(session, entry)).toEqual([
+      { code: 'unknownPlayers', entryId: 'entry-ghost', playerIds: ['ghost'] },
+    ]);
   });
 
   it('rejects unbalanced hands and accepts unbalanced adjustments', () => {
@@ -190,13 +194,22 @@ describe('entry guards', () => {
         session,
         seatEntry(session, 'hand', [8000, 0, 0, 0], CREATED_AT),
       ),
-    ).toThrow(TypeError);
+    ).toThrow(SessionError);
     expect(
       addEntry(
         session,
         seatEntry(session, 'adjust', [4000, 0, 0, 0], CREATED_AT),
       ).entries,
     ).toHaveLength(1);
+  });
+
+  it('reports an unbalanced hand as a non-zero sum failure', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(session, 'hand', [8000, 0, 0, 0], CREATED_AT);
+
+    expect(entryFailures(session, entry)).toEqual([
+      { code: 'nonZeroSum', entryId: entry.id, sum: 8000 },
+    ]);
   });
 
   it('sorts entries by createdAt and keeps insertion order for ties', () => {
@@ -265,7 +278,10 @@ describe('riichi pot', () => {
     expect(() => addEntry(declared, overdraw)).toThrow(
       /takes 2000 from a pot of 1000/,
     );
-    expect(() => replaceEntries(declared, [overdraw])).toThrow(TypeError);
+    expect(() => replaceEntries(declared, [overdraw])).toThrow(SessionError);
+    expect(entryFailures(declared, overdraw)).toEqual([
+      { amount: 2000, code: 'potUnderflow', entryId: overdraw.id, pot: 1000 },
+    ]);
     expect(
       sessionIssues({ ...declared, entries: [overdraw] }).join(),
     ).toContain('takes 2000 from a pot of 0');
@@ -350,7 +366,7 @@ describe('session edits', () => {
     const renamed = renamePlayer(session, playerId, '丙改');
 
     expect(renamed.players[2]?.name).toBe('丙改');
-    expect(() => renamePlayer(session, 'ghost', '无')).toThrow(RangeError);
+    expect(() => renamePlayer(session, 'ghost', '无')).toThrow(SessionError);
   });
 
   it('deletes an entry and rejects unknown ids', () => {
@@ -364,7 +380,7 @@ describe('session edits', () => {
     const withEntries = addEntry(session, entry);
 
     expect(deleteEntry(withEntries, entry.id).entries).toEqual([]);
-    expect(() => deleteEntry(withEntries, 'ghost')).toThrow(RangeError);
+    expect(() => deleteEntry(withEntries, 'ghost')).toThrow(SessionError);
   });
 });
 
@@ -409,7 +425,7 @@ describe('stored sessions', () => {
 
     expect(() => {
       store.deleteSession('ghost');
-    }).toThrow(RangeError);
+    }).toThrow(SessionError);
     store.dispose();
   });
 
@@ -469,6 +485,18 @@ describe('stored sessions', () => {
     expect(store.value().map(session => session.id)).toEqual([valid.id]);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toContain(dangling.id);
+    expect(warn.mock.calls[0]?.[0]).toContain(
+      `mahjong-calc:${DROPPED_SESSIONS_STORAGE_NAME}:v1`,
+    );
+
+    // The dropped payload stays readable while the active list holds only valid rows.
+    const backup = loadStored(
+      DROPPED_SESSIONS_STORAGE_NAME,
+      sessionsSchema,
+      [],
+      { storage },
+    );
+    expect(backup.map(session => session.id)).toEqual([dangling.id]);
 
     store.flush();
     const stored = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {

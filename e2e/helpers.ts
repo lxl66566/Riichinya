@@ -15,6 +15,26 @@ export interface SessionSeed {
   rule?: RuleKind;
 }
 
+/** Persisted session shape; mirrors `sessionsSchema` in the store. */
+export interface StoredSession {
+  createdAt: number;
+  entries: {
+    createdAt: number;
+    deltas: Record<string, number>;
+    id: string;
+    kind: 'adjust' | 'draw' | 'hand' | 'riichi';
+    label: string;
+    potDelta: number;
+  }[];
+  id: string;
+  name: string;
+  players: { id: string; name: string }[];
+  returnScore: number;
+  rule: RuleKind;
+  startScore: number;
+  uma: number[];
+}
+
 /** Creates a session through the game page dialog and waits for it to close. */
 export async function createSession(
   page: Page,
@@ -39,6 +59,21 @@ export async function createSession(
   );
   await dialog.getByRole('button', { name: '创建' }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * Deletes one entry through its confirmation dialog; the dialog stays open when
+ * the store rejects the deletion, so the caller can assert the error.
+ */
+export async function deleteEntry(
+  page: Page,
+  entry: Locator,
+): Promise<Locator> {
+  await entry.getByRole('button', { name: '删除' }).click();
+  const confirm = page.getByRole('dialog', { name: '删除记录' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: '删除' }).click();
+  return confirm;
 }
 
 /** The log of recorded entries on the game page. */
@@ -120,6 +155,24 @@ export async function runInOrder(
     (previous, step) => previous.then(() => step()),
     Promise.resolve(),
   );
+}
+
+/**
+ * Writes the session store payload directly and reloads. The create dialog only
+ * builds full tables, so shapes like a three-player 四麻 table need seeding.
+ */
+export async function seedSessions(
+  page: Page,
+  sessions: readonly StoredSession[],
+): Promise<void> {
+  await page.goto('./#/game');
+  await page.evaluate(payload => {
+    localStorage.setItem(
+      'mahjong-calc:sessions:v1',
+      JSON.stringify({ data: payload, version: 1 }),
+    );
+  }, sessions as StoredSession[]);
+  await page.reload();
 }
 
 /** A player card of the 360px standings layout. */

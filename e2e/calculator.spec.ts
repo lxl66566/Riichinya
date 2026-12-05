@@ -37,6 +37,15 @@ async function choose(
     .click();
 }
 
+/** Switches the 四麻/三麻 rule of the input panel. */
+async function chooseRule(page: Page, rule: string): Promise<void> {
+  await page
+    .getByRole('region', { name: '手牌输入' })
+    .getByRole('group', { name: '规则' })
+    .getByRole('button', { name: rule })
+    .click();
+}
+
 /** Clears the draft, types the tiles and waits for a scored result. */
 async function enterHand(page: Page, keys: string): Promise<void> {
   await page.goto('./#/calculator');
@@ -53,6 +62,16 @@ async function expandFu(page: Page): Promise<Locator> {
   const result = resultPanel(page);
   await result.getByText('符内訳').click();
   return result.getByRole('table');
+}
+
+/** Fu rows of the expanded breakdown as [项目, 符] pairs, in engine order. */
+async function fuRows(page: Page): Promise<string[][]> {
+  const fu = await expandFu(page);
+  return fu.evaluate(table =>
+    [...table.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()),
+    ),
+  );
 }
 
 function palette(page: Page): Locator {
@@ -341,6 +360,167 @@ test('apply dialog blocks a mismatched rule', async ({ page }) => {
     '该对局为三麻，当前计算为四麻。',
   );
   await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeDisabled();
+
+  expectNoPageErrors(errors);
+});
+
+test('disables chi in sanma', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(
+    page.getByRole('heading', { level: 1, name: '点数计算' }),
+  ).toBeVisible();
+
+  await chooseRule(page, '三麻');
+  const input = page.getByRole('region', { name: '手牌输入' });
+  await expect(input.getByRole('button', { name: 'チー' })).toBeDisabled();
+  await expect(input.getByRole('button', { name: 'ポン' })).toBeEnabled();
+  await expect(input).toContainText('三麻没有吃');
+
+  expectNoPageErrors(errors);
+});
+
+test('flips a five to red with the corner chip and keeps it', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+  await expect(resultPanel(page)).toContainText('1300点');
+
+  // One 5p in 567p carries the 赤/普 corner chip.
+  await page.getByRole('button', { name: '五筒 设为赤5' }).click();
+  await expect(
+    page.getByRole('button', { name: '赤五筒 取消赤5' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: '赤宝牌 1 张' }),
+  ).toBeVisible();
+  await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 2 翻');
+  await expect(resultPanel(page)).toContainText('2600点');
+
+  // The draft survives a reload, red five included.
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: '赤五筒 取消赤5' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: '赤宝牌 1 张' }),
+  ).toBeVisible();
+  await expect(resultPanel(page)).toContainText('2600点');
+
+  expectNoPageErrors(errors);
+});
+
+test('scores a pon hand with toitoi and three concealed triplets', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, '');
+
+  // ポン 5m from the palette, then three concealed triplets and a 東 pair.
+  const input = page.getByRole('region', { name: '手牌输入' });
+  await input.getByRole('button', { name: 'ポン' }).click();
+  await expect(palette(page)).toContainText('选择ポン的起始牌');
+  await palette(page).getByRole('button', { name: '五万' }).click();
+  await expect(input).toContainText('ポン');
+
+  await page.keyboard.type('555p777s999p1z1z');
+  await choose(page, '自風', '南');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+
+  const result = resultPanel(page);
+  await expect(result).toContainText('8000点');
+  await expect(yakuPanel(page)).toContainText('三暗刻');
+  await expect(yakuPanel(page)).toContainText('対々和');
+  expect(await fuRows(page)).toEqual([
+    ['副底', '+20'],
+    ['役牌雀头', '+2'],
+    ['单骑待', '+2'],
+    ['中张暗刻', '+4'],
+    ['幺九暗刻', '+8'],
+    ['中张暗刻', '+4'],
+    ['中张明刻', '+2'],
+  ]);
+  await expect(result).toContainText('42 → 50符');
+
+  expectNoPageErrors(errors);
+});
+
+test('scores sanma with a nuki dora and two payers', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, '');
+  await chooseRule(page, '三麻');
+
+  // 123p 567p 234s 678s + 99s pair, ryanmen on 8s: 平和ツモ 20符2翻.
+  await page.keyboard.type('123p567p234s67s99s8s');
+  await choose(page, '自風', '南');
+  await choose(page, '和了方法', 'ツモ');
+
+  const result = resultPanel(page);
+  // 三麻 pays one dealer share and one non-dealer share.
+  await expect(result).toContainText('700-400');
+  await expect(result).toContainText('1,100点');
+  await expect(result).toContainText('親700');
+  await expect(result).toContainText('子400');
+  await expect(yakuPanel(page)).toContainText('合计 2 翻');
+
+  // Each 抜き北 adds one dora without changing the hand.
+  await situationPanel(page)
+    .getByRole('group', { name: '抜き北' })
+    .getByRole('button', { name: '抜き北 增加' })
+    .click();
+  await expect(result).toContainText('2,000点');
+  await expect(result).toContainText('1300-700');
+  await expect(yakuPanel(page)).toContainText('合计 3 翻');
+  await expect(
+    page.getByRole('listitem', { name: '抜き北宝牌 1 张' }),
+  ).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+test('copies the plain-text result and opens the shortcut help', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自風', '南');
+  await choose(page, '立直', '立直');
+
+  await resultPanel(page).getByRole('button', { name: '复制结果' }).click();
+  await expect(resultPanel(page)).toContainText('已复制结果');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // The Windows clipboard stores CRLF for the plain-text flavour.
+  expect(copied.replaceAll('\r\n', '\n')).toBe(
+    [
+      'ロン 1300点',
+      '受取 1300点',
+      '役: 立直 1翻',
+      '符: 40符 (原始 34符)',
+      '  副底 +20',
+      '  役牌雀头 +2',
+      '  单骑待 +2',
+      '  门前荣和 +10',
+      '宝牌: 表0 裏0 赤0 抜き北0',
+    ].join('\n'),
+  );
+
+  const help = page.getByRole('dialog', { name: '键盘快捷键' });
+  // '?' toggles the sheet; Escape closes it.
+  await page.keyboard.press('?');
+  await expect(help).toBeVisible();
+  await expect(help).toContainText('123m');
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  // The toolbar button opens the same sheet.
+  await page.getByRole('button', { name: '? 快捷键' }).click();
+  await expect(help).toBeVisible();
+  await help.getByRole('button', { name: '关闭' }).click();
+  await expect(help).toBeHidden();
 
   expectNoPageErrors(errors);
 });

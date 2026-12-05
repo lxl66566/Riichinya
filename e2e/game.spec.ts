@@ -2,11 +2,13 @@ import { expect, test } from '@playwright/test';
 
 import {
   createSession,
+  deleteEntry,
   entryLog,
   expectBoardRow,
   expectBoardRows,
   expectNoPageErrors,
   fillField,
+  seedSessions,
   standingsRow,
   watchPageErrors,
 } from './helpers';
@@ -115,11 +117,12 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
   ]);
 
   // Removing the hand leaves the unbalanced 修正 entry alone.
-  await log
-    .getByRole('listitem')
-    .filter({ hasText: '和了' })
-    .getByRole('button', { name: '删除' })
-    .click();
+  await expect(
+    await deleteEntry(
+      page,
+      log.getByRole('listitem').filter({ hasText: '和了' }),
+    ),
+  ).toBeHidden();
   await expect(log.getByRole('listitem')).toHaveCount(1);
   await expect(log.getByRole('listitem')).toContainText('修正 · 玩家丁');
   await expectBoardRow(page, '玩家丁', [
@@ -312,6 +315,146 @@ test('manual entry moves the pot and checks the balance', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('create dialog follows the default rule from settings', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/settings');
+  const defaultRule = page.getByRole('group', { name: '默认规则' });
+  await defaultRule.getByRole('button', { name: '三麻' }).click();
+  // The store writes behind a debounce, so wait for the payload, not the UI.
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem('mahjong-calc:settings:v1')),
+    )
+    .toContain('sanma');
+
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: '新建对局' }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+  await expect(
+    dialog
+      .getByRole('group', { name: '规则' })
+      .getByRole('button', { name: '三麻' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  // 三麻 preset: 35000 start and return score, uma 15/0/-15.
+  await expect(dialog.getByLabel('起手分数')).toHaveValue('35000');
+  await expect(dialog.getByLabel('返点')).toHaveValue('35000');
+  await expect(dialog.getByLabel('1位')).toHaveValue('15');
+  await expect(dialog.getByLabel('2位')).toHaveValue('0');
+  await expect(dialog.getByLabel('3位')).toHaveValue('-15');
+  await expect(dialog.getByLabel('玩家 3')).toBeVisible();
+  await expect(dialog.getByLabel('玩家 4')).toBeHidden();
+
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('incomplete table warns and hides uma', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await seedSessions(page, [
+    {
+      createdAt: 1,
+      entries: [],
+      id: 'incomplete',
+      name: '三人四麻',
+      players: ['甲', '乙', '丙'].map((name, seat) => ({
+        id: `seat-${String(seat)}`,
+        name: `玩家${name}`,
+      })),
+      returnScore: 25000,
+      rule: 'yonma',
+      startScore: 25000,
+      uma: [15, 5, -5, -15],
+    },
+  ]);
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: '三人四麻' }),
+  ).toBeVisible();
+  await expect(page.getByText(/当前 3\/4 人，马点与预计/)).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: '马点' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '预计' })).toHaveCount(0);
+  await expectBoardRows(page, [
+    ['1位', '玩家甲', '25,000', '0'],
+    ['2位', '玩家乙', '25,000', '0'],
+    ['3位', '玩家丙', '25,000', '0'],
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('renames a player from the board action', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '改名牌局', playerNames: PLAYERS });
+
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '改名' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '重命名玩家' });
+  await expect(dialog.getByLabel('玩家名称')).toHaveValue('玩家乙');
+  await fillField(dialog.getByLabel('玩家名称'), '梅');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  const renamed = ['2位', '梅', '25,000', '0', '+5,000', '+5,000'];
+  await expectBoardRow(page, '梅', renamed);
+  await page.reload();
+  await expectBoardRow(page, '梅', renamed);
+  await expect(page.getByText('玩家乙')).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
+test('refuses to delete a riichi entry whose stick was taken', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '供托撤销', playerNames: PLAYERS });
+
+  await standingsRow(page, '玩家甲')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  await fillField(hand.getByLabel('供托（立直棒）'), '1');
+  await hand.getByRole('button', { name: '记录和了' }).click();
+  await expect(page.getByText('供托 0')).toBeVisible();
+
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await log
+    .getByRole('listitem')
+    .filter({ hasText: '立直 · 玩家甲' })
+    .getByRole('button', { name: '删除' })
+    .click();
+
+  const confirm = page.getByRole('dialog', { name: '删除记录' });
+  await confirm.getByRole('button', { name: '删除' }).click();
+  // The store refuses in Chinese and the dialog stays open holding the entry.
+  await expect(confirm).toContainText(
+    '供托不足：这条记录要取走 1,000 点，但当时供托只有 0 点；请先删除取走供托的和了记录。',
+  );
+  await confirm.getByRole('button', { name: '取消' }).click();
+  await expect(confirm).toBeHidden();
+
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '30,800',
+    '+5,800',
+    '+15,000',
+    '+20,800',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
 test('deleting a riichi entry restores the score', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
@@ -331,7 +474,7 @@ test('deleting a riichi entry restores the score', async ({ page }) => {
   ]);
 
   const log = entryLog(page);
-  await log.getByRole('listitem').getByRole('button', { name: '删除' }).click();
+  await expect(await deleteEntry(page, log.getByRole('listitem'))).toBeHidden();
 
   await expect(log).toBeHidden();
   await expect(page.getByText('供托 0')).toBeVisible();
