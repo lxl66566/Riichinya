@@ -3,6 +3,10 @@
  * `{ version, exportedAt, settings, sessions }`; importing validates the file
  * completely and only then replaces the stores, so a broken file leaves the
  * current data untouched.
+ *
+ * The file carries its own format version, independent of the localStorage
+ * envelopes: it travels between installs, while storage versions this browser's
+ * keys. A bump of one must not move the other.
  */
 import * as v from 'valibot';
 

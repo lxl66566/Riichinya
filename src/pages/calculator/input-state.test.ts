@@ -4,7 +4,6 @@ import { FakeStorage } from '../../store/fake-storage';
 import { storageKey } from '../../store/persistence';
 import {
   HAND_DRAFT_STORAGE_NAME,
-  HAND_DRAFT_VERSION,
   createHandInputDraft,
   defaultRuleOptions,
 } from './input-state';
@@ -100,22 +99,41 @@ describe('createHandInputDraft', () => {
     expect(yonma.value().closedTiles).toEqual([]);
   });
 
-  it('discards a payload from an older schema version', () => {
+  it('restores a draft written before the payload version was dropped', () => {
     const storage = new FakeStorage();
     const stored = appendTiles(createHandState('yonma', defaultRuleOptions()), [
       '1m',
+      '2m',
+    ]);
+    // Exactly the payload the shipped build writes: the draft carried its own version.
+    storage.setItem(
+      storageKey(HAND_DRAFT_STORAGE_NAME),
+      JSON.stringify({ data: { hand: stored, version: 1 }, version: 1 }),
+    );
+
+    expect(createHandInputDraft('yonma', storage).value().closedTiles).toEqual([
+      '1m',
+      '2m',
+    ]);
+  });
+
+  it('migrates a draft from storage version 0', () => {
+    const storage = new FakeStorage();
+    const stored = appendTiles(createHandState('yonma', defaultRuleOptions()), [
+      '3m',
     ]);
     storage.setItem(
       storageKey(HAND_DRAFT_STORAGE_NAME),
-      JSON.stringify({
-        data: { hand: stored, version: HAND_DRAFT_VERSION - 1 },
-        version: 1,
-      }),
+      JSON.stringify({ data: { hand: stored }, version: 0 }),
     );
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-    expect(createHandInputDraft('yonma', storage).value().closedTiles).toEqual(
-      [],
-    );
+    // Without the hook the draft would fall back to an empty hand.
+    const draft = createHandInputDraft('yonma', storage);
+    expect(draft.value().closedTiles).toEqual(['3m']);
+    const envelope = JSON.parse(
+      storage.getItem(storageKey(HAND_DRAFT_STORAGE_NAME)) ?? 'null',
+    ) as { version?: unknown };
+    expect(envelope.version).toBe(1);
+    draft.dispose();
   });
 });

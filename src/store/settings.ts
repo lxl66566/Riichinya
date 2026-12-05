@@ -1,6 +1,9 @@
 /**
  * Global preferences. Everything calculator- or session-specific lives with its
  * own store; this module only keeps the switches every page reads.
+ *
+ * Storage versioning comes from the persistence envelope, so the payload holds
+ * only the preferences themselves.
  */
 import * as v from 'valibot';
 
@@ -12,27 +15,21 @@ import {
   type StorageLike,
 } from './persistence';
 
-/** Bumped when the stored settings payload changes shape. */
-export const SETTINGS_VERSION = 1;
-
 export interface Settings {
   /** UI language; `zh` when a stored payload predates the switch. */
   locale: Locale;
   /** Rule preset used as the default for new calculators and sessions. */
   rule: RuleKind;
-  version: number;
 }
 
 export const settingsSchema = v.object({
   locale: v.optional(v.picklist(['ja', 'zh']), 'zh'),
   rule: v.picklist(['sanma', 'yonma']),
-  version: v.literal(SETTINGS_VERSION),
 });
 
 export const defaultSettings: Settings = {
   locale: 'zh',
   rule: 'yonma',
-  version: SETTINGS_VERSION,
 };
 
 export interface SettingsStore extends PersistentSignal<Settings> {
@@ -45,7 +42,7 @@ export function createSettingsStore(storage?: StorageLike): SettingsStore {
     'settings',
     settingsSchema,
     defaultSettings,
-    { storage },
+    { migrate: migrateSettings, storage },
   );
   return {
     ...persisted,
@@ -64,4 +61,13 @@ let shared: SettingsStore | undefined;
 export function getSettingsStore(): SettingsStore {
   shared ??= createSettingsStore();
   return shared;
+}
+
+/**
+ * Upgrades a payload written by an older storage version. A payload that still
+ * carries its own `version` field predates envelope-owned versioning, so the
+ * schema drops it. Later bumps add their conversions here.
+ */
+function migrateSettings(data: unknown, fromVersion: number): unknown {
+  return fromVersion === 0 ? data : undefined;
 }

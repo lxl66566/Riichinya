@@ -45,6 +45,18 @@ function migrateOlderPoints(
   return { points: Number(points) };
 }
 
+/** The shipped build stored the points as a string under storage version 1. */
+function migrateStoredPoints(
+  data: unknown,
+  fromVersion: number,
+): undefined | { points: number } {
+  if (fromVersion !== 1) {
+    return undefined;
+  }
+  const { points } = data as { points: string };
+  return { points: Number(points) };
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -144,6 +156,83 @@ describe('loadStored', () => {
         },
       ),
     ).toEqual({ points: 12 });
+    // The upgraded payload replaces the old envelope, so the hook runs once.
+    expect(storage.getItem(storageKey('older'))).toBe(
+      JSON.stringify({ data: { points: 12 }, version: 1 }),
+    );
+  });
+
+  it('reads a payload from the previous key scheme and rewrites it', () => {
+    const storage = new FakeStorage();
+    // Exactly what the shipped build writes: key `:v1`, envelope version 1.
+    storage.setItem(
+      storageKey('upgraded'),
+      JSON.stringify({ data: { points: '42' }, version: 1 }),
+    );
+
+    // The next build reads `:v2`; the miss falls back to `:v1` and migrates.
+    expect(
+      loadStored(
+        'upgraded',
+        pointsSchema,
+        { points: 0 },
+        {
+          migrate: migrateStoredPoints,
+          storage,
+          version: 2,
+        },
+      ),
+    ).toEqual({ points: 42 });
+    expect(storage.getItem(storageKey('upgraded', 2))).toBe(
+      JSON.stringify({ data: { points: 42 }, version: 2 }),
+    );
+    expect(storage.getItem(storageKey('upgraded'))).toBeNull();
+  });
+
+  it('prefers the current key over an older one', () => {
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('both-keys'),
+      JSON.stringify({ data: { points: 1 }, version: 1 }),
+    );
+    storage.setItem(
+      storageKey('both-keys', 2),
+      JSON.stringify({ data: { points: 2 }, version: 2 }),
+    );
+
+    expect(
+      loadStored(
+        'both-keys',
+        pointsSchema,
+        { points: 0 },
+        {
+          storage,
+          version: 2,
+        },
+      ),
+    ).toEqual({ points: 2 });
+    // The older copy stays untouched, so it cannot shadow a later load.
+    expect(storage.getItem(storageKey('both-keys'))).not.toBeNull();
+  });
+
+  it('keeps an unreadable payload under an older key', () => {
+    const storage = new FakeStorage();
+    storage.setItem(storageKey('broken-legacy'), '{"data":');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(
+      loadStored(
+        'broken-legacy',
+        pointsSchema,
+        { points: 5 },
+        {
+          storage,
+          version: 2,
+        },
+      ),
+    ).toEqual({ points: 5 });
+    expect(storage.getItem(storageKey('broken-legacy'))).toBe('{"data":');
+    expect(storage.getItem(storageKey('broken-legacy', 2))).toBeNull();
   });
 });
 
@@ -197,6 +286,23 @@ describe('saveStored', () => {
 });
 
 describe('createPersistentSignal', () => {
+  it('writes the current key and envelope version', () => {
+    const storage = new FakeStorage();
+    const signal = createPersistentSignal(
+      'versioned-write',
+      pointsSchema,
+      { points: 0 },
+      { storage, version: 2 },
+    );
+
+    signal.set({ points: 4 });
+    expect(signal.flush()).toBe(true);
+    expect(storage.getItem(storageKey('versioned-write', 2))).toBe(
+      JSON.stringify({ data: { points: 4 }, version: 2 }),
+    );
+    signal.dispose();
+  });
+
   it('coalesces writes inside the debounce window', async () => {
     vi.useFakeTimers();
     const storage = new FakeStorage();

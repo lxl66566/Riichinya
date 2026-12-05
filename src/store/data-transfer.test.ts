@@ -75,7 +75,7 @@ describe('exportAll', () => {
 describe('importAll', () => {
   it('round-trips settings and sessions', () => {
     const sessions = [sampleSession()];
-    const settings: Settings = { locale: 'zh', rule: 'sanma', version: 1 };
+    const settings: Settings = { locale: 'zh', rule: 'sanma' };
     const target = new RecordingTarget();
 
     expect(
@@ -101,11 +101,23 @@ describe('importAll', () => {
       exportAll({ sessions: [], settings: defaultSettings }),
     );
     const newer = { ...file, version: 2 };
-    const badRule = { ...file, settings: { rule: 'yonma', version: 2 } };
+    const badRule = { ...file, settings: { rule: 'chinese' } };
 
     expect(importAll(JSON.stringify(newer), target).ok).toBe(false);
     expect(importAll(JSON.stringify(badRule), target).ok).toBe(false);
     expect(target.sessions).toEqual([]);
+  });
+
+  it('accepts settings that still carry their own version field', () => {
+    const target = new RecordingTarget();
+    const file = parseExport(
+      exportAll({ sessions: [], settings: defaultSettings }),
+    );
+    // Files written before the store dropped the payload version keep importing.
+    const stale = { ...file, settings: { ...file.settings, version: 1 } };
+
+    expect(importAll(JSON.stringify(stale), target)).toEqual({ ok: true });
+    expect(target.settings).toEqual(defaultSettings);
   });
 
   it('rejects a session whose deltas reference unknown players', () => {

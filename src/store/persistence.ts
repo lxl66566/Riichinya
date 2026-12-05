@@ -1,9 +1,11 @@
 /**
  * Versioned localStorage persistence with valibot validation.
  *
- * Every value lives under `riichinya:<name>:v<STORAGE_VERSION>`. The stored
- * envelope is `{ version, data }`, so a payload that is copied out of storage
- * stays self-describing. Reads validate; anything corrupt, older than
+ * A value lives under `riichinya:<name>:v<STORAGE_VERSION>`, and the stored
+ * envelope `{ version, data }` is the only storage version: store payloads keep
+ * no version of their own. A read tries the current key first and then the keys
+ * of older versions; a value found there goes through the caller's `migrate`
+ * hook and is rewritten under the current key. Anything corrupt, older than
  * `STORAGE_VERSION` without a `migrate` hook, or newer than this build falls
  * back to the caller's default instead of throwing.
  */
@@ -12,7 +14,7 @@ import * as v from 'valibot';
 
 /** Prefix of every key this app owns; keeps foreign localStorage entries untouched. */
 export const STORAGE_PREFIX = 'riichinya';
-/** On-disk version of the envelope and of the key namespace. */
+/** On-disk version of every stored envelope and of every storage key. */
 export const STORAGE_VERSION = 1;
 /** Coalescing window for `createPersistentSignal` writes. */
 export const SAVE_DEBOUNCE_MS = 150;
@@ -54,6 +56,11 @@ export interface StorageLike {
 export interface StorageOptions {
   /** Storage backend; defaults to `localStorage` when a browser provides it. */
   storage?: StorageLike;
+  /**
+   * Storage version this build reads and writes; defaults to `STORAGE_VERSION`.
+   * Tests raise it to run the migration path of the next bump.
+   */
+  version?: number;
 }
 
 interface Envelope {
@@ -70,10 +77,12 @@ export type StoredInspection<T> =
   | { state: 'missing' };
 
 /**
- * Copies the raw stored text of one namespaced key to another, unchanged;
- * false when the source is absent or the backend rejects the copy. Lets a
- * caller keep a verbatim copy of a payload it cannot load before overwriting
- * the source.
+ * Copies the raw stored text of one namespaced value to another, unchanged;
+ * false when the source is absent or the backend rejects the copy. The source
+ * is read from the current key or, when that is empty, from the newest older
+ * version that holds it; the copy always lands on the target's current key.
+ * Lets a caller keep a verbatim copy of a payload it cannot load before
+ * overwriting the source.
  */
 export function copyStoredRaw(
   source: string,
@@ -84,17 +93,13 @@ export function copyStoredRaw(
   if (!storage) {
     return false;
   }
-  let raw: null | string;
-  try {
-    raw = storage.getItem(storageKey(source));
-  } catch {
-    return false;
-  }
-  if (raw === null) {
+  const version = resolveVersion(options);
+  const found = findRaw(source, version, storage);
+  if (!found) {
     return false;
   }
   try {
-    storage.setItem(storageKey(target), raw);
+    storage.setItem(storageKey(target, version), found.raw);
     return true;
   } catch {
     return false;
@@ -104,6 +109,8 @@ export function copyStoredRaw(
 /**
  * Loads a value once and keeps a signal that mirrors it back to storage.
  * Writes coalesce over `debounceMs`, so dragging a stepper produces one write.
+ * Open tabs are last-write-wins: each one edits its own in-memory copy and
+ * overwrites the whole payload of the other, as there is no cross-tab sync.
  */
 export function createPersistentSignal<T>(
   name: string,
@@ -184,27 +191,23 @@ export function inspectStored<T>(
   if (!storage) {
     return { state: 'missing' };
   }
-  let raw: null | string;
-  try {
-    raw = storage.getItem(storageKey(name));
-  } catch {
+  const version = resolveVersion(options);
+  const found = findRaw(name, version, storage);
+  if (!found) {
     return { state: 'missing' };
   }
-  if (raw === null) {
-    return { state: 'missing' };
-  }
-  const envelope = readEnvelope(raw);
+  const envelope = readEnvelope(found.raw);
   if (!envelope) {
     return { reason: 'stored JSON is unreadable', state: 'rejected' };
   }
-  if (envelope.version > STORAGE_VERSION) {
+  if (envelope.version > version) {
     return {
       reason: 'stored data comes from a newer version',
       state: 'rejected',
     };
   }
   let data = envelope.data;
-  if (envelope.version < STORAGE_VERSION) {
+  if (envelope.version < version) {
     if (!options.migrate) {
       return {
         reason: `no migration from version ${String(envelope.version)}`,
@@ -220,6 +223,14 @@ export function inspectStored<T>(
       state: 'rejected',
     };
   }
+  rewriteUpgraded(
+    name,
+    version,
+    found.key,
+    envelope.version,
+    parsed.output,
+    storage,
+  );
   return { state: 'loaded', value: parsed.output };
 }
 
@@ -257,9 +268,10 @@ export function saveStored<T>(
     warnOnce(name, 'storage is unavailable');
     return false;
   }
-  const envelope: Envelope = { data: parsed.output, version: STORAGE_VERSION };
+  const version = resolveVersion(options);
+  const envelope: Envelope = { data: parsed.output, version };
   try {
-    storage.setItem(storageKey(name), JSON.stringify(envelope));
+    storage.setItem(storageKey(name, version), JSON.stringify(envelope));
     clearWarnedReasons(name);
     return true;
   } catch {
@@ -276,6 +288,21 @@ export function storageKey(
 }
 
 /**
+ * Keys one value may live under, current version first: a load falls back to
+ * the older keys in this order and a wipe clears them all.
+ */
+export function storageKeys(
+  name: string,
+  version: number = STORAGE_VERSION,
+): string[] {
+  const keys = [storageKey(name, version)];
+  for (let older = version - 1; older >= 1; older -= 1) {
+    keys.push(storageKey(name, older));
+  }
+  return keys;
+}
+
+/**
  * A successful write means the storage works again, so the reasons of this key
  * are forgotten and recurring failures warn again instead of staying hidden.
  */
@@ -286,6 +313,29 @@ function clearWarnedReasons(name: string): void {
       warnedReasons.delete(id);
     }
   }
+}
+
+/**
+ * Raw text of one value, preferring the current key over older-version keys.
+ * The returned key is where the payload lives, so a migration can drop it.
+ */
+function findRaw(
+  name: string,
+  version: number,
+  storage: StorageLike,
+): undefined | { key: string; raw: string } {
+  for (const key of storageKeys(name, version)) {
+    let raw: null | string;
+    try {
+      raw = storage.getItem(key);
+    } catch {
+      return undefined;
+    }
+    if (raw !== null) {
+      return { key, raw };
+    }
+  }
+  return undefined;
 }
 
 function readEnvelope(raw: string): Envelope | undefined {
@@ -318,6 +368,42 @@ function resolveStorage(options: StorageOptions): StorageLike | undefined {
   } catch {
     // Blocked storage (private mode, disabled cookies) behaves like no storage.
     return undefined;
+  }
+}
+
+function resolveVersion(options: StorageOptions): number {
+  return options.version ?? STORAGE_VERSION;
+}
+
+/**
+ * Writes a value that came from an older key or envelope under the current key
+ * and drops the old key, so its migration runs once. A rejected write leaves the
+ * old key in place, because the current key still holds nothing.
+ */
+function rewriteUpgraded(
+  name: string,
+  version: number,
+  sourceKey: string,
+  sourceVersion: number,
+  data: unknown,
+  storage: StorageLike,
+): void {
+  const currentKey = storageKey(name, version);
+  if (sourceKey === currentKey && sourceVersion === version) {
+    return;
+  }
+  const envelope: Envelope = { data, version };
+  try {
+    storage.setItem(currentKey, JSON.stringify(envelope));
+  } catch {
+    return;
+  }
+  if (sourceKey !== currentKey) {
+    try {
+      storage.removeItem(sourceKey);
+    } catch {
+      // The migrated value already sits under the current key.
+    }
   }
 }
 

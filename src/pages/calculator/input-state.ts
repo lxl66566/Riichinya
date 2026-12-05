@@ -1,7 +1,8 @@
 /**
- * Persisted calculator draft. The payload keeps the last hand input and the
- * schema version; a stored draft written under another rule is discarded so a
- * 四麻/三麻 switch never restores illegal tiles.
+ * Persisted calculator draft. The payload keeps the last hand input; a stored
+ * draft written under another rule is discarded so a 四麻/三麻 switch never
+ * restores illegal tiles. Storage versioning comes from the persistence
+ * envelope, so the payload keeps no version of its own.
  */
 import type { Accessor } from 'solid-js';
 import * as v from 'valibot';
@@ -17,8 +18,6 @@ import { ALL_TILES, createHandState, type HandState } from './input/hand';
 export { validateHandInput } from './input/validate';
 
 export const HAND_DRAFT_STORAGE_NAME = 'calculator-draft';
-/** Bumped when the stored hand shape changes. */
-export const HAND_DRAFT_VERSION = 1;
 
 const directionSchema = v.picklist(['east', 'south', 'west', 'north']);
 const meldKindSchema = v.picklist([
@@ -79,15 +78,11 @@ export const handStateSchema = v.object({
   winningTileSet: v.optional(v.boolean()),
 });
 
+// Drafts written before the payload version was dropped still load: `version`
+// is an unknown key the schema strips.
 const draftSchema = v.object({
   hand: handStateSchema,
-  version: v.literal(HAND_DRAFT_VERSION),
 });
-
-export interface HandDraftPayload {
-  hand: HandState;
-  version: number;
-}
 
 export interface HandInputDraft {
   /** Cancels a pending debounced write after flushing it; drops event listeners. */
@@ -99,8 +94,8 @@ export interface HandInputDraft {
 }
 
 /**
- * Restores the draft saved under `rule`. A payload from another rule or a
- * stale schema version falls back to an empty hand instead of being migrated.
+ * Restores the draft saved under `rule`. A payload from another rule falls back
+ * to an empty hand so a 四麻/三麻 switch never restores illegal tiles.
  */
 export function createHandInputDraft(
   rule: RuleKind,
@@ -110,11 +105,11 @@ export function createHandInputDraft(
   const persisted = createPersistentSignal(
     HAND_DRAFT_STORAGE_NAME,
     draftSchema,
-    { hand: fallback, version: HAND_DRAFT_VERSION },
-    { storage },
+    { hand: fallback },
+    { migrate: migrateHandDraft, storage },
   );
   if (persisted.value().hand.rule !== rule) {
-    persisted.set({ hand: fallback, version: HAND_DRAFT_VERSION });
+    persisted.set({ hand: fallback });
   }
   return {
     dispose: () => {
@@ -124,7 +119,7 @@ export function createHandInputDraft(
       persisted.flush();
     },
     set: next => {
-      persisted.set({ hand: next, version: HAND_DRAFT_VERSION });
+      persisted.set({ hand: next });
     },
     value: () => persisted.value().hand,
   };
@@ -133,4 +128,13 @@ export function createHandInputDraft(
 /** 雀魂 rule preset; every rule kind shares it. */
 export function defaultRuleOptions(): RuleOptions {
   return ruleOptionsFor('yonma');
+}
+
+/**
+ * Upgrades a draft written by an older storage version. A payload that still
+ * carries its own `version` field predates envelope-owned versioning, so the
+ * schema drops it. Later bumps add their conversions here.
+ */
+function migrateHandDraft(data: unknown, fromVersion: number): unknown {
+  return fromVersion === 0 ? data : undefined;
 }

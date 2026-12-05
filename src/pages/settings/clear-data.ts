@@ -6,7 +6,7 @@
  * auxiliary keys go, so a rejected write leaves the dropped-sessions backup
  * that can still restore the old sessions.
  */
-import { storageKey, type StorageLike } from '../../store/persistence';
+import { storageKeys, type StorageLike } from '../../store/persistence';
 import {
   DROPPED_SESSIONS_STORAGE_NAME,
   type SessionsStore,
@@ -21,10 +21,14 @@ const AUXILIARY_STORAGE_NAMES: readonly string[] = [
 export function clearAuxiliaryStorage(storage?: StorageLike): void {
   const target = storage ?? browserStorage();
   for (const name of AUXILIARY_STORAGE_NAMES) {
-    try {
-      target?.removeItem(storageKey(name));
-    } catch {
-      // Blocked storage never held a value to clear.
+    // Every version of the key goes, so a build that migrated an older payload
+    // leaves no copy behind.
+    for (const key of storageKeys(name)) {
+      try {
+        target?.removeItem(key);
+      } catch {
+        // Blocked storage never held a value to clear.
+      }
     }
   }
 }

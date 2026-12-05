@@ -5,9 +5,18 @@ import { loadStored, storageKey } from './persistence';
 import {
   createSettingsStore,
   defaultSettings,
-  SETTINGS_VERSION,
   settingsSchema,
 } from './settings';
+
+/** Storage version of the envelope without validating the rest of the payload. */
+function storedVersion(storage: FakeStorage): unknown {
+  const envelope = JSON.parse(
+    storage.getItem(storageKey('settings')) ?? 'null',
+  ) as {
+    version?: unknown;
+  };
+  return envelope.version;
+}
 
 describe('settings store', () => {
   it('persists the rule and restores it on the next load', () => {
@@ -20,7 +29,7 @@ describe('settings store', () => {
     expect(store.flush()).toBe(true);
     expect(
       loadStored('settings', settingsSchema, defaultSettings, { storage }),
-    ).toEqual({ locale: 'zh', rule: 'sanma', version: SETTINGS_VERSION });
+    ).toEqual({ locale: 'zh', rule: 'sanma' });
 
     const reloaded = createSettingsStore(storage);
     expect(reloaded.value().rule).toBe('sanma');
@@ -39,17 +48,41 @@ describe('settings store', () => {
     expect(reloaded.value().locale).toBe('ja');
     reloaded.dispose();
 
-    // A payload written before the language switch restores the Chinese UI.
+    // A payload written before the language switch restores the Chinese UI;
+    // the shipped payload also carried a `version` field of its own.
+    storage.setItem(
+      storageKey('settings'),
+      JSON.stringify({ data: { rule: 'yonma', version: 1 }, version: 1 }),
+    );
+    const legacy = createSettingsStore(storage);
+    expect(legacy.value()).toEqual({ locale: 'zh', rule: 'yonma' });
+    legacy.dispose();
+
     storage.setItem(
       storageKey('settings'),
       JSON.stringify({
-        data: { rule: 'yonma', version: SETTINGS_VERSION },
+        data: { locale: 'ja', rule: 'yonma', version: 1 },
         version: 1,
       }),
     );
-    const legacy = createSettingsStore(storage);
-    expect(legacy.value().locale).toBe('zh');
-    legacy.dispose();
+    const shipped = createSettingsStore(storage);
+    expect(shipped.value()).toEqual({ locale: 'ja', rule: 'yonma' });
+    shipped.dispose();
+  });
+
+  it('migrates a payload from storage version 0', () => {
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('settings'),
+      JSON.stringify({ data: { rule: 'sanma' }, version: 0 }),
+    );
+
+    // Without the hook the store would fall back to the defaults.
+    const store = createSettingsStore(storage);
+    expect(store.value().rule).toBe('sanma');
+    // The upgraded payload replaces the envelope, so the hook runs once.
+    expect(storedVersion(storage)).toBe(1);
+    store.dispose();
   });
 
   it('falls back to the default when the stored payload is stale', () => {
@@ -57,7 +90,7 @@ describe('settings store', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     storage.setItem(
       storageKey('settings'),
-      JSON.stringify({ data: { rule: 'sanma', version: 0 }, version: 1 }),
+      JSON.stringify({ data: { rule: 'chinese' }, version: 1 }),
     );
 
     const store = createSettingsStore(storage);
