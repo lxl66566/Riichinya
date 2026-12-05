@@ -87,7 +87,9 @@ describe('store error copy', () => {
       ]),
       new SessionError([{ code: 'playerCount', count: 1 }]),
       new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
+      new SessionError([{ code: 'ruleSeats', count: 4, expected: 3 }]),
       new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
+      new SessionError([{ code: 'umaCount', count: 3, expected: 4 }]),
       new SessionError([{ code: 'uncoveredPlayers', entryId: 'e' }]),
       new SessionError([
         { code: 'unknownPlayers', entryId: 'e', playerIds: [] },
@@ -98,6 +100,9 @@ describe('store error copy', () => {
       expect(text).toMatch(/[\u4e00-\u9fa5]/);
     }
     expect(texts).toContain('对局需要 2–4 名玩家，当前为 1 名。');
+    expect(texts).toContain(
+      '该对局有 4 名玩家，切换规则需要 3 名；请先删除全部记录再切换。',
+    );
   });
 
   it('maps every failure code to Japanese text', () => {
@@ -110,7 +115,9 @@ describe('store error copy', () => {
       ]),
       new SessionError([{ code: 'playerCount', count: 1 }]),
       new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
+      new SessionError([{ code: 'ruleSeats', count: 4, expected: 3 }]),
       new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
+      new SessionError([{ code: 'umaCount', count: 3, expected: 4 }]),
       new SessionError([{ code: 'uncoveredPlayers', entryId: 'e' }]),
       new SessionError([
         { code: 'unknownPlayers', entryId: 'e', playerIds: [] },

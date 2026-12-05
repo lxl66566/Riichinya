@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { messagesFor } from '../../i18n/messages';
-import { seedSessionForm, sessionPresetFields } from './session-form';
+import {
+  RULE_PLAYER_COUNT,
+  settlementDrift,
+  type TableBalance,
+} from '../../store/sessions';
+import {
+  parseSettlementFields,
+  seedSessionForm,
+  sessionPresetFields,
+  type SessionPresetFields,
+} from './session-form';
 
 const zh = messagesFor('zh');
 
@@ -46,3 +56,57 @@ describe('create-session form seed', () => {
     expect(sessionPresetFields('yonma').uma).toHaveLength(4);
   });
 });
+
+describe('table settlement drift', () => {
+  it('settles both 雀魂 presets to exactly zero', () => {
+    for (const rule of ['sanma', 'yonma'] as const) {
+      expect(
+        settlementDrift(
+          tableOf(sessionPresetFields(rule), RULE_PLAYER_COUNT[rule]),
+        ),
+      ).toBe(0);
+    }
+  });
+
+  it('reports the points a mistyped uma creates', () => {
+    const mistyped = {
+      ...sessionPresetFields('yonma'),
+      uma: ['15', '10', '-5', '-15'],
+    };
+
+    expect(settlementDrift(tableOf(mistyped, RULE_PLAYER_COUNT.yonma))).toBe(
+      5000,
+    );
+  });
+
+  it('reports the points a mistyped start score destroys', () => {
+    const mistyped = { ...sessionPresetFields('sanma'), startScore: '30000' };
+
+    expect(settlementDrift(tableOf(mistyped, RULE_PLAYER_COUNT.sanma))).toBe(
+      -15000,
+    );
+  });
+
+  it('stays unset while a field is not a whole number', () => {
+    const preset = sessionPresetFields('yonma');
+
+    expect(
+      parseSettlementFields({ ...preset, uma: ['15', '', '-5', '-15'] }, 4),
+    ).toBeUndefined();
+    expect(
+      parseSettlementFields({ ...preset, startScore: '-' }, 4),
+    ).toBeUndefined();
+  });
+});
+
+/** Parses seed fields, failing the test when a field is not a whole number. */
+function tableOf(
+  fields: SessionPresetFields,
+  playerCount: number,
+): TableBalance {
+  const table = parseSettlementFields(fields, playerCount);
+  if (table === undefined) {
+    throw new Error('seed fields must parse');
+  }
+  return table;
+}

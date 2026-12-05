@@ -21,15 +21,30 @@ import {
   renameSession,
   type Session,
   type SessionEntry,
+  type SessionFailure,
   SessionError,
   sessionIssues,
   sessionPot,
   sessionsSchema,
   SESSIONS_STORAGE_NAME,
   updateEntry,
+  updateSessionTable,
 } from './sessions';
 
 const CREATED_AT = 1_700_000_000_000;
+
+/** Failures of an edit the store must reject. */
+function rejection(run: () => void): readonly SessionFailure[] {
+  try {
+    run();
+  } catch (caught) {
+    if (caught instanceof SessionError) {
+      return caught.failures;
+    }
+    throw caught;
+  }
+  throw new Error('expected a SessionError');
+}
 
 /** One declared riichi stick for `seat`. */
 function riichiEntry(
@@ -498,6 +513,83 @@ describe('session edits', () => {
 
     expect(deleteEntry(withEntries, entry.id).entries).toEqual([]);
     expect(() => deleteEntry(withEntries, 'ghost')).toThrow(SessionError);
+  });
+});
+
+describe('table settings', () => {
+  it('corrects the preset of a table that already has entries', () => {
+    const session = yonmaSession();
+    const withEntry = addEntry(
+      session,
+      seatEntry(session, 'draw', [3000, 3000, -3000, -3000], CREATED_AT + 1),
+    );
+
+    const updated = updateSessionTable(withEntry, {
+      returnScore: 30000,
+      uma: [15, 10, -10, -15],
+    });
+
+    expect(updated.uma).toEqual([15, 10, -10, -15]);
+    expect(updated.returnScore).toBe(30000);
+    expect(updated.startScore).toBe(withEntry.startScore);
+    expect(updated.entries).toEqual(withEntry.entries);
+    expect(session.uma).toEqual([15, 5, -5, -15]);
+    expect(sessionIssues(updated)).toEqual([]);
+  });
+
+  it('refuses uma and score fields the table cannot store', () => {
+    const session = yonmaSession();
+
+    expect(
+      rejection(() => updateSessionTable(session, { uma: [15, 0, -15] })),
+    ).toEqual([{ code: 'umaCount', count: 3, expected: 4 }]);
+    expect(
+      rejection(() => updateSessionTable(session, { startScore: 25000.5 })),
+    ).toContainEqual(expect.objectContaining({ code: 'invalidSession' }));
+  });
+
+  it('refuses a rule switch whose seats the log does not fit', () => {
+    const session = yonmaSession();
+    const withEntry = addEntry(
+      session,
+      seatEntry(session, 'draw', [1000, -1000, 0, 0], CREATED_AT + 1),
+    );
+
+    expect(
+      rejection(() =>
+        updateSessionTable(withEntry, { rule: 'sanma', uma: [15, 0, -15] }),
+      ),
+    ).toEqual([{ code: 'ruleSeats', count: 4, expected: 3 }]);
+    expect(withEntry.rule).toBe('yonma');
+  });
+
+  it('switches the rule of an empty table and keeps the seats it deals in', () => {
+    const switched = updateSessionTable(yonmaSession(), {
+      rule: 'sanma',
+      uma: [15, 0, -15],
+    });
+
+    expect(switched.rule).toBe('sanma');
+    expect(switched.players).toHaveLength(3);
+    expect(sessionIssues(switched)).toEqual([]);
+  });
+
+  it('persists a corrected table through the store', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const session = yonmaSession();
+    store.addSession(session);
+    store.updateSessionTable(session.id, { uma: [20, 10, -10, -20] });
+    store.flush();
+
+    const reloaded = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {
+      storage,
+    });
+    expect(reloaded[0]?.uma).toEqual([20, 10, -10, -20]);
+    expect(() => {
+      store.updateSessionTable('ghost', { uma: [15, 5, -5, -15] });
+    }).toThrow(SessionError);
+    store.dispose();
   });
 });
 

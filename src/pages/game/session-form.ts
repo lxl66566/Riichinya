@@ -5,7 +5,12 @@
  */
 import type { RuleKind } from '../../core/types';
 import type { Messages } from '../../i18n/messages';
-import { MAX_PLAYERS, RULE_PRESETS } from '../../store/sessions';
+import {
+  MAX_PLAYERS,
+  RULE_PRESETS,
+  type TableBalance,
+} from '../../store/sessions';
+import { parseIntegerInput } from './deltas';
 
 export interface SessionFormSeed extends SessionPresetFields {
   name: string;
@@ -17,6 +22,30 @@ export interface SessionPresetFields {
   returnScore: string;
   startScore: string;
   uma: string[];
+}
+
+/**
+ * Settlement table of the current score fields; undefined while one of them is
+ * not a whole number, so a live balance hint stays quiet during edits.
+ */
+export function parseSettlementFields(
+  fields: SessionPresetFields,
+  playerCount: number,
+): TableBalance | undefined {
+  const startScore = parseIntegerInput(fields.startScore);
+  const returnScore = parseIntegerInput(fields.returnScore);
+  if (startScore === undefined || returnScore === undefined) {
+    return undefined;
+  }
+  const uma: number[] = [];
+  for (const text of fields.uma.slice(0, playerCount)) {
+    const value = parseIntegerInput(text);
+    if (value === undefined) {
+      return undefined;
+    }
+    uma.push(value);
+  }
+  return { playerCount, returnScore, startScore, uma };
 }
 
 /** Seeds a whole form: a numbered name, seat names and the preset of `rule`. */

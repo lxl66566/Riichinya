@@ -1,5 +1,6 @@
 import {
   createEffect,
+  onCleanup,
   Show,
   createMemo,
   createSignal,
@@ -18,6 +19,7 @@ import {
   RULE_PLAYER_COUNT,
   type Session,
   type SessionEntry,
+  type SessionTablePatch,
   sessionPot,
 } from '../../store/sessions';
 import ConfirmDialog from './ConfirmDialog';
@@ -30,12 +32,13 @@ import {
 } from './deltas';
 import { entryLogLabel } from './entry-detail';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
-import EntryLog from './EntryLog';
+import EntryLog, { type EntryLogUndo } from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
 import RenameDialog from './RenameDialog';
 import ScoreBoard from './ScoreBoard';
 import SessionCreateDialog from './SessionCreateDialog';
 import { describeStoreError } from './store-errors';
+import TableSettingsDialog from './TableSettingsDialog';
 
 type DialogState =
   | { entry: SessionEntry; kind: 'deleteEntry' }
@@ -46,7 +49,17 @@ type DialogState =
   | { kind: 'deleteSession' }
   | { kind: 'quickHand' }
   | { kind: 'renamePlayer'; playerId: string }
-  | { kind: 'renameSession' };
+  | { kind: 'renameSession' }
+  | { kind: 'tableSettings' };
+
+/** How long a deleted entry stays restorable. */
+const UNDO_WINDOW_MS = 10_000;
+
+/** Last deletion, kept until its window runs out or another one replaces it. */
+interface DeletedEntry {
+  entry: SessionEntry;
+  sessionId: string;
+}
 
 /** Team scorekeeper: sessions, live standings and an auditable entry log. */
 function GamePage(): JSX.Element {
@@ -57,6 +70,22 @@ function GamePage(): JSX.Element {
   const [activeId, setActiveId] = createSignal<string | undefined>(undefined);
   const [dialog, setDialog] = createSignal<DialogState | undefined>(undefined);
   const [pageError, setPageError] = createSignal('');
+  const [deleted, setDeleted] = createSignal<DeletedEntry | undefined>(
+    undefined,
+  );
+
+  // The window restarts on every deletion and is cleared by the undo itself.
+  createEffect(() => {
+    if (!deleted()) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDeleted(undefined);
+    }, UNDO_WINDOW_MS);
+    onCleanup(() => {
+      clearTimeout(timer);
+    });
+  });
 
   const activeSession = createMemo<Session | undefined>(() => {
     const list = sessions();
@@ -193,10 +222,50 @@ function GamePage(): JSX.Element {
   ): string | undefined => {
     try {
       store.deleteEntry(session.id, entry.id);
+      // The entry keeps its id and createdAt, so restoring it replays the pot
+      // and the sort order exactly as before.
+      setDeleted({ entry, sessionId: session.id });
       return undefined;
     } catch (caught) {
       return describeStoreError(caught, locale());
     }
+  };
+
+  const handleUndoDelete = () => {
+    const target = deleted();
+    if (!target) {
+      return;
+    }
+    setDeleted(undefined);
+    try {
+      store.addEntry(target.sessionId, target.entry);
+    } catch (caught) {
+      setPageError(describeStoreError(caught, locale()));
+    }
+  };
+
+  const handleUpdateTable = (
+    session: Session,
+    patch: SessionTablePatch,
+  ): string | undefined => {
+    try {
+      store.updateSessionTable(session.id, patch);
+      return undefined;
+    } catch (caught) {
+      return describeStoreError(caught, locale());
+    }
+  };
+
+  /** Undo affordance of one session; the target belongs to the session it came from. */
+  const undoFor = (sessionId: string): EntryLogUndo | undefined => {
+    const target = deleted();
+    if (target?.sessionId !== sessionId) {
+      return undefined;
+    }
+    return {
+      label: t().undoDeletedEntry(entryLogLabel(target.entry, locale())),
+      onUndo: handleUndoDelete,
+    };
   };
 
   const handleDeclareRiichi = (session: Session, playerId: string) => {
@@ -316,6 +385,20 @@ function GamePage(): JSX.Element {
                     <span aria-hidden="true" class="i-lucide-pencil h-4 w-4" />
                   </Button>
                   <Button
+                    ariaLabel={t().tableSettingsTitle}
+                    class="game-icon-button"
+                    onClick={() => {
+                      setDialog({ kind: 'tableSettings' });
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="i-lucide-sliders-horizontal h-4 w-4"
+                    />
+                  </Button>
+                  <Button
                     ariaLabel={t().remove}
                     class="game-icon-button"
                     onClick={() => {
@@ -393,6 +476,7 @@ function GamePage(): JSX.Element {
                 setDialog({ entry, kind: 'editEntry' });
               }}
               session={session()}
+              undo={undoFor(session().id)}
             />
           </div>
         )}
@@ -494,6 +578,18 @@ function GamePage(): JSX.Element {
               handleUpdateEntry(target().session, target().entry, draft)
             }
             session={target().session}
+          />
+        )}
+      </Show>
+
+      <Show
+        when={dialog()?.kind === 'tableSettings' ? activeSession() : undefined}
+      >
+        {session => (
+          <TableSettingsDialog
+            onClose={closeDialog}
+            onSubmit={patch => handleUpdateTable(session(), patch)}
+            session={session()}
           />
         )}
       </Show>

@@ -74,6 +74,21 @@ export interface Messages {
   // --- session create dialog ---
   createSessionHint: string;
   currentScores: string;
+  // --- data management ---
+  /** Confirmation note that the file also carries the calculator draft. */
+  dataDraftIncluded: string;
+  dataDraftRestored: string;
+  dataDraftSkipped: string;
+  dataDroppedCount: (sessions: number) => string;
+  dataDroppedDownload: string;
+  dataDroppedDownloaded: string;
+  dataDroppedRestore: string;
+  dataDroppedRestoreBody: (sessions: number) => string;
+  dataDroppedRestoreConfirm: string;
+  dataDroppedRestored: (restored: number, kept: number) => string;
+  dataDroppedRestoreTitle: string;
+  dataDroppedTitle: string;
+  dataDroppedUnreadable: string;
   dealerShort: string;
   // --- game page ---
   deleteEntryBody: (label: string, summary: string) => string;
@@ -379,12 +394,23 @@ export interface Messages {
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;
+  // --- table settings dialog ---
+  tableRuleSwitchBlocked: (count: number, expected: number) => string;
+  tableSettingsHint: string;
+  /** Dialog title and accessible name of the session card's settings icon. */
+  tableSettingsTitle: string;
   /** Points an unbalanced table creates or destroys; the argument is signed. */
+  tableSettlementEditWarning: (drift: string) => string;
   tableSettlementWarning: (drift: string) => string;
+  tableUmaCount: (count: number, expected: number) => string;
   umaHint: string;
   umaIntegerRequired: string;
   umaLabel: string;
   umaThousandField: string;
+  // --- entry log undo ---
+  undoAction: string;
+  /** Accessible name of the undo button, naming the entry it restores. */
+  undoDeletedEntry: (label: string) => string;
   // --- update banner ---
   updateAvailable: string;
   updateReload: string;

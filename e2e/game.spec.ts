@@ -228,6 +228,8 @@ test('renders the whole app in Japanese after the switch', async ({ page }) => {
   ).toBeVisible();
 
   await nav.getByRole('link', { exact: true, name: '役と点数表' }).click();
+  // The reference page shows one panel at a time; open the yaku table.
+  await page.getByRole('button', { name: '役一覧' }).click();
   await expect(
     page.getByRole('heading', { level: 2, name: '役一覧' }),
   ).toBeVisible();
@@ -436,6 +438,54 @@ test('create dialog follows the default rule from settings', async ({
   expectNoPageErrors(errors);
 });
 
+test('create dialog warns when the table cannot settle', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: /^新建(对局)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+  const warning = dialog.getByText(/返点与马点不平衡/);
+
+  // The 四麻 preset settles to zero, so the form starts without a warning.
+  await expect(warning).toBeHidden();
+
+  // One seat paying +10,000 instead of +5,000 leaves the table creating 5,000.
+  await fillField(dialog.getByLabel('2位'), '10');
+  await expect(
+    dialog.getByText(
+      '返点与马点不平衡：全场结算合计 +5,000 点（应为 0），仍可创建。',
+    ),
+  ).toBeVisible();
+
+  await fillField(dialog.getByLabel('2位'), '5');
+  await expect(warning).toBeHidden();
+
+  // The warning is advisory: the host may have a reason for an uneven table.
+  await fillField(dialog.getByLabel('2位'), '10');
+  await fillField(dialog.getByLabel('对局名称'), '不平牌局');
+  await runInOrder(
+    PLAYERS.map(
+      (playerName, index) => () =>
+        fillField(dialog.getByLabel(`玩家 ${String(index + 1)}`), playerName),
+    ),
+  );
+  await dialog.getByRole('button', { name: '创建' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: '不平牌局' }),
+  ).toBeVisible();
+  await expectBoardRow(page, '玩家乙', [
+    '2位',
+    '玩家乙',
+    '25,000',
+    '0',
+    '+10,000',
+    '+10,000',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
 test('field hints reveal explanations outside the scrolling form', async ({
   page,
 }) => {
@@ -599,6 +649,191 @@ test('deleting a riichi entry restores the score', async ({ page }) => {
   await expect(log).toBeHidden();
   await expect(page.getByText('供托 0')).toBeVisible();
   await expectBoardRows(page, freshRows(PLAYERS, '25,000', YONMA_UMA));
+
+  expectNoPageErrors(errors);
+});
+
+/** Rows after 玩家丙 declared a stick and a 荣和 of 5800 took it back. */
+const PAID_POT_ROWS: readonly (readonly string[])[] = [
+  ['1位', '玩家甲', '31,800', '+6,800', '+15,000', '+21,800'],
+  ['2位', '玩家丁', '25,000', '0', '+5,000', '+5,000'],
+  ['3位', '玩家丙', '24,000', '-1,000', '-5,000', '-6,000'],
+  ['4位', '玩家乙', '19,200', '-5,800', '-15,000', '-20,800'],
+];
+
+/** The same table with only the stick declared, the hand deleted. */
+const PAID_STICK_ROWS: readonly (readonly string[])[] = [
+  ['1位', '玩家甲', '25,000', '0', '+15,000', '+15,000'],
+  ['2位', '玩家乙', '25,000', '0', '+5,000', '+5,000'],
+  ['3位', '玩家丁', '25,000', '0', '-5,000', '-5,000'],
+  ['4位', '玩家丙', '24,000', '-1,000', '-15,000', '-16,000'],
+];
+
+test('undo restores a deleted entry at its old position', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '撤销牌局', playerNames: PLAYERS });
+  const log = entryLog(page);
+  const undo = page.getByRole('button', { name: /^撤销删除/ });
+  await expect(undo).toBeHidden();
+
+  await standingsRow(page, '玩家丙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  await fillField(hand.getByLabel('供托（立直棒）'), '1');
+  await hand.getByRole('button', { name: '记录和了' }).click();
+  await expect(page.getByText('供托 0')).toBeVisible();
+  await expectBoardRows(page, PAID_POT_ROWS);
+
+  // A hand that took the stick leaves the pot empty; restoring it must replay
+  // the same pot order, so the rows come back unchanged.
+  await expect(
+    await deleteEntry(
+      page,
+      log.getByRole('listitem').filter({ hasText: '和了' }),
+    ),
+  ).toBeHidden();
+  await expect(log.getByRole('listitem')).toHaveCount(1);
+  await expectBoardRows(page, PAID_STICK_ROWS);
+  await expect(undo).toBeVisible();
+  await expect(undo).toHaveAccessibleName('撤销删除「東1局 荣和 30符3翻」');
+
+  await undo.click();
+  await expect(undo).toBeHidden();
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '東1局 荣和 30符3翻',
+  );
+  await expectBoardRows(page, PAID_POT_ROWS);
+
+  // The single undo slot now holds the hand; deleting the stick replaces it.
+  await expect(
+    await deleteEntry(
+      page,
+      log.getByRole('listitem').filter({ hasText: '和了' }),
+    ),
+  ).toBeHidden();
+  await expectBoardRows(page, PAID_STICK_ROWS);
+  await expect(
+    await deleteEntry(
+      page,
+      log.getByRole('listitem').filter({ hasText: '立直 · 玩家丙' }),
+    ),
+  ).toBeHidden();
+  await expect(log).toBeHidden();
+  await expectBoardRows(page, freshRows(PLAYERS, '25,000', YONMA_UMA));
+  await expect(page.getByText('供托 0')).toBeVisible();
+
+  await undo.click();
+  await expect(undo).toBeHidden();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expectBoardRows(page, PAID_STICK_ROWS);
+
+  expectNoPageErrors(errors);
+});
+
+test('the undo window expires on its own', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '撤销过期', playerNames: PLAYERS });
+  const log = entryLog(page);
+
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  const undo = page.getByRole('button', { name: /^撤销删除/ });
+  await expect(await deleteEntry(page, log.getByRole('listitem'))).toBeHidden();
+  await expect(undo).toBeVisible();
+
+  // One level only: the deletion stays restorable for the window, then closes.
+  await expect(undo).toBeHidden({ timeout: 15_000 });
+  await expect(log).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('corrects the preset of a table that already has entries', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  // A table stored with a wrong uma: the middle ranks pay +10k/-10k.
+  await seedSessions(page, [
+    {
+      createdAt: 1,
+      entries: [
+        {
+          createdAt: 2,
+          deltas: {
+            'seat-0': 3000,
+            'seat-1': 3000,
+            'seat-2': -3000,
+            'seat-3': -3000,
+          },
+          id: 'entry-draw',
+          kind: 'draw',
+          label: '東1局 流局',
+          potDelta: 0,
+        },
+      ],
+      id: 'wrong-preset',
+      name: '错设牌局',
+      players: PLAYERS.map((name, seat) => ({
+        id: `seat-${String(seat)}`,
+        name,
+      })),
+      returnScore: 25000,
+      rule: 'yonma',
+      startScore: 25000,
+      uma: [15, 10, -10, -15],
+    },
+  ]);
+  await expectBoardRow(page, '玩家乙', [
+    '2位',
+    '玩家乙',
+    '28,000',
+    '+3,000',
+    '+10,000',
+    '+13,000',
+  ]);
+
+  await page.getByRole('button', { name: '牌局设置' }).click();
+  const dialog = page.getByRole('dialog', { name: '牌局设置' });
+  await expect(dialog.getByLabel('起手分数')).toHaveValue('25000');
+  await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('25000');
+  await expect(dialog.getByLabel('2位')).toHaveValue('10');
+  await expect(dialog.getByLabel('3位')).toHaveValue('-10');
+
+  await fillField(dialog.getByLabel('2位'), '5');
+  await fillField(dialog.getByLabel('3位'), '-5');
+  await expect(dialog.getByText(/返点与马点不平衡/)).toBeHidden();
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The log is untouched; only the uma column and the projection move.
+  await expect(entryLog(page).getByRole('listitem')).toHaveCount(1);
+  await expectBoardRows(page, [
+    ['1位', '玩家甲', '28,000', '+3,000', '+15,000', '+18,000'],
+    ['2位', '玩家乙', '28,000', '+3,000', '+5,000', '+8,000'],
+    ['3位', '玩家丙', '22,000', '-3,000', '-5,000', '-8,000'],
+    ['4位', '玩家丁', '22,000', '-3,000', '-15,000', '-18,000'],
+  ]);
+
+  // A rule switch would leave the four seats and the stored deltas in a table
+  // that deals three, so the store refuses it and the dialog explains why.
+  await page.getByRole('button', { name: '牌局设置' }).click();
+  await dialog
+    .getByRole('group', { name: '规则' })
+    .getByRole('button', { name: '三麻' })
+    .click();
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toContainText(
+    '该对局有 4 名玩家，切换规则需要 3 名；请先删除全部记录再切换。',
+  );
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('四麻', { exact: true })).toBeVisible();
 
   expectNoPageErrors(errors);
 });

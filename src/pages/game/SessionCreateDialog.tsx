@@ -19,11 +19,16 @@ import {
   createSession,
   RULE_PLAYER_COUNT,
   type Session,
+  settlementDrift,
 } from '../../store/sessions';
 import { getSettingsStore } from '../../store/settings';
-import { parseIntegerInput } from './deltas';
+import { parseIntegerInput, signedPoints } from './deltas';
 import { PointsField, TextField } from './Fields';
-import { seedSessionForm, sessionPresetFields } from './session-form';
+import {
+  parseSettlementFields,
+  seedSessionForm,
+  sessionPresetFields,
+} from './session-form';
 
 export interface SessionCreateDialogProps {
   existingCount: number;
@@ -56,6 +61,15 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
   const [error, setError] = createSignal('');
 
   const playerCount = () => RULE_PLAYER_COUNT[rule()];
+
+  // Warns instead of blocking: a host may deliberately run an uneven table.
+  const drift = createMemo(() => {
+    const table = parseSettlementFields(
+      { returnScore: returnScore(), startScore: startScore(), uma: umaTexts() },
+      playerCount(),
+    );
+    return table === undefined ? 0 : settlementDrift(table);
+  });
 
   const applyRule = (next: RuleKind) => {
     setRule(next);
@@ -202,6 +216,11 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
             </Index>
           </div>
         </div>
+        <Show when={drift() !== 0}>
+          <p class="text-[13px] text-[var(--danger)]">
+            {t().tableSettlementWarning(signedPoints(drift()))}
+          </p>
+        </Show>
         <p class="game-form-hint">{t().createSessionHint}</p>
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>

@@ -67,6 +67,28 @@ export const ja: Messages = {
   createSessionHint:
     'デフォルトの卓と数値は設定のデフォルトルールから来ます。ここで切り替えられ、点数は後からでも直せます。',
   currentScores: '現在の点数',
+  // --- data management ---
+  dataDraftIncluded:
+    'バックアップには点数計算機の下書きが含まれています。確認後にあわせて復元します。',
+  dataDraftRestored: '点数計算機の下書きを復元しました',
+  dataDraftSkipped:
+    'バックアップ内の点数計算機の下書きを解析できなかったためスキップしました',
+  dataDroppedCount: sessions =>
+    `隔離データに ${String(sessions)} 件の対局があります（読み込み時に破棄）。`,
+  dataDroppedDownload: '隔離データをダウンロード',
+  dataDroppedDownloaded: '隔離データをダウンロードしました',
+  dataDroppedRestore: '隔離データを復元',
+  dataDroppedRestoreBody: sessions =>
+    `検証を通る ${String(sessions)} 件の対局を既存の対局に統合します。隔離データは最新の 1 件のみ保持され、続行すると現在のコピーは上書きされます。`,
+  dataDroppedRestoreConfirm: '復元',
+  dataDroppedRestored: (restored, kept) =>
+    kept === 0
+      ? `${String(restored)} 件の対局を復元しました`
+      : `${String(restored)} 件の対局を復元しました。${String(kept)} 件は検証を通らないため隔離データに残ります`,
+  dataDroppedRestoreTitle: '隔離データの復元',
+  dataDroppedTitle: '隔離データ',
+  dataDroppedUnreadable:
+    '隔離データの内容を対局リストとして解析できないため、生データのダウンロードのみ可能です。',
   dealerShort: '親',
   // --- game page ---
   deleteEntryBody: (label, summary) =>
@@ -409,13 +431,25 @@ export const ja: Messages = {
   storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
   storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
   storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
+  tableRuleSwitchBlocked: (count, expected) =>
+    `この対局には ${String(count)} 名のプレイヤーがいますが、ルールの切り替えには ${String(expected)} 名が必要です。先に記録をすべて削除してください。`,
+  tableSettingsHint:
+    'ルール、持ち点、返点、ウマを変更します。既存の記録は残ります。',
+  tableSettingsTitle: '対局設定',
+  tableSettlementEditWarning: drift =>
+    `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま保存できます。`,
   tableSettlementWarning: drift =>
     `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま作成できます。`,
+  tableUmaCount: (count, expected) =>
+    `ウマは ${String(expected)} 件必要です。現在は ${String(count)} 件です。`,
   umaHint:
     '最終順位ごとの加減点（千点単位、15 は +15000）。満卓でのみ精算します。',
   umaIntegerRequired: 'ウマは整数で入力してください',
   umaLabel: 'ウマ',
   umaThousandField: 'ウマ（千点）',
+  // --- entry log undo ---
+  undoAction: '元に戻す',
+  undoDeletedEntry: label => `「${label}」の削除を元に戻す`,
   // --- update banner ---
   updateAvailable: '新しいバージョンがあります',
   updateReload: '更新',

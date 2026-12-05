@@ -42,8 +42,12 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
         formatPoints(failure.amount),
         formatPoints(failure.pot),
       );
+    case 'ruleSeats':
+      return t.tableRuleSwitchBlocked(failure.count, failure.expected);
     case 'sessionNotFound':
       return t.storeSessionNotFound;
+    case 'umaCount':
+      return t.tableUmaCount(failure.count, failure.expected);
     case 'uncoveredPlayers':
       return t.storeUncoveredPlayers;
     case 'unknownPlayers':

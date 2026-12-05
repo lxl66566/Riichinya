@@ -279,7 +279,9 @@ export type SessionFailure =
   | { code: 'nonZeroSum'; entryId: string; sum: number }
   | { code: 'playerCount'; count: number }
   | { code: 'playerNotFound'; playerId: string }
+  | { code: 'ruleSeats'; count: number; expected: number }
   | { code: 'sessionNotFound'; sessionId: string }
+  | { code: 'umaCount'; count: number; expected: number }
   | { code: 'uncoveredPlayers'; entryId: string }
   | { code: 'unknownPlayers'; entryId: string; playerIds: string[] };
 
@@ -293,6 +295,17 @@ export interface SessionsStore extends PersistentSignal<Session[]> {
   /** Replaces the whole list; the import flow calls this after validation. */
   replaceSessions(sessions: readonly Session[]): void;
   updateEntry(sessionId: string, entryId: string, patch: EntryPatch): void;
+  updateSessionTable(sessionId: string, patch: SessionTablePatch): void;
+}
+
+/** Table values a created session can still correct; omitted fields stay as stored. */
+export interface SessionTablePatch {
+  returnScore?: number;
+  /** Only a table whose seats and log fit the new rule may switch. */
+  rule?: RuleKind;
+  startScore?: number;
+  /** Uma in 1000-point units, indexed by rank - 1. */
+  uma?: readonly number[];
 }
 
 export interface Standing extends RankedTotal {
@@ -304,6 +317,16 @@ export interface Standing extends RankedTotal {
 export type StandingsResult =
   | { error: string; ok: false }
   | { ok: true; standings: Standing[] };
+
+/** Table values the settlement depends on; a stored session supplies `players.length`. */
+export interface TableBalance {
+  /** Seats the table settles; only the first `playerCount` uma slots pay out. */
+  playerCount: number;
+  returnScore: number;
+  startScore: number;
+  /** Uma in 1000-point units, indexed by rank - 1. */
+  uma: readonly number[];
+}
 
 /** A rejected store edit: `failures` lets the UI translate without parsing text. */
 export class SessionError extends Error {
@@ -367,7 +390,12 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     SESSIONS_STORAGE_NAME,
     sessionsSchema,
     [],
-    { storage },
+    // Sessions have shipped at version 1 only; the hook exists so the next
+    // bump upgrades stored tables instead of quarantining them.
+    {
+      migrate: migrateSessions,
+      storage,
+    },
   );
   dropInvalidSessions(persisted, { storage });
 
@@ -435,6 +463,9 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     },
     updateEntry: (sessionId, entryId, patch) => {
       update(sessionId, session => updateEntry(session, entryId, patch));
+    },
+    updateSessionTable: (sessionId, patch) => {
+      update(sessionId, session => updateSessionTable(session, patch));
     },
   };
 }
@@ -572,6 +603,16 @@ export function sessionsIssues(sessions: readonly Session[]): string[] {
   return issues;
 }
 
+/**
+ * Sum of the settled finals: the points the table creates (positive) or destroys
+ * (negative) once every seat is ranked. Zero means the table settles to zero.
+ */
+export function settlementDrift(table: TableBalance): number {
+  const uma = table.uma.slice(0, table.playerCount);
+  const umaPoints = UMA_UNIT * uma.reduce((sum, value) => sum + value, 0);
+  return (table.startScore - table.returnScore) * table.playerCount + umaPoints;
+}
+
 export function updateEntry(
   session: Session,
   entryId: string,
@@ -587,6 +628,55 @@ export function updateEntry(
   entries[index] = next;
   assertValidEntries(session, entries);
   return { ...session, entries: sortEntries(entries) };
+}
+
+/**
+ * Corrects the preset of a stored table. A rule switch keeps the log only when
+ * every seat and delta still fits the new rule; an empty table drops the seats
+ * the new rule does not deal in, because no entry references them.
+ */
+export function updateSessionTable(
+  session: Session,
+  patch: SessionTablePatch,
+): Session {
+  const rule = patch.rule ?? session.rule;
+  const expected = RULE_PLAYER_COUNT[rule];
+  const uma = [...(patch.uma ?? session.uma)];
+  if (uma.length !== expected) {
+    throw new SessionError([{ code: 'umaCount', count: uma.length, expected }]);
+  }
+  let players = session.players;
+  if (rule !== session.rule) {
+    if (session.entries.length > 0) {
+      const seats = new Set(players.map(player => player.id));
+      const fits =
+        players.length === expected &&
+        session.entries.every(entry =>
+          Object.keys(entry.deltas).every(playerId => seats.has(playerId)),
+        );
+      if (!fits) {
+        throw new SessionError([
+          { code: 'ruleSeats', count: players.length, expected },
+        ]);
+      }
+    } else {
+      players = players.slice(0, expected);
+    }
+  }
+  const next: Session = {
+    ...session,
+    players,
+    returnScore: patch.returnScore ?? session.returnScore,
+    rule,
+    startScore: patch.startScore ?? session.startScore,
+    uma,
+  };
+  assertSessionsSchema([next]);
+  const issues = sessionIssues(next);
+  if (issues.length > 0) {
+    throw new SessionError([{ code: 'invalidSession', issues }]);
+  }
+  return next;
 }
 
 /**
@@ -761,13 +851,22 @@ function failureMessage(failure: SessionFailure): string {
       return `player not found: ${failure.playerId}`;
     case 'potUnderflow':
       return `entry ${failure.entryId} takes ${String(failure.amount)} from a pot of ${String(failure.pot)}`;
+    case 'ruleSeats':
+      return `rule switch needs ${String(failure.expected)} seats, the log covers ${String(failure.count)}`;
     case 'sessionNotFound':
       return `session not found: ${failure.sessionId}`;
+    case 'umaCount':
+      return `uma needs ${String(failure.expected)} slots, got ${String(failure.count)}`;
     case 'uncoveredPlayers':
       return `entry ${failure.entryId} must cover every player`;
     case 'unknownPlayers':
       return `entry ${failure.entryId} references unknown players: ${failure.playerIds.join(', ')}`;
   }
+}
+
+/** Upgrade hook for the sessions envelope; version 1 is the only shipped one. */
+function migrateSessions(data: unknown, fromVersion: number): unknown {
+  return fromVersion === 1 ? data : undefined;
 }
 
 /** Pot after replaying every entry that precedes `entry`; the entry itself is skipped by id. */

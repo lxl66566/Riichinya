@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   createSession,
+  deleteEntry,
   entryLog,
   expectNoHorizontalOverflow,
   expectNoPageErrors,
@@ -84,6 +85,40 @@ test('game records a hand with the card layout', async ({ page }) => {
   await expect(paid).toContainText('4位');
   await expect(paid).toContainText('18,200');
   await expect(paid).toContainText('-21,800');
+
+  await expectTabBar(page);
+  await expectNoHorizontalOverflow(page);
+  expectNoPageErrors(errors);
+});
+
+test('game keeps table settings and undo reachable in the card layout', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '手机设置', playerNames: PLAYERS });
+  await expect(page.getByRole('article')).toHaveCount(4);
+
+  // The session card carries the table dialog on the narrow layout too.
+  await page.getByRole('button', { name: '牌局设置' }).click();
+  const dialog = page.getByRole('dialog', { name: '牌局设置' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('2位')).toHaveValue('5');
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Undo sits in the log header, which is the widest block of the card layout.
+  await standingsCard(page, '玩家丁')
+    .getByRole('button', { exact: true, name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expect(
+    await deleteEntry(page, entryLog(page).getByRole('listitem')),
+  ).toBeHidden();
+  await expect(page.getByText('供托 0')).toBeVisible();
+  await page.getByRole('button', { name: /^撤销删除/ }).click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expect(standingsCard(page, '玩家丁')).toContainText('-16,000');
 
   await expectTabBar(page);
   await expectNoHorizontalOverflow(page);

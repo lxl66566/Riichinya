@@ -16,6 +16,15 @@ export interface EntryLogProps {
   onDelete: (entry: SessionEntry) => void;
   onEdit: (entry: SessionEntry) => void;
   session: Session;
+  /** Present while the last deletion can still be restored. */
+  undo?: EntryLogUndo;
+}
+
+/** Undo affordance next to the log header, for the entry the store just dropped. */
+export interface EntryLogUndo {
+  /** Accessible name naming the entry the button restores. */
+  label: string;
+  onUndo: () => void;
 }
 
 interface KindBadge {
@@ -39,7 +48,23 @@ function EntryLog(props: EntryLogProps): JSX.Element {
     <section class="game-section">
       <header class="game-section-head">
         <h2 class="game-section-title">{t().logTitle}</h2>
-        <span class="game-section-hint">{t().logCount(entries().length)}</span>
+        <div class="flex items-center gap-2">
+          <span class="game-section-hint">
+            {t().logCount(entries().length)}
+          </span>
+          <Show when={props.undo}>
+            {undo => (
+              <Button
+                ariaLabel={undo().label}
+                onClick={undo().onUndo}
+                size="sm"
+                variant="ghost"
+              >
+                {t().undoAction}
+              </Button>
+            )}
+          </Show>
+        </div>
       </header>
 
       <Show

@@ -67,6 +67,25 @@ export const zh: Messages = {
   createSessionHint:
     '默认桌型与数值来自设置里的默认规则，可在此切换；之后仍可随时改分。',
   currentScores: '当前分数',
+  // --- data management ---
+  dataDraftIncluded: '备份包含点数计算器的草稿，确认后一并恢复。',
+  dataDraftRestored: '已恢复点数计算器草稿',
+  dataDraftSkipped: '备份中的点数计算器草稿无法解析，已跳过',
+  dataDroppedCount: sessions =>
+    `隔离区保存了 ${String(sessions)} 个对局（载入时被丢弃）。`,
+  dataDroppedDownload: '下载隔离数据',
+  dataDroppedDownloaded: '已下载隔离数据',
+  dataDroppedRestore: '恢复隔离数据',
+  dataDroppedRestoreBody: sessions =>
+    `将把能通过校验的对局（共 ${String(sessions)} 个）合并回现有对局；隔离区只保留最近一次数据，继续后当前副本会被覆盖。`,
+  dataDroppedRestoreConfirm: '恢复',
+  dataDroppedRestored: (restored, kept) =>
+    kept === 0
+      ? `已恢复 ${String(restored)} 个对局`
+      : `已恢复 ${String(restored)} 个对局；${String(kept)} 个仍无法通过校验，继续留在隔离区`,
+  dataDroppedRestoreTitle: '恢复隔离数据',
+  dataDroppedTitle: '隔离数据',
+  dataDroppedUnreadable: '隔离区的内容无法解析为对局列表，只能下载原始内容。',
   dealerShort: '庄',
   // --- game page ---
   deleteEntryBody: (label, summary) =>
@@ -391,12 +410,23 @@ export const zh: Messages = {
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
+  tableRuleSwitchBlocked: (count, expected) =>
+    `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
+  tableSettingsHint: '修改规则、起手、返点与马点，已有记录保持不变。',
+  tableSettingsTitle: '牌局设置',
+  tableSettlementEditWarning: drift =>
+    `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可保存。`,
   tableSettlementWarning: drift =>
     `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可创建。`,
+  tableUmaCount: (count, expected) =>
+    `马点需要 ${String(expected)} 项，当前为 ${String(count)} 项。`,
   umaHint: '按最终顺位加减的点数，单位千点：15 即 +15000，满桌才结算。',
   umaIntegerRequired: '马点必须是整数',
   umaLabel: '马点',
   umaThousandField: '马点（千点）',
+  // --- entry log undo ---
+  undoAction: '撤销',
+  undoDeletedEntry: label => `撤销删除「${label}」`,
   // --- update banner ---
   updateAvailable: '发现新版本',
   updateReload: '刷新',
