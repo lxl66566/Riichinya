@@ -79,7 +79,7 @@ describe('scored hand to session entry', () => {
       deltas,
       id: 'integration-entry',
       kind: 'hand',
-      label: '東1局 ロン 30符3翻',
+      label: '東1局 荣和 30符3翻',
       potDelta: 0,
     };
 
@@ -157,7 +157,7 @@ describe('scored hand to session entry', () => {
       deltas,
       id: 'pot-entry',
       kind: 'hand',
-      label: '東1局 ロン 30符3翻 供托2',
+      label: '東1局 荣和 30符3翻 供托2',
       potDelta,
     });
 

@@ -67,6 +67,7 @@ export type ValidationCode =
 export type ValidationParams = Readonly<Record<string, number | string>>;
 
 type MessageFormatter = (params: ValidationParams) => string;
+export type { MessageFormatter };
 
 /** Enum-ish params are rendered with their Chinese label when one is known. */
 function labeled(
@@ -267,26 +268,4 @@ export function createValidationIssue(
     message: VALIDATION_MESSAGES_EN[code](params ?? {}),
     params,
   };
-}
-
-/** Chinese text of a reported problem, ready to render. */
-export function formatValidationIssue(issue: HandValidationIssue): string {
-  return VALIDATION_MESSAGES[issue.code](issue.params ?? {});
-}
-
-/** Engine sentences the calculator can still reach, in the order they apply. */
-const ENGINE_ERRORS: readonly (readonly [string, string])[] = [
-  ['Hand has no yaku', '手牌没有役，不算和了'],
-  ['Number of tiles is incorrect', '手牌不成和了形，检查张数与组合'],
-  ['Tiles do not form a winning hand', '手牌不成和了形，检查张数与组合'],
-];
-
-/**
- * `riichi-score` reports its own problems as English sentences. The calculator
- * shows the ones a hand can reach in Chinese; anything else stays verbatim so
- * an unexpected engine message is still readable in the UI.
- */
-export function localizeEngineError(message: string): string {
-  const hit = ENGINE_ERRORS.find(([prefix]) => message.startsWith(prefix));
-  return hit?.[1] ?? message;
 }

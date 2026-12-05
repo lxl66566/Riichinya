@@ -47,7 +47,7 @@ describe('store error copy', () => {
       },
       id: 'entry-ron',
       kind: 'hand',
-      label: '東1局 ロン',
+      label: '東1局 荣和',
       potDelta: -stick,
     };
     const won = addEntry(declared, ron);

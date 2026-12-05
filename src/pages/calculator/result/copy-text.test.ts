@@ -72,18 +72,19 @@ describe('copyText', () => {
     const text = copyText({
       hand: handOf(),
       interpretation: interpretationOf(),
+      locale: 'zh',
     });
 
     expect(text).toBe(
       [
         '满贯',
-        'ロン 8000点',
+        '荣和 8000点',
         '受取 8000点',
         '役: 断幺九 1翻 / 平和 1翻',
         '符: 30符 (原始 30符)',
         '  副底 +20',
         '  门前荣和 +10',
-        '宝牌: 表1 裏0 赤1 抜き北0',
+        '宝牌: 表1 里0 赤1 拔北0',
       ].join('\n'),
     );
   });
@@ -102,9 +103,10 @@ describe('copyText', () => {
           winnerSeat: 'south',
         }),
       }),
+      locale: 'zh',
     });
 
-    expect(text).toContain('本場2 +600 供托1 +1000');
+    expect(text).toContain('本场2 +600 供托1 +1000');
     expect(text).toContain('受取 9600点');
   });
 });

@@ -2,17 +2,20 @@
 import type { GroupType, StandardGroup } from 'riichi-score';
 import { For, Show, type JSX } from 'solid-js';
 
+import TileView from '../../../components/ui/Tile';
 import { formatTiles, normalizeTile } from '../../../core/tiles';
 import type { ScoreInterpretation, Tile } from '../../../core/types';
-import { TileView } from '../input/TileView';
-import { WAIT_LABELS } from './labels';
+import type { Locale } from '../../../i18n/locale';
+import { waitLabel } from '../../../i18n/terms';
+import { useMessages } from '../../../i18n/use-messages';
+import { getSettingsStore } from '../../../store/settings';
 
-const GROUP_LABELS: Record<GroupType, string> = {
-  ankan: '暗槓',
-  daiminkan: '明槓',
-  run: '顺子',
-  shouminkan: '加槓',
-  triplet: '刻子',
+const GROUP_LABELS: Record<GroupType, Record<Locale, string>> = {
+  ankan: { ja: '暗槓', zh: '暗杠' },
+  daiminkan: { ja: '明槓', zh: '大明杠' },
+  run: { ja: '順子', zh: '顺子' },
+  shouminkan: { ja: '加槓', zh: '加杠' },
+  triplet: { ja: '刻子', zh: '刻子' },
 };
 
 export interface HandDisplayProps {
@@ -21,6 +24,9 @@ export interface HandDisplayProps {
 }
 
 function HandDisplay(props: HandDisplayProps): JSX.Element {
+  const settings = getSettingsStore();
+  const t = useMessages();
+  const locale = (): Locale => settings.value().locale;
   const winningIndex = (tiles: readonly Tile[]): number => {
     const winning = normalizeTile(props.winningTile);
     // The wait tile comes from the scoring input, not from the group order.
@@ -28,18 +34,18 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
   };
 
   return (
-    <section aria-label="手牌牌型" class="calc-section">
+    <section aria-label={t().handShapeTitle} class="calc-section">
       <div class="calc-section-head">
-        <h3 class="calc-section-title">牌型</h3>
+        <h3 class="calc-section-title">{t().handShapeTitle}</h3>
         <span class="calc-section-hint">
-          待ち {WAIT_LABELS[props.interpretation.waitType]}
+          {t().waitLabel}: {waitLabel(props.interpretation.waitType, locale())}
         </span>
       </div>
       <div class="calc-hand">
         <For each={props.interpretation.groups}>
           {group => (
             <div
-              aria-label={`${GROUP_LABELS[group.type]} ${formatTiles([...group.tiles])}`}
+              aria-label={`${GROUP_LABELS[group.type][locale()]} ${formatTiles([...group.tiles])}`}
               class="calc-hand-group"
               role="group"
             >
@@ -63,7 +69,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
         <Show when={props.interpretation.pair}>
           {pair => (
             <div
-              aria-label={`雀头 ${formatTiles([...pair().tiles])}`}
+              aria-label={`${t().handPair} ${formatTiles([...pair().tiles])}`}
               class="calc-hand-group"
               role="group"
             >
@@ -87,7 +93,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
         <Show when={props.interpretation.tiles}>
           {tiles => (
             <div
-              aria-label={`手牌 ${formatTiles([...tiles()])}`}
+              aria-label={`${t().hand} ${formatTiles([...tiles()])}`}
               class="calc-hand-group"
               role="group"
             >
@@ -108,16 +114,6 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
           )}
         </Show>
       </div>
-      <Show
-        when={
-          props.interpretation.isStandardHand &&
-          props.interpretation.dora.aka > 0
-        }
-      >
-        <p class="calc-hand-note">
-          面子与雀头中的赤五按普通五显示，赤宝牌计入上方宝牌。
-        </p>
-      </Show>
     </section>
   );
 }

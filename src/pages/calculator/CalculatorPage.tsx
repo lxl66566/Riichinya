@@ -2,6 +2,7 @@ import { createMemo, untrack, type JSX } from 'solid-js';
 
 import { scoreHand } from '../../core/scoring';
 import type { HandInput, ScoreResult } from '../../core/types';
+import { useMessages } from '../../i18n/use-messages';
 import { getSettingsStore } from '../../store/settings';
 import { createHandInputDraft, validateHandInput } from './input-state';
 import type { HandState } from './input/hand';
@@ -12,10 +13,13 @@ import './calculator.css';
 
 function CalculatorPage(): JSX.Element {
   const settings = getSettingsStore();
+  const t = useMessages();
   const draft = createHandInputDraft(untrack(() => settings.value().rule));
 
   const input = (): HandInput => toHandInput(draft.value());
-  const issues = createMemo(() => validateHandInput(draft.value()));
+  const issues = createMemo(() =>
+    validateHandInput(draft.value(), settings.value().locale),
+  );
   const result = createMemo<ScoreResult>(() => {
     try {
       return scoreHand(input());
@@ -31,8 +35,8 @@ function CalculatorPage(): JSX.Element {
   return (
     <div class="calc-page">
       <header class="calc-page-head">
-        <h1 class="calc-page-title">点数计算</h1>
-        <p class="calc-page-subtitle">输入和了手牌，实时查看符、役与点数。</p>
+        <h1 class="calc-page-title">{t().calcTitle}</h1>
+        <p class="calc-page-subtitle">{t().calcSubtitle}</p>
       </header>
       <div class="calc-layout">
         <div class="calc-input">

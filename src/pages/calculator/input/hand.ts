@@ -22,17 +22,28 @@ import type {
   Tile,
   WinMethod,
 } from '../../../core/types';
+import type { SeatRelation } from '../../../i18n/terms';
 
 export type HandState = HandInput & {
   winningTileSet?: boolean;
 };
 
+export type MeldHint = 'limit' | 'sanma-no-chi';
+
 export interface MeldOptionState {
   disabled: boolean;
-  hint?: string;
+  hint?: MeldHint;
 }
 
 export type RiichiMode = 'double' | 'none' | 'riichi';
+
+export type SituationHint =
+  | 'chankan-rinshan'
+  | 'chiihou-dealer'
+  | 'haitei-houtei'
+  | 'ippatsu-tenhou'
+  | 'riichi-tenhou'
+  | 'tenhou-dealer';
 
 export type SituationOption =
   | 'chankan'
@@ -46,7 +57,7 @@ export type SituationOption =
 
 export interface SituationOptionState {
   disabled: boolean;
-  hint?: string;
+  hint?: SituationHint;
 }
 
 export interface SituationPatch {
@@ -69,11 +80,6 @@ export interface SituationPatch {
 
 export type Suit = 'm' | 'p' | 's';
 
-export interface SuitRow {
-  label: string;
-  suit: Suit;
-}
-
 export type TileRef = { index: number; kind: 'closed' } | { kind: 'winning' };
 
 export const HAND_SLOTS = 14;
@@ -91,26 +97,7 @@ export const MELD_KINDS: readonly MeldKind[] = [
   'ankan',
 ];
 
-export const MELD_LABELS: Record<MeldKind, string> = {
-  ankan: '暗槓',
-  chi: 'チー',
-  daiminkan: '明槓',
-  pon: 'ポン',
-  shouminkan: '加槓',
-};
-
-export const SEAT_LABELS: Record<Direction, string> = {
-  east: '東',
-  north: '北',
-  south: '南',
-  west: '西',
-};
-
-export const SUIT_ROWS: readonly SuitRow[] = [
-  { label: '萬', suit: 'm' },
-  { label: '筒', suit: 'p' },
-  { label: '索', suit: 's' },
-];
+export const SUIT_ROWS: readonly Suit[] = ['m', 'p', 's'];
 
 export const PLAIN_FIVE: Record<Suit, Tile> = { m: '5m', p: '5p', s: '5s' };
 export const RED_FIVE: Record<Suit, Tile> = { m: '0m', p: '0p', s: '0s' };
@@ -173,13 +160,6 @@ export const ALL_TILES = [
 
 export type IndicatorSlot = 'dora' | 'ura';
 
-export function addMeld(input: HandState, meld: MeldInput): HandState {
-  if (canAddMeld(input, meld.kind).disabled) {
-    return input;
-  }
-  return { ...input, melds: [...input.melds, meld] };
-}
-
 /** Red fives held in the hand and melds; dora indicators stay in the wall. */
 export function akaDoraCount(input: HandInput): number {
   return [
@@ -196,11 +176,17 @@ export function akaTiles(rule: RuleKind): readonly Tile[] {
   );
 }
 
+/**
+ * Appends one tile. The fourteenth tile becomes the winning tile, so typing a
+ * full hand does not need a second pick; further tiles move the previous
+ * winning tile back into the concealed hand, which keeps kan hands enterable in
+ * one go. The winning marker clears first, which frees its old copy for the
+ * availability test.
+ */
 export function appendTile(input: HandState, tile: Tile): HandState {
   const replacesWinning =
     isWinningTileSet(input) &&
     input.closedTiles.length >= closedCapacity(input);
-  // Replacing the winning tile frees its old copy before the availability test.
   const base: HandState = replacesWinning
     ? { ...input, winningTileSet: false }
     : input;
@@ -213,8 +199,15 @@ export function appendTile(input: HandState, tile: Tile): HandState {
       closedTiles: sortHandTiles([...input.closedTiles, tile]),
     };
   }
-  // The hand is full: the palette appends or adjusts the winning tile.
-  return { ...input, winningTile: tile, winningTileSet: true };
+  const closed = isWinningTileSet(input)
+    ? sortHandTiles([...input.closedTiles, input.winningTile])
+    : input.closedTiles;
+  return {
+    ...input,
+    closedTiles: closed,
+    winningTile: tile,
+    winningTileSet: true,
+  };
 }
 
 export function appendTiles(
@@ -300,77 +293,12 @@ export function asHandState(input: HandInput): HandState {
   return { ...input, winningTileSet: isWinningTileSet(input) };
 }
 
-/**
- * Builds a meld from its base tile. Chi takes the picked tile as the lowest
- * rank; the picker only offers ranks that leave three legal tiles.
- */
-export function buildMeld(
-  input: HandInput,
-  kind: MeldKind,
-  tile: Tile,
-): MeldInput | undefined {
-  if (kind === 'chi' && input.rule === 'sanma') {
-    return undefined;
-  }
-  if (!isTileLegal(tile, input.rule)) {
-    return undefined;
-  }
-  if (input.melds.length >= MAX_MELDS) {
-    return undefined;
-  }
-  if (handTileCount(input) > concealedCapacity(input) - 3) {
-    return undefined;
-  }
-  if (kind === 'chi') {
-    const suit = tileSuit(tile);
-    const rank = tileRank(tile);
-    if (suit === 'z' || rank > 7) {
-      return undefined;
-    }
-    const middle = SUIT_TILES[suit][rank];
-    const last = SUIT_TILES[suit][rank + 1];
-    if (middle === undefined || last === undefined) {
-      return undefined;
-    }
-    const tiles = [tile, middle, last];
-    if (tiles.some(current => !isTileLegal(current, input.rule))) {
-      return undefined;
-    }
-    if (!canAddTiles(input, tiles)) {
-      return undefined;
-    }
-    return {
-      calledIndex: 0,
-      from: kamichaOf(input.seatWind, input.rule),
-      kind,
-      tiles,
-    };
-  }
-  const count = meldTileCount(kind);
-  const tiles = Array.from({ length: count }, () => tile);
-  if (!canAddTiles(input, tiles)) {
-    return undefined;
-  }
-  if (kind === 'ankan') {
-    return { kind, tiles };
-  }
-  return {
-    calledIndex: 0,
-    from: kamichaOf(input.seatWind, input.rule),
-    kind,
-    tiles,
-  };
-}
-
 export function canAddMeld(input: HandInput, kind: MeldKind): MeldOptionState {
   if (kind === 'chi' && input.rule === 'sanma') {
-    return { disabled: true, hint: '三麻没有吃' };
+    return { disabled: true, hint: 'sanma-no-chi' };
   }
   if (input.melds.length >= MAX_MELDS) {
-    return { disabled: true, hint: '副露最多 4 组' };
-  }
-  if (handTileCount(input) > concealedCapacity(input) - 3) {
-    return { disabled: true, hint: '手牌过多，先移除手牌再副露' };
+    return { disabled: true, hint: 'limit' };
   }
   return { disabled: false };
 }
@@ -394,14 +322,6 @@ export function canAddTile(
     akaTiles(input.rule).includes(tile) &&
     countRedOfSuit(tiles, suit) === 0
   );
-}
-
-export function canBuildMeld(
-  input: HandInput,
-  kind: MeldKind,
-  tile: Tile,
-): boolean {
-  return buildMeld(input, kind, tile) !== undefined;
 }
 
 export function canSetIndicator(
@@ -444,6 +364,16 @@ export function canToggleRedFive(input: HandInput, ref: TileRef): boolean {
     return false;
   }
   return countRedOfSuit(inputTiles(input), suit) === 0;
+}
+
+/** Whether the selection holds a five that the red-five toggle would change. */
+export function canToggleRedSelection(
+  input: HandState,
+  indexes: readonly number[],
+): boolean {
+  return indexes.some(index =>
+    canToggleRedFive(input, { index, kind: 'closed' }),
+  );
 }
 
 export function clearHandInput(input: HandState): HandState {
@@ -582,6 +512,26 @@ export function kamichaOf(seat: Direction, rule: RuleKind): Direction {
   return seats[(index - 1 + seats.length) % seats.length] ?? seat;
 }
 
+/** Moves the picked concealed tiles into a new meld. */
+export function makeMeld(
+  input: HandState,
+  kind: MeldKind,
+  indexes: readonly number[],
+): HandState {
+  const meld = meldFromTiles(input, kind, indexes);
+  if (meld === undefined) {
+    return input;
+  }
+  const pickedIndexes = new Set(indexes);
+  return {
+    ...input,
+    closedTiles: input.closedTiles.filter(
+      (_, index) => !pickedIndexes.has(index),
+    ),
+    melds: [...input.melds, meld],
+  };
+}
+
 /** Moves a concealed tile into the winning slot; the marker never duplicates. */
 export function markWinningTile(input: HandState, index: number): HandState {
   const tile = input.closedTiles[index];
@@ -598,6 +548,42 @@ export function markWinningTile(input: HandState, index: number): HandState {
     winningTile: tile,
     winningTileSet: true,
   };
+}
+
+/**
+ * Builds a meld from concealed tiles the user picked. Chi needs three
+ * consecutive ranks of one suit; pon and the kan shapes need identical tiles.
+ * The indexes refer to `input.closedTiles` and are ignored when the shape or
+ * the meld count does not fit.
+ */
+export function meldFromTiles(
+  input: HandInput,
+  kind: MeldKind,
+  indexes: readonly number[],
+): MeldInput | undefined {
+  if (input.melds.length >= MAX_MELDS) {
+    return undefined;
+  }
+  const pickedIndexes = new Set(indexes);
+  if (pickedIndexes.size !== meldTileCount(kind)) {
+    return undefined;
+  }
+  const picked = [...pickedIndexes].map(index => input.closedTiles[index]);
+  if (picked.some(tile => tile === undefined)) {
+    return undefined;
+  }
+  const tiles = sortHandTiles(picked as Tile[]);
+  if (!isMeldShape(kind, tiles, input.rule)) {
+    return undefined;
+  }
+  return kind === 'ankan'
+    ? { kind, tiles }
+    : {
+        calledIndex: 0,
+        from: kamichaOf(input.seatWind, input.rule),
+        kind,
+        tiles,
+      };
 }
 
 export function meldTileCount(kind: MeldKind): number {
@@ -673,6 +659,18 @@ export function remainingTiles(input: HandInput): number {
   return Math.max(0, concealedCapacity(input) - handTileCount(input));
 }
 
+/** Drops the picked concealed tiles, e.g. after the selection was cleared. */
+export function removeClosedTiles(
+  input: HandState,
+  indexes: readonly number[],
+): HandState {
+  const picked = new Set(indexes);
+  return {
+    ...input,
+    closedTiles: input.closedTiles.filter((_, index) => !picked.has(index)),
+  };
+}
+
 export function removeIndicator(
   input: HandState,
   slot: IndicatorSlot,
@@ -711,27 +709,6 @@ export function removeTile(input: HandState, ref: TileRef): HandState {
   };
 }
 
-/** Replaces the base tile of an existing meld, keeping its caller. */
-export function replaceMeldTile(
-  input: HandState,
-  index: number,
-  tile: Tile,
-): HandState {
-  const meld = input.melds[index];
-  if (!meld) {
-    return input;
-  }
-  const rebuilt = buildMeld(removeMeld(input, index), meld.kind, tile);
-  if (!rebuilt) {
-    return input;
-  }
-  return updateMeld(input, index, {
-    ...rebuilt,
-    calledIndex: rebuilt.kind === 'ankan' ? undefined : meld.calledIndex,
-    from: rebuilt.kind === 'ankan' ? undefined : (meld.from ?? rebuilt.from),
-  });
-}
-
 export function riichiMode(input: HandInput): RiichiMode {
   if (input.doubleRiichi) {
     return 'double';
@@ -739,21 +716,22 @@ export function riichiMode(input: HandInput): RiichiMode {
   return input.riichi ? 'riichi' : 'none';
 }
 
-export function seatRelationLabel(
+/** Angular distance from the winner to the discarder, as a seat relation. */
+export function seatRelation(
   seat: Direction,
   from: Direction,
   rule: RuleKind,
-): string {
+): SeatRelation {
   const seats = seatsFor(rule);
   const offset =
     (seats.indexOf(from) - seats.indexOf(seat) + seats.length) % seats.length;
   if (offset === 1) {
-    return '下家';
+    return 'shimocha';
   }
   if (offset === 2) {
-    return '対面';
+    return 'opposite';
   }
-  return offset === seats.length - 1 ? '上家' : '自摸';
+  return offset === seats.length - 1 ? 'kamicha' : 'self';
 }
 
 /** Seats in turn order for the rule. */
@@ -801,35 +779,35 @@ export function situationOptionStates(
   return {
     chankan: {
       disabled: input.rinshan || input.haitei || tenhou,
-      hint: input.rinshan ? '嶺上開花と槍槓は同時に成立しません' : undefined,
+      hint: input.rinshan ? 'chankan-rinshan' : undefined,
     },
     chiihou: {
       disabled: isDealer,
-      hint: isDealer ? '地和仅闲家' : undefined,
+      hint: isDealer ? 'chiihou-dealer' : undefined,
     },
     haitei: {
       disabled: input.houtei || input.chankan || input.rinshan || tenhou,
-      hint: input.houtei ? '河底撈魚と海底摸月は同時に成立しません' : undefined,
+      hint: input.houtei ? 'haitei-houtei' : undefined,
     },
     houtei: {
       disabled: input.haitei || input.rinshan || tenhou,
-      hint: input.haitei ? '海底摸月と河底撈魚は同時に成立しません' : undefined,
+      hint: input.haitei ? 'haitei-houtei' : undefined,
     },
     ippatsu: {
       disabled: tenhou,
-      hint: tenhou ? '天和/地和に一発はありません' : undefined,
+      hint: tenhou ? 'ippatsu-tenhou' : undefined,
     },
     riichi: {
       disabled: tenhou,
-      hint: tenhou ? '天和/地和に立直はありません' : undefined,
+      hint: tenhou ? 'riichi-tenhou' : undefined,
     },
     rinshan: {
       disabled: input.chankan || input.houtei || tenhou,
-      hint: input.chankan ? '槍槓と嶺上開花は同時に成立しません' : undefined,
+      hint: input.chankan ? 'chankan-rinshan' : undefined,
     },
     tenhou: {
       disabled: !isDealer,
-      hint: isDealer ? undefined : '天和仅庄家',
+      hint: isDealer ? undefined : 'tenhou-dealer',
     },
   };
 }
@@ -891,6 +869,30 @@ export function toggleRedFive(input: HandState, ref: TileRef): HandState {
   };
 }
 
+/**
+ * Flips the picked fives: an all-plain selection turns red where a red five is
+ * still available, a selection holding a red five returns to plain fives.
+ */
+export function toggleRedSelection(
+  input: HandState,
+  indexes: readonly number[],
+): HandState {
+  const tiles = indexes.flatMap(index => input.closedTiles[index] ?? []);
+  if (tiles.length === 0) {
+    return input;
+  }
+  const target = !tiles.some(isRedFive);
+  return indexes.reduce<HandState>((current, index) => {
+    const tile = current.closedTiles[index];
+    if (tile === undefined || isRedFive(tile) === target) {
+      return current;
+    }
+    return canToggleRedFive(current, { index, kind: 'closed' })
+      ? toggleRedFive(current, { index, kind: 'closed' })
+      : current;
+  }, input);
+}
+
 export function updateMeld(
   input: HandState,
   index: number,
@@ -904,24 +906,6 @@ export function updateMeld(
   };
 }
 
-function canAddTiles(input: HandInput, tiles: readonly Tile[]): boolean {
-  const remaining = inputTiles(input);
-  for (const tile of tiles) {
-    if (countCopies(remaining, tile) >= 4) {
-      return false;
-    }
-    if (
-      isRedFive(tile) &&
-      (!akaTiles(input.rule).includes(tile) ||
-        countRedOfSuit(remaining, suitOf(tile)) >= 1)
-    ) {
-      return false;
-    }
-    remaining.push(tile);
-  }
-  return true;
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
@@ -932,7 +916,31 @@ function countRedOfSuit(tiles: readonly Tile[], suit: Suit): number {
   ).length;
 }
 
-function suitOf(tile: Tile): Suit {
-  const suit = tileSuit(tile);
-  return suit === 'z' ? 'm' : suit;
+/** Whether the picked tiles form the group `kind` expects. */
+function isMeldShape(
+  kind: MeldKind,
+  tiles: readonly Tile[],
+  rule: RuleKind,
+): boolean {
+  if (kind === 'chi') {
+    const [first, second, third] = tiles;
+    if (
+      rule === 'sanma' ||
+      first === undefined ||
+      second === undefined ||
+      third === undefined
+    ) {
+      return false;
+    }
+    const suit = tileSuit(first);
+    if (suit === 'z' || tiles.some(tile => tileSuit(tile) !== suit)) {
+      return false;
+    }
+    return (
+      tileRank(second) === tileRank(first) + 1 &&
+      tileRank(third) === tileRank(first) + 2
+    );
+  }
+  const key = copyKey(tiles[0] ?? '1m');
+  return tiles.every(tile => copyKey(tile) === key);
 }

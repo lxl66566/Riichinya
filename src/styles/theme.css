@@ -5,13 +5,12 @@
 :root {
   color-scheme: light dark;
 
+  /* Tile glyphs are vendored SVG faces, so the shell only needs the sans stack. */
   --font-sans:
     system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans',
     'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic',
     Meiryo, 'Microsoft YaHei', 'PingFang SC', sans-serif;
   /* Tile faces carry kanji, so they get the mincho stack for the engraved look. */
-  --font-tile:
-    'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Songti SC', serif;
 
   --surface: #f5f6f8;
   --surface-raised: #ffffff;

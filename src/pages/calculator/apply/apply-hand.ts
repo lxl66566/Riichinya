@@ -12,6 +12,9 @@ import type {
   SeatDeltas,
 } from '../../../core/types';
 import { YAKU_META } from '../../../core/yaku-catalog';
+import type { Locale } from '../../../i18n/locale';
+import { messagesFor } from '../../../i18n/messages';
+import { seatLabel } from '../../../i18n/terms';
 import {
   RIICHI_STICK_VALUE,
   RULE_PLAYER_COUNT,
@@ -19,7 +22,6 @@ import {
   type SessionPlayer,
   sessionPot,
 } from '../../../store/sessions';
-import { SEAT_LABELS } from '../input/hand';
 import { METHOD_NAMES } from '../result/labels';
 import { limitLabel } from '../result/limit';
 
@@ -33,30 +35,32 @@ export function applyBlockReason(
   input: HandInput,
   session: Session,
   winnerSeat: Direction,
+  locale: Locale,
 ): string | undefined {
-  const sessionReason = sessionBlockReason(session, input.rule);
+  const t = messagesFor(locale);
+  const sessionReason = sessionBlockReason(session, input.rule, locale);
   if (sessionReason !== undefined) {
     return sessionReason;
   }
   const seats = sessionSeats(session);
   if (!seats.some(item => item.seat === winnerSeat)) {
-    return `和了者 ${SEAT_LABELS[winnerSeat]} 不在该对局中。`;
+    return t.applyBlockWinnerMissing(seatLabel(winnerSeat, locale));
   }
   const sticks = input.riichiSticks * RIICHI_STICK_VALUE;
   if (sticks > sessionPot(session)) {
-    return `供托不足：需要取走 ${String(sticks)} 点，当前供托 ${String(sessionPot(session))} 点。`;
+    return t.applyBlockPotShort(sticks, sessionPot(session));
   }
   if (input.winMethod !== 'ron') {
     return undefined;
   }
   if (input.from === undefined) {
-    return '荣和需要先在输入中选择放铳者。';
+    return t.applyBlockNeedsDiscarder;
   }
   if (input.from === winnerSeat) {
-    return '和了者不能是放铳者。';
+    return t.applyBlockWinnerIsDiscarder;
   }
   if (!seats.some(item => item.seat === input.from)) {
-    return `放铳者 ${SEAT_LABELS[input.from]} 不在该对局中。`;
+    return t.applyBlockDiscarderMissing(seatLabel(input.from, locale));
   }
   return undefined;
 }
@@ -66,12 +70,12 @@ export function handRecordLabel(
   input: HandInput,
   interpretation: ScoreInterpretation,
 ): string {
-  const limit = limitLabel(interpretation.limit);
+  const limit = limitLabel(interpretation.limit, 'zh');
   const yaku = interpretation.yaku
     .map(hit => YAKU_META[hit.name].ja)
     .join('、');
   const parts = [
-    `${SEAT_LABELS[input.roundWind]}场`,
+    `${seatLabel(input.roundWind, 'ja')}场`,
     METHOD_NAMES[input.winMethod],
     yaku === '' ? '无役' : yaku,
     limit ?? `${String(interpretation.fu)}符${String(interpretation.han)}翻`,
@@ -91,8 +95,8 @@ export function playerDeltas(
   );
 }
 
-export function ruleName(rule: RuleKind): string {
-  return rule === 'sanma' ? '三麻' : '四麻';
+export function ruleName(rule: RuleKind, locale: Locale): string {
+  return messagesFor(locale).ruleName(rule);
 }
 
 /** Seat deltas of the hand; the winner collects the receipt and stick pot. */
@@ -108,13 +112,18 @@ export function seatDeltasForHand(
 export function sessionBlockReason(
   session: Session,
   rule: RuleKind,
+  locale: Locale,
 ): string | undefined {
+  const t = messagesFor(locale);
   if (session.rule !== rule) {
-    return `该对局为${ruleName(session.rule)}，当前计算为${ruleName(rule)}。`;
+    return t.applyBlockRuleMismatch(
+      ruleName(session.rule, locale),
+      ruleName(rule, locale),
+    );
   }
   const expected = RULE_PLAYER_COUNT[rule];
   if (session.players.length !== expected) {
-    return `该对局有 ${String(session.players.length)} 名玩家，${ruleName(rule)}需要 ${String(expected)} 名。`;
+    return t.applyBlockPlayerCount(session.players.length, expected);
   }
   return undefined;
 }

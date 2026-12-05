@@ -49,8 +49,8 @@ interface QuickHandPreview {
 }
 
 const METHOD_OPTIONS: readonly SegmentedOption<WinMethod>[] = [
-  { label: 'ロン', value: 'ron' },
-  { label: 'ツモ', value: 'tsumo' },
+  { label: '荣和', value: 'ron' },
+  { label: '自摸', value: 'tsumo' },
 ];
 
 const MODE_OPTIONS: readonly SegmentedOption<PaymentMode>[] = [

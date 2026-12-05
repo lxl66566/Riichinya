@@ -79,15 +79,15 @@ export function assertPotCovers(riichiSticks: number, pot: number): void {
   }
 }
 
-/** Audit label, e.g. `東1局 ロン 30符3翻` or `親ツモ 40符4翻 2本場`. */
+/** Audit label, e.g. `東1局 荣和 30符3翻` or `亲家自摸 40符4翻 2本場`. */
 export function handLabel(input: HandLabelInput): string {
   const round = input.round?.trim() ?? '';
   const win =
     input.winMethod === 'ron'
-      ? 'ロン'
+      ? '荣和'
       : input.winnerSeat === input.dealerSeat
-        ? '親ツモ'
-        : '子ツモ';
+        ? '亲家自摸'
+        : '闲家自摸';
   const parts = [round, win];
   if (input.fu !== undefined && input.han !== undefined) {
     parts.push(`${String(input.fu)}符${String(input.han)}翻`);

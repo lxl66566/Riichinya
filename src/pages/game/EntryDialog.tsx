@@ -143,7 +143,7 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
         <TextField
           label="说明"
           onChange={setLabel}
-          placeholder="例如 東1局 ロン"
+          placeholder="例如 東1局 荣和"
           value={label()}
         />
         <p class="game-form-hint">

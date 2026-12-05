@@ -1,8 +1,10 @@
 /** Yaku badges and dora chips for one interpretation. */
-import { For, Show, type JSX } from 'solid-js';
+import { For, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import type { ScoreInterpretation } from '../../../core/types';
+import { useMessages } from '../../../i18n/use-messages';
+import { getSettingsStore } from '../../../store/settings';
 import { doraChips, yakuBadge } from './labels';
 
 export interface YakuListProps {
@@ -10,26 +12,28 @@ export interface YakuListProps {
 }
 
 function YakuList(props: YakuListProps): JSX.Element {
+  const settings = getSettingsStore();
+  const t = useMessages();
+  const locale = (): 'ja' | 'zh' => settings.value().locale;
   return (
-    <section aria-label="役与宝牌" class="calc-section">
+    <section aria-label={t().yakuSectionTitle} class="calc-section">
       <div class="calc-section-head">
-        <h3 class="calc-section-title">役与宝牌</h3>
+        <h3 class="calc-section-title">{t().yakuSectionTitle}</h3>
         <span class="calc-section-hint">
-          役 {String(props.interpretation.yakuHan)} 翻 · 合计{' '}
-          {String(props.interpretation.han)} 翻
+          {t().yakuSummary(
+            props.interpretation.yakuHan,
+            props.interpretation.han,
+          )}
         </span>
       </div>
       <ul class="calc-yaku-list">
         <For each={props.interpretation.yaku}>
           {hit => {
-            const badge = yakuBadge(hit);
+            const badge = yakuBadge(hit, locale());
             return (
               <li class="calc-yaku">
                 <span class="calc-yaku-names">
-                  <span class="calc-yaku-ja">{badge.ja}</span>
-                  <Show when={badge.zh !== badge.ja}>
-                    <span class="calc-yaku-zh">{badge.zh}</span>
-                  </Show>
+                  <span class="calc-yaku-ja">{badge.name}</span>
                 </span>
                 <span
                   class={cx(
@@ -44,11 +48,11 @@ function YakuList(props: YakuListProps): JSX.Element {
           }}
         </For>
       </ul>
-      <ul aria-label="宝牌" class="calc-dora">
-        <For each={doraChips(props.interpretation.dora)}>
+      <ul aria-label={t().yakuSectionTitle} class="calc-dora">
+        <For each={doraChips(props.interpretation.dora, locale())}>
           {chip => (
             <li
-              aria-label={`${chip.label}宝牌 ${String(chip.count)} 张`}
+              aria-label={t().doraChipAria(chip.key, chip.count)}
               class={cx(
                 'calc-dora-chip',
                 chip.count === 0 && 'calc-dora-chip--empty',

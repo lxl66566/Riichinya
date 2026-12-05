@@ -1,19 +1,24 @@
 /** Plain-text summary copied from the result card. */
 import type { HandInput, ScoreInterpretation } from '../../../core/types';
-import { YAKU_META } from '../../../core/yaku-catalog';
-import { doraChips, fuEntryText, METHOD_LABELS, yakuBadge } from './labels';
+import type { Locale } from '../../../i18n/locale';
+import { messagesFor } from '../../../i18n/messages';
+import { winMethodLabel, yakuName } from '../../../i18n/terms';
+import { doraChips, fuEntryText, METHOD_NAMES, yakuBadge } from './labels';
 import { limitLabel } from './limit';
 import { paymentText } from './payment-text';
 
 export interface CopyTextInput {
   hand: HandInput;
   interpretation: ScoreInterpretation;
+  locale: Locale;
 }
 
 export function copyText(input: CopyTextInput): string {
-  const { hand, interpretation } = input;
+  const { hand, interpretation, locale } = input;
+  const t = messagesFor(locale);
   const payment = paymentText({
     honba: hand.honba,
+    locale,
     payment: interpretation.payment,
     riichiSticks: hand.riichiSticks,
     rule: hand.rule,
@@ -21,32 +26,35 @@ export function copyText(input: CopyTextInput): string {
     winMethod: hand.winMethod,
   });
   const lines: string[] = [];
-  const limit = limitLabel(interpretation.limit);
+  const limit = limitLabel(interpretation.limit, locale);
   if (limit !== undefined) {
     lines.push(limit);
   }
-  lines.push(`${METHOD_LABELS[hand.winMethod]} ${payment.amount}点`);
+  lines.push(
+    `${winMethodLabel(hand.winMethod, locale)} ${payment.amount}${t.pointUnit}`,
+  );
   const notes = [payment.honba, payment.sticks].filter(
     (note): note is string => note !== undefined,
   );
   if (notes.length > 0) {
     lines.push(notes.join(' '));
   }
-  lines.push(`受取 ${String(payment.totalReceipt)}点`);
+  lines.push(t.copyReceipt(payment.totalReceipt));
   const yaku = interpretation.yaku
-    .map(hit => `${YAKU_META[hit.name].ja} ${yakuBadge(hit).han}`)
+    .map(hit => `${yakuName(hit.name, locale)} ${yakuBadge(hit, locale).han}`)
     .join(' / ');
-  lines.push(`役: ${yaku === '' ? '无役' : yaku}`);
-  lines.push(
-    `符: ${String(interpretation.fu)}符 (原始 ${String(interpretation.rawFu)}符)`,
-  );
-  for (const entry of fuEntryText(interpretation)) {
+  lines.push(`${t.copyYaku}: ${yaku === '' ? t.copyNoYaku : yaku}`);
+  lines.push(t.copyFu(interpretation.fu, interpretation.rawFu));
+  for (const entry of fuEntryText(interpretation, locale)) {
     lines.push(`  ${entry.label} ${entry.value}`);
   }
   lines.push(
-    `宝牌: ${doraChips(interpretation.dora)
+    `${t.copyDora}: ${doraChips(interpretation.dora, locale)
       .map(chip => `${chip.label}${String(chip.count)}`)
       .join(' ')}`,
   );
   return lines.join('\n');
 }
+
+/** Stored audit label keeps the Chinese method name; it is not UI copy. */
+export { METHOD_NAMES };

@@ -2,6 +2,8 @@
 import { For, Show, type JSX } from 'solid-js';
 
 import type { ScoreInterpretation, WinMethod } from '../../../core/types';
+import { useMessages } from '../../../i18n/use-messages';
+import { getSettingsStore } from '../../../store/settings';
 import { fixedFuNotes, fuEntryText } from './labels';
 
 export interface FuBreakdownProps {
@@ -10,25 +12,35 @@ export interface FuBreakdownProps {
 }
 
 function FuBreakdown(props: FuBreakdownProps): JSX.Element {
-  const notes = () => fixedFuNotes(props.interpretation, props.winMethod);
+  const settings = getSettingsStore();
+  const t = useMessages();
+  const notes = (): string[] =>
+    fixedFuNotes(
+      props.interpretation,
+      props.winMethod,
+      settings.value().locale,
+    );
 
   return (
     <details class="calc-details">
       <summary class="calc-details-summary">
-        <span>符内訳</span>
+        <span>{t().fuBreakdownTitle}</span>
         <span class="calc-section-hint">
-          {String(props.interpretation.fu)}符
+          {String(props.interpretation.fu)}
+          {t().fuColumn}
         </span>
       </summary>
       <table class="calc-fu-table">
         <thead>
           <tr>
-            <th scope="col">项目</th>
-            <th scope="col">符</th>
+            <th scope="col">{t().fuItemColumn}</th>
+            <th scope="col">{t().fuColumn}</th>
           </tr>
         </thead>
         <tbody>
-          <For each={fuEntryText(props.interpretation)}>
+          <For
+            each={fuEntryText(props.interpretation, settings.value().locale)}
+          >
             {entry => (
               <tr>
                 <td>{entry.label}</td>
@@ -39,11 +51,11 @@ function FuBreakdown(props: FuBreakdownProps): JSX.Element {
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">合计</th>
+            <th scope="row">{t().fuTotal}</th>
             <td class="calc-fu-value">
               {props.interpretation.rawFu === props.interpretation.fu
-                ? `${String(props.interpretation.fu)}符`
-                : `${String(props.interpretation.rawFu)} → ${String(props.interpretation.fu)}符`}
+                ? `${String(props.interpretation.fu)}${t().fuColumn}`
+                : `${String(props.interpretation.rawFu)} → ${String(props.interpretation.fu)}${t().fuColumn}`}
             </td>
           </tr>
         </tfoot>

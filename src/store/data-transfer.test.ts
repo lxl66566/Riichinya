@@ -75,7 +75,7 @@ describe('exportAll', () => {
 describe('importAll', () => {
   it('round-trips settings and sessions', () => {
     const sessions = [sampleSession()];
-    const settings: Settings = { rule: 'sanma', version: 1 };
+    const settings: Settings = { locale: 'zh', rule: 'sanma', version: 1 };
     const target = new RecordingTarget();
 
     expect(

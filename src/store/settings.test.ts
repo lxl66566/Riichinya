@@ -20,12 +20,36 @@ describe('settings store', () => {
     expect(store.flush()).toBe(true);
     expect(
       loadStored('settings', settingsSchema, defaultSettings, { storage }),
-    ).toEqual({ rule: 'sanma', version: SETTINGS_VERSION });
+    ).toEqual({ locale: 'zh', rule: 'sanma', version: SETTINGS_VERSION });
 
     const reloaded = createSettingsStore(storage);
     expect(reloaded.value().rule).toBe('sanma');
     store.dispose();
     reloaded.dispose();
+  });
+
+  it('persists the language and defaults a payload without one to Chinese', () => {
+    const storage = new FakeStorage();
+    const store = createSettingsStore(storage);
+    store.setLocale('ja');
+    store.flush();
+    store.dispose();
+
+    const reloaded = createSettingsStore(storage);
+    expect(reloaded.value().locale).toBe('ja');
+    reloaded.dispose();
+
+    // A payload written before the language switch restores the Chinese UI.
+    storage.setItem(
+      storageKey('settings'),
+      JSON.stringify({
+        data: { rule: 'yonma', version: SETTINGS_VERSION },
+        version: 1,
+      }),
+    );
+    const legacy = createSettingsStore(storage);
+    expect(legacy.value().locale).toBe('zh');
+    legacy.dispose();
   });
 
   it('falls back to the default when the stored payload is stale', () => {

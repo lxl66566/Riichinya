@@ -115,29 +115,31 @@ describe('session seats', () => {
 
 describe('session compatibility', () => {
   it('rejects a different rule kind', () => {
-    expect(sessionBlockReason(sessionOf('sanma'), 'yonma')).toContain('三麻');
+    expect(sessionBlockReason(sessionOf('sanma'), 'yonma', 'zh')).toContain(
+      '三麻',
+    );
   });
 
   it('rejects a player count that does not match the rule', () => {
     const session = sessionOf('yonma');
     const short = { ...session, players: session.players.slice(0, 3) };
 
-    expect(sessionBlockReason(short, 'yonma')).toContain('3 名玩家');
+    expect(sessionBlockReason(short, 'yonma', 'zh')).toContain('3 名玩家');
   });
 
   it('does not let the winner discard the winning tile', () => {
     const session = sessionOf('yonma');
 
-    expect(applyBlockReason(handOf({ from: 'south' }), session, 'south')).toBe(
-      '和了者不能是放铳者。',
-    );
+    expect(
+      applyBlockReason(handOf({ from: 'south' }), session, 'south', 'zh'),
+    ).toBe('和了者不能是放铳者。');
   });
 
   it('rejects a winner seat the session does not have', () => {
     const session = sessionOf('sanma');
 
     expect(
-      applyBlockReason(handOf({ rule: 'sanma' }), session, 'north'),
+      applyBlockReason(handOf({ rule: 'sanma' }), session, 'north', 'zh'),
     ).toContain('不在该对局中');
   });
 
@@ -155,10 +157,10 @@ describe('session compatibility', () => {
     });
 
     expect(
-      applyBlockReason(handOf({ riichiSticks: 2 }), declared, 'south'),
+      applyBlockReason(handOf({ riichiSticks: 2 }), declared, 'south', 'zh'),
     ).toContain('供托不足');
     expect(
-      applyBlockReason(handOf({ riichiSticks: 1 }), declared, 'south'),
+      applyBlockReason(handOf({ riichiSticks: 1 }), declared, 'south', 'zh'),
     ).toBeUndefined();
   });
 });

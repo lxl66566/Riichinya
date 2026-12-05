@@ -1,17 +1,7 @@
 /** Limit labels and the colour ramp shared with the reference score table. */
-import { TIER_LABELS } from '../../../core/score-table';
 import type { LimitId } from '../../../core/types';
-
-const LIMIT_LABELS: Record<LimitId, string> = {
-  baiman: TIER_LABELS.baiman,
-  'double-yakuman': TIER_LABELS['double-yakuman'],
-  haneman: TIER_LABELS.haneman,
-  mangan: TIER_LABELS.mangan,
-  'quadruple-yakuman': '四倍役满',
-  sanbaiman: TIER_LABELS.sanbaiman,
-  'triple-yakuman': '三倍役满',
-  yakuman: TIER_LABELS.yakuman,
-};
+import type { Locale } from '../../../i18n/locale';
+import { limitLabel as termLimitLabel } from '../../../i18n/terms';
 
 /** Colour ramp tier; every score at or above a threshold uses that tier. */
 export type LimitTone =
@@ -24,8 +14,11 @@ export type LimitTone =
   | 'yakuman';
 
 /** Label of a limit tier; `undefined` for an ordinary hand. */
-export function limitLabel(limit: LimitId | undefined): string | undefined {
-  return limit === undefined ? undefined : LIMIT_LABELS[limit];
+export function limitLabel(
+  limit: LimitId | undefined,
+  locale: Locale,
+): string | undefined {
+  return limit === undefined ? undefined : termLimitLabel(limit, locale);
 }
 
 /** Ramp tier of a base-point value, used by the result badge and the 点数表. */

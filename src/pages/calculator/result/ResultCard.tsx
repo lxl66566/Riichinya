@@ -3,10 +3,11 @@ import { For, Show, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import type { HandInput, ScoreInterpretation } from '../../../core/types';
+import { seatLabel, winMethodLabel } from '../../../i18n/terms';
+import { useMessages } from '../../../i18n/use-messages';
+import { getSettingsStore } from '../../../store/settings';
 import { formatPoints } from '../../game/deltas';
-import { SEAT_LABELS } from '../input/hand';
 import { createAnnouncedText } from '../live-text';
-import { METHOD_NAMES, METHOD_LABELS } from './labels';
 import { limitLabel, limitToneClass } from './limit';
 import {
   paymentText,
@@ -19,42 +20,51 @@ export interface ResultCardProps {
   interpretation: ScoreInterpretation;
 }
 
-const SHARE_LABELS: Record<PaymentShareKind, string> = {
-  dealer: '親',
-  discarder: '放铳',
-  each: '每家',
-  nonDealer: '子',
-};
-
 function ResultCard(props: ResultCardProps): JSX.Element {
+  const settings = getSettingsStore();
+  const t = useMessages();
+  const locale = (): 'ja' | 'zh' => settings.value().locale;
+  const shareLabels = (): Record<PaymentShareKind, string> => ({
+    dealer: t().shareDealer,
+    discarder: t().shareDiscarder,
+    each: t().shareEach,
+    nonDealer: t().shareNonDealer,
+  });
   const payment = () =>
     paymentText({
       honba: props.hand.honba,
+      locale: locale(),
       payment: props.interpretation.payment,
       riichiSticks: props.hand.riichiSticks,
       rule: props.hand.rule,
       seatWind: props.hand.seatWind,
       winMethod: props.hand.winMethod,
     });
-  const limit = () => limitLabel(props.interpretation.limit);
+  const limit = (): string | undefined =>
+    limitLabel(props.interpretation.limit, locale());
   // The headline changes with every tile, so it is announced once it settles.
   const announced = createAnnouncedText(
     () =>
-      `${METHOD_NAMES[props.hand.winMethod]} ${formatPoints(props.interpretation.payment.fromPlayers)}点`,
+      `${winMethodLabel(props.hand.winMethod, locale())} ${formatPoints(props.interpretation.payment.fromPlayers)}${t().pointUnit}`,
   );
   const shareLabel = (share: PaymentShare): string => {
     const label =
       share.kind === 'discarder' && props.hand.from !== undefined
-        ? `${SHARE_LABELS.discarder} ${SEAT_LABELS[props.hand.from]}`
-        : SHARE_LABELS[share.kind];
-    return share.count > 1 ? `${label} ×${String(share.count)}` : label;
+        ? `${shareLabels().discarder} ${seatLabel(props.hand.from, locale())}`
+        : shareLabels()[share.kind];
+    return share.count > 1 ? t().resultShareCount(label, share.count) : label;
   };
 
   return (
     <header class="calc-result-head">
       <div class="calc-announcement">
-        <span class="calc-method">{METHOD_LABELS[props.hand.winMethod]}</span>
-        <span class="calc-amount">{payment().amount}点</span>
+        <span class="calc-method">
+          {winMethodLabel(props.hand.winMethod, locale())}
+        </span>
+        <span class="calc-amount">
+          {payment().amount}
+          {t().pointUnit}
+        </span>
         <Show when={limit()}>
           {text => (
             <span
@@ -72,7 +82,7 @@ function ResultCard(props: ResultCardProps): JSX.Element {
         <span class="calc-headline-number">
           {formatPoints(props.interpretation.payment.fromPlayers)}
         </span>
-        <span class="calc-headline-unit">点</span>
+        <span class="calc-headline-unit">{t().pointUnit}</span>
       </div>
       <p aria-live="polite" class="calc-sr">
         {announced()}
@@ -82,16 +92,14 @@ function ResultCard(props: ResultCardProps): JSX.Element {
         <Show when={payment().sticks}>{text => <li>{text()}</li>}</Show>
         <Show when={props.interpretation.payment.riichiStickBonus > 0}>
           <li>
-            含供托合计 {formatPoints(props.interpretation.payment.totalReceipt)}
-            点
+            {t().resultWithPot(
+              formatPoints(props.interpretation.payment.totalReceipt),
+            )}
           </li>
         </Show>
-        <li>
-          {String(props.interpretation.fu)}符 {String(props.interpretation.han)}
-          翻
-        </li>
+        <li>{t().fuHan(props.interpretation.fu, props.interpretation.han)}</li>
       </ul>
-      <ul aria-label="支付明细" class="calc-shares">
+      <ul aria-label={t().resultShares} class="calc-shares">
         <For each={payment().shares}>
           {share => (
             <li class="calc-share">

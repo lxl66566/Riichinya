@@ -1,300 +1,305 @@
-import { For, Show, type JSX } from 'solid-js';
+import { For, Show, createSignal, type JSX } from 'solid-js';
 
-import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
-import { tileFace } from '../../../components/ui/Tile';
-import type { HandInput, Tile as TileValue } from '../../../core/types';
+import TileView from '../../../components/ui/Tile';
+import type { Direction, HandInput, MeldKind, Tile } from '../../../core/types';
+import { meldLabel, tileName } from '../../../i18n/terms';
+import { useMessages } from '../../../i18n/use-messages';
+import { getSettingsStore } from '../../../store/settings';
 import {
-  canToggleRedFive,
-  concealedCapacity,
-  isRedFive,
+  type MeldHint,
+  canAddMeld,
+  canToggleRedSelection,
   isWinningTileSet,
-  type TileRef,
+  meldFromTiles,
 } from './hand';
-import { TileView } from './TileView';
+import { MeldGroup } from './MeldEditor';
 
 export interface HandAreaProps {
-  /** Concealed tile index whose action row is open; -1 closes it. */
-  actionIndex: number;
   disabled?: boolean;
-  onCloseActions: () => void;
+  onChangeMeldFrom: (index: number, from: Direction) => void;
+  onClearWinning: () => void;
+  onMakeMeld: (kind: MeldKind, indexes: readonly number[]) => void;
   onMarkWinning: (index: number) => void;
-  onOpenActions: (index: number) => void;
-  onRemove: (ref: TileRef) => void;
-  onToggleRed: (ref: TileRef) => void;
-  onToggleWinningPick: () => void;
+  onRemoveMeld: (index: number) => void;
+  onRemoveSelection: (indexes: readonly number[]) => void;
+  onToggleRed: (indexes: readonly number[]) => void;
   value: HandInput;
-  winningPick: boolean;
 }
 
-interface HandTileProps {
+interface SelectableTileProps {
   disabled?: boolean;
-  marked?: boolean;
-  onLongPress: () => void;
-  onTap: () => void;
-  /** Renders the corner 赤/普 chip when the tile can flip. */
-  onToggleRed?: () => void;
-  tile: TileValue;
+  index: number;
+  locale: 'ja' | 'zh';
+  onDragEnd: () => void;
+  onDragOver: (index: number) => void;
+  onDragStart: (index: number) => void;
+  onTap: (index: number) => void;
+  selected: boolean;
+  tile: Tile;
 }
 
-/** Concealed tiles, the winning slot and the per-tile action row. */
+/**
+ * All entered tiles in one tray: the concealed hand, the winning tile and the
+ * melds built from it. Tiles are picked by tapping or by dragging over a range;
+ * the action bar turns the pick into a meld or the winning tile, flips red
+ * fives or removes the tiles. The tray itself caps nothing; the result rail
+ * reports a hand that does not add up.
+ */
 function HandArea(props: HandAreaProps): JSX.Element {
+  const settings = getSettingsStore();
+  const t = useMessages();
+  const [selection, setSelection] = createSignal<readonly number[]>([]);
+  const [anchor, setAnchor] = createSignal<number>();
+  // Set once a press has grown into a range pick, so the trailing click is
+  // swallowed instead of collapsing the range to one tile.
+  let dragged = false;
+
+  const locale = (): 'ja' | 'zh' => settings.value().locale;
   const winningSet = (): boolean => isWinningTileSet(props.value);
-  const slots = (): number =>
-    Math.max(
-      0,
-      concealedCapacity(props.value) -
-        props.value.closedTiles.length -
-        (winningSet() ? 1 : 0),
+  const hintText = (hint: MeldHint): string =>
+    ({
+      limit: t().handMeldHintLimit,
+      'sanma-no-chi': t().handMeldHintSanmaNoChi,
+    })[hint];
+  const meldHints = (): string[] => {
+    const hints = meldKindsFor(selection().length).flatMap(
+      kind => canAddMeld(props.value, kind).hint ?? [],
     );
-  const actionTile = (): TileValue | undefined =>
-    props.value.closedTiles[props.actionIndex];
+    return [...new Set(hints)].map(hint => hintText(hint));
+  };
+  const canMeld = (kind: MeldKind): boolean =>
+    meldFromTiles(props.value, kind, selection()) !== undefined;
+  /** Runs one action on the current pick and clears the pick afterwards. */
+  const endDrag = (): void => {
+    setAnchor(undefined);
+  };
 
   return (
     <div class="flex flex-col gap-2">
       <div
-        aria-label="手牌"
-        class="flex flex-wrap items-center gap-x-0.5 gap-y-1"
+        aria-label={t().hand}
+        class="calc-tray"
+        onPointerLeave={endDrag}
+        onPointerUp={endDrag}
         role="group"
       >
         <For each={props.value.closedTiles}>
           {(tile, index) => (
-            <HandTile
+            <SelectableTile
               disabled={props.disabled}
-              onLongPress={() => {
-                props.onOpenActions(index());
+              index={index()}
+              locale={locale()}
+              onDragEnd={endDrag}
+              onDragOver={target => {
+                const start = anchor();
+                if (start === undefined) {
+                  return;
+                }
+                dragged = true;
+                setSelection(range(start, target));
+              }}
+              onDragStart={() => {
+                dragged = false;
+                setAnchor(index());
               }}
               onTap={() => {
-                if (props.winningPick) {
-                  props.onMarkWinning(index());
-                } else {
-                  props.onRemove({ index: index(), kind: 'closed' });
+                setAnchor(undefined);
+                if (dragged) {
+                  dragged = false;
+                  return;
                 }
+                setSelection(toggle(selection(), index()));
               }}
-              onToggleRed={
-                canToggleRedFive(props.value, {
-                  index: index(),
-                  kind: 'closed',
-                })
-                  ? () => {
-                      props.onToggleRed({ index: index(), kind: 'closed' });
-                    }
-                  : undefined
-              }
+              selected={selection().includes(index())}
               tile={tile}
             />
           )}
         </For>
-        <For each={Array.from({ length: slots() })}>
-          {() => <PlaceholderTile />}
-        </For>
-        <Show when={winningSet()}>
-          <HandTile
-            disabled={props.disabled}
-            marked
-            onLongPress={() => {
-              props.onOpenActions(-1);
-            }}
-            onTap={() => {
-              props.onRemove({ kind: 'winning' });
-            }}
-            onToggleRed={
-              canToggleRedFive(props.value, { kind: 'winning' })
-                ? () => {
-                    props.onToggleRed({ kind: 'winning' });
-                  }
-                : undefined
-            }
-            tile={props.value.winningTile}
-          />
-        </Show>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-semibold text-[var(--text-muted)]">
-          和了牌
-        </span>
         <Show
-          fallback={
-            <span class="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] px-2 text-xs text-[var(--text-muted)]">
-              未指定
-            </span>
+          when={
+            props.value.closedTiles.length === 0 &&
+            props.value.melds.length === 0 &&
+            !winningSet()
           }
-          when={winningSet()}
         >
-          <span class="inline-flex items-center gap-1">
-            <TileView size="sm" tile={props.value.winningTile} />
-            <Badge tone="accent">和了</Badge>
+          <span class="calc-tray-empty">{t().handTrayEmpty}</span>
+        </Show>
+        <Show when={winningSet()}>
+          <span
+            aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
+            class="calc-tray-win"
+            role="group"
+          >
+            <TileView
+              class="calc-tile--winning"
+              size="sm"
+              tile={props.value.winningTile}
+            />
+            <button
+              aria-label={t().handClearWinning}
+              class="calc-meld-remove"
+              disabled={props.disabled}
+              onClick={() => {
+                props.onClearWinning();
+              }}
+              type="button"
+            >
+              ×
+            </button>
           </span>
         </Show>
-        <span data-win-pick="">
-          <Button
-            disabled={props.disabled}
-            onClick={() => {
-              props.onToggleWinningPick();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {props.winningPick ? '取消指定' : '更改'}
-          </Button>
-        </span>
+        <For each={props.value.melds}>
+          {(meld, index) => (
+            <MeldGroup
+              disabled={props.disabled}
+              index={index()}
+              meld={meld}
+              onChangeFrom={props.onChangeMeldFrom}
+              onRemove={props.onRemoveMeld}
+              value={props.value}
+            />
+          )}
+        </For>
       </div>
 
-      <Show when={props.winningPick}>
-        <p class="m-0 text-xs text-[var(--accent)]" role="status">
-          点选手牌中的一张作为和了牌
-        </p>
-      </Show>
-
-      <Show when={props.actionIndex >= 0 && actionTile() !== undefined}>
-        <div class="flex flex-wrap items-center gap-1 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2">
-          <span class="text-xs text-[var(--text-muted)]">
-            第 {props.actionIndex + 1} 张
+      <Show when={selection().length > 0}>
+        <div
+          aria-label={t().handSelection(selection().length)}
+          class="calc-selection"
+          role="group"
+        >
+          <span class="calc-selection-count">
+            {t().handSelection(selection().length)}
           </span>
-          <Button
-            disabled={props.disabled}
-            onClick={() => {
-              props.onMarkWinning(props.actionIndex);
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            设为和了牌
-          </Button>
+          <Show when={selection().length === 1}>
+            <Button
+              disabled={props.disabled}
+              onClick={() => {
+                const index = selection()[0];
+                if (index !== undefined) {
+                  setSelection([]);
+                  props.onMarkWinning(index);
+                }
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {t().handActionsMarkWinning}
+            </Button>
+          </Show>
+          <For each={meldKindsFor(selection().length)}>
+            {kind => (
+              <Button
+                disabled={(props.disabled ?? false) || !canMeld(kind)}
+                onClick={() => {
+                  const indexes = selection();
+                  setSelection([]);
+                  props.onMakeMeld(kind, indexes);
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                {meldLabel(kind, locale())}
+              </Button>
+            )}
+          </For>
           <Button
             disabled={
               (props.disabled ?? false) ||
-              !canToggleRedFive(props.value, {
-                index: props.actionIndex,
-                kind: 'closed',
-              })
+              !canToggleRedSelection(props.value, selection())
             }
             onClick={() => {
-              props.onToggleRed({
-                index: props.actionIndex,
-                kind: 'closed',
-              });
+              const indexes = selection();
+              setSelection([]);
+              props.onToggleRed(indexes);
             }}
             size="sm"
             variant="ghost"
           >
-            赤5 切换
+            {t().handActionsRed}
           </Button>
           <Button
             disabled={props.disabled}
             onClick={() => {
-              props.onRemove({ index: props.actionIndex, kind: 'closed' });
+              const indexes = selection();
+              setSelection([]);
+              props.onRemoveSelection(indexes);
             }}
             size="sm"
             variant="danger"
           >
-            删除
+            {t().handActionsRemove}
           </Button>
           <Button
             onClick={() => {
-              props.onCloseActions();
+              setSelection([]);
             }}
             size="sm"
             variant="ghost"
           >
-            关闭
+            {t().cancel}
           </Button>
+          <Show when={meldHints().length > 0}>
+            <span class="calc-selection-hint">{meldHints().join('；')}</span>
+          </Show>
         </div>
       </Show>
     </div>
   );
 }
 
-/** Tap removes, long-press or context menu opens the per-tile action row. */
-function HandTile(props: HandTileProps): JSX.Element {
-  let longPressed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = (): void => {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      timer = undefined;
-    }
-  };
-  const reading = (): string => tileFace(props.tile).reading;
+/** Melds a selection of this size can become. */
+function meldKindsFor(count: number): readonly MeldKind[] {
+  if (count === 3) {
+    return ['chi', 'pon'];
+  }
+  return count === 4 ? ['daiminkan', 'shouminkan', 'ankan'] : [];
+}
+
+/** Inclusive index range in either direction. */
+function range(from: number, to: number): number[] {
+  const start = Math.min(from, to);
+  const end = Math.max(from, to);
+  return Array.from({ length: end - start + 1 }, (_, offset) => start + offset);
+}
+
+/** One concealed tile; a press starts a range pick, a tap toggles one index. */
+function SelectableTile(props: SelectableTileProps): JSX.Element {
+  const t = useMessages();
   return (
-    <div class="calc-hand-slot">
-      <button
-        aria-label={`${props.marked === true ? '和了牌 ' : ''}${reading()}`}
-        class={cx(
-          'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
-          props.marked === true &&
-            'outline-2 outline-[var(--accent)] outline-offset-1',
-        )}
-        data-hand-tile=""
-        disabled={props.disabled}
-        onClick={() => {
-          stop();
-          if (longPressed) {
-            longPressed = false;
-            return;
-          }
-          props.onTap();
-        }}
-        onContextMenu={event => {
-          event.preventDefault();
-          stop();
-          props.onLongPress();
-        }}
-        onKeyDown={event => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            props.onLongPress();
-          }
-        }}
-        onPointerCancel={stop}
-        onPointerDown={() => {
-          longPressed = false;
-          stop();
-          timer = setTimeout(() => {
-            longPressed = true;
-            props.onLongPress();
-          }, 400);
-        }}
-        onPointerLeave={stop}
-        onPointerUp={stop}
-        type="button"
-      >
-        <TileView size="sm" tile={props.tile} />
-      </button>
-      <Show when={props.onToggleRed}>
-        {onToggleRed => (
-          <button
-            aria-label={`${reading()} ${isRedFive(props.tile) ? '取消赤5' : '设为赤5'}`}
-            class={cx(
-              'calc-red-chip calc-target',
-              isRedFive(props.tile)
-                ? 'text-[var(--danger)]'
-                : 'text-[var(--text-muted)]',
-            )}
-            data-red-chip=""
-            disabled={props.disabled}
-            onClick={() => {
-              onToggleRed()();
-            }}
-            type="button"
-          >
-            {isRedFive(props.tile) ? '普' : '赤'}
-          </button>
-        )}
+    <button
+      aria-label={tileName(props.tile, props.locale)}
+      aria-pressed={props.selected}
+      class={cx('calc-tray-tile', props.selected && 'calc-tray-tile--selected')}
+      disabled={props.disabled}
+      onClick={() => {
+        props.onTap(props.index);
+      }}
+      onPointerDown={() => {
+        props.onDragStart(props.index);
+      }}
+      onPointerEnter={() => {
+        props.onDragOver(props.index);
+      }}
+      onPointerUp={() => {
+        props.onDragEnd();
+      }}
+      type="button"
+    >
+      <TileView size="sm" tile={props.tile} />
+      <Show when={props.selected}>
+        <span class="calc-sr">{t().handSelection(1)}</span>
       </Show>
-    </div>
+    </button>
   );
 }
 
-function PlaceholderTile(): JSX.Element {
-  return (
-    <span
-      aria-hidden="true"
-      class="h-[var(--tile-h-sm)] w-[var(--tile-w-sm)] shrink-0 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] opacity-70"
-    />
-  );
+function toggle(current: readonly number[], index: number): number[] {
+  return current.includes(index)
+    ? current.filter(entry => entry !== index)
+    : [...current, index];
 }
 
 export default HandArea;

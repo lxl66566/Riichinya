@@ -289,7 +289,7 @@ describe('hand labels', () => {
         winMethod: 'ron',
         winnerSeat: 1,
       }),
-    ).toBe('東1局 ロン 30符3翻');
+    ).toBe('東1局 荣和 30符3翻');
   });
 
   it('builds a dealer tsumo label with honba', () => {
@@ -302,7 +302,7 @@ describe('hand labels', () => {
         winMethod: 'tsumo',
         winnerSeat: 2,
       }),
-    ).toBe('親ツモ 40符4翻 2本場');
+    ).toBe('亲家自摸 40符4翻 2本場');
   });
 
   it('omits fu/han for direct payment entries', () => {
@@ -314,7 +314,7 @@ describe('hand labels', () => {
         winMethod: 'ron',
         winnerSeat: 1,
       }),
-    ).toBe('南2局 ロン');
+    ).toBe('南2局 荣和');
   });
 });
 

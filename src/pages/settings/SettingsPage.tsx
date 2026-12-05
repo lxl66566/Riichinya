@@ -1,13 +1,15 @@
 import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 
-import { APP_TITLE, routeHash, routeItem } from '../../app/router';
+import { routeHash } from '../../app/router';
 import Badge, { type BadgeTone } from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Dialog from '../../components/ui/Dialog';
+import LanguageSwitch from '../../components/ui/LanguageSwitch';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
 import type { RuleKind } from '../../core/types';
+import { useMessages } from '../../i18n/use-messages';
 import { type DataSnapshot, exportAll } from '../../store/data-transfer';
 import { getSessionsStore } from '../../store/sessions';
 import { defaultSettings, getSettingsStore } from '../../store/settings';
@@ -34,6 +36,7 @@ function ruleLabel(rule: RuleKind): string {
 function SettingsPage(): JSX.Element {
   const settingsStore = getSettingsStore();
   const sessionsStore = getSessionsStore();
+  const t = useMessages();
 
   const [status, setStatus] = createSignal<TransferStatus>();
   const [importOpen, setImportOpen] = createSignal(false);
@@ -139,7 +142,15 @@ function SettingsPage(): JSX.Element {
 
   return (
     <div class="settings-page">
-      <h1 class="settings-title">设置</h1>
+      <h1 class="settings-title">{t().nav('settings')}</h1>
+
+      <section class="settings-section">
+        <h2 class="settings-section-title">{t().localeSwitchLabel}</h2>
+        <LanguageSwitch />
+        <p class="settings-text">
+          选择界面语言。役种、符与点数表的术语会跟随所选语言。
+        </p>
+      </section>
 
       <section class="settings-section">
         <h2 class="settings-section-title">默认规则</h2>
@@ -197,15 +208,15 @@ function SettingsPage(): JSX.Element {
       <section class="settings-section">
         <h2 class="settings-section-title">关于</h2>
         <p class="settings-text">
-          {APP_TITLE}
+          {t().appTitle}
           是一款立直麻将算点与对局记分工具，采用雀魂段位戦标准计分，支持四麻与三麻，不含古役。完全在本地运行，没有后端，所有数据只保存在此浏览器中。
         </p>
         <div class="settings-actions">
           <a class="settings-link" href={routeHash('reference')}>
-            {routeItem('reference').label}
+            {t().nav('reference')}
           </a>
           <a class="settings-link" href={routeHash('calculator')}>
-            {routeItem('calculator').label}
+            {t().nav('calculator')}
           </a>
         </div>
       </section>

@@ -15,17 +15,20 @@ import Dialog from '../../../components/ui/Dialog';
 import type {
   Direction,
   HandInput,
-  ScoreInterpretation,
   RuleKind,
+  ScoreInterpretation,
 } from '../../../core/types';
+import { messagesFor } from '../../../i18n/messages';
+import { seatLabel } from '../../../i18n/terms';
+import { useMessages } from '../../../i18n/use-messages';
 import {
   getSessionsStore,
   RIICHI_STICK_VALUE,
   type Session,
   sessionPot,
 } from '../../../store/sessions';
+import { getSettingsStore } from '../../../store/settings';
 import { formatPoints, signedPoints } from '../../game/deltas';
-import { SEAT_LABELS } from '../input/hand';
 import {
   applyBlockReason,
   handRecordLabel,
@@ -49,9 +52,12 @@ interface Feedback {
 
 function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const store = getSessionsStore();
+  const settings = getSettingsStore();
+  const t = useMessages();
   const sessions = store.value;
+  const locale = (): 'ja' | 'zh' => settings.value().locale;
   const [sessionId, setSessionId] = createSignal(
-    untrack(() => defaultSessionId(sessions(), props.hand.rule)),
+    untrack(() => defaultSessionId(sessions(), props.hand.rule, locale())),
   );
   const [winnerSeat, setWinnerSeat] = createSignal<Direction>(
     untrack(() => props.hand.seatWind),
@@ -72,8 +78,8 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const blockReason = createMemo(() => {
     const session = selected();
     return session === undefined
-      ? '请选择对局。'
-      : applyBlockReason(props.hand, session, winnerSeat());
+      ? t().applyBlockSelectSession
+      : applyBlockReason(props.hand, session, winnerSeat(), locale());
   });
   const preview = createMemo(() => {
     const session = selected();
@@ -145,7 +151,10 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
         potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
       });
       setRecorded(true);
-      setFeedback({ text: `已记入「${session.name}」。`, tone: 'success' });
+      setFeedback({
+        text: t().applyRecorded(session.name),
+        tone: 'success',
+      });
     } catch (caught) {
       setFeedback({
         text: caught instanceof Error ? caught.message : String(caught),
@@ -159,30 +168,30 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       actions={
         <>
           <Button onClick={props.onClose} variant="ghost">
-            {recorded() ? '关闭' : '取消'}
+            {recorded() ? t().close : t().cancel}
           </Button>
           <Button disabled={!canSubmit()} onClick={submit}>
-            记入牌局
+            {t().applyTitle}
           </Button>
         </>
       }
       onClose={props.onClose}
       open
-      title="记入牌局"
+      title={t().applyTitle}
     >
       <div class="calc-apply">
         <Show
           fallback={
             <p class="calc-apply-empty">
-              还没有对局。先到
-              <a href={routeHash('game')}>对局记分</a>
-              新建一桌。
+              {t().applyNoSessionsBefore}
+              <a href={routeHash('game')}>{t().applyNoSessionsLink}</a>
+              {t().applyNoSessionsAfter}
             </p>
           }
           when={sessions().length > 0}
         >
           <label class="calc-field">
-            <span class="calc-field-label">对局</span>
+            <span class="calc-field-label">{t().applySessionField}</span>
             <select
               class="calc-select"
               onChange={event => {
@@ -190,11 +199,11 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
               }}
               value={sessionId()}
             >
-              <option value="">选择对局</option>
+              <option value="">{t().applySelectSession}</option>
               <For each={sessions()}>
                 {session => (
                   <option value={session.id}>
-                    {sessionOptionText(session, props.hand.rule)}
+                    {sessionOptionText(session, props.hand.rule, locale())}
                   </option>
                 )}
               </For>
@@ -202,7 +211,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           </label>
 
           <label class="calc-field">
-            <span class="calc-field-label">和了者</span>
+            <span class="calc-field-label">{t().applyWinnerField}</span>
             <select
               class="calc-select"
               disabled={selected() === undefined}
@@ -219,7 +228,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
               <For each={seats()}>
                 {item => (
                   <option value={item.seat}>
-                    {SEAT_LABELS[item.seat]} {item.player.name}
+                    {seatLabel(item.seat, locale())} {item.player.name}
                   </option>
                 )}
               </For>
@@ -228,12 +237,15 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
           <p class="calc-apply-line">
             <Show
-              fallback={'自摸，没有放铳者。'}
+              fallback={t().applyNoDiscarder}
               when={props.hand.winMethod === 'ron'}
             >
-              <Show fallback={'放铳者不在该对局中。'} when={discarder()}>
+              <Show fallback={t().applyDiscarderMissing} when={discarder()}>
                 {item =>
-                  `放铳者：${SEAT_LABELS[item().seat]} ${item().player.name}`
+                  t().applyDiscarder(
+                    seatLabel(item().seat, locale()),
+                    item().player.name,
+                  )
                 }
               </Show>
             </Show>
@@ -242,10 +254,12 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           <Show when={pot()}>
             {value => (
               <p class="calc-apply-line">
-                供托 {formatPoints(value().before)}
                 {value().after === value().before
-                  ? ''
-                  : `，记入后 ${formatPoints(value().after)}`}
+                  ? t().applyPot(formatPoints(value().before))
+                  : t().applyPotAfter(
+                      formatPoints(value().before),
+                      formatPoints(value().after),
+                    )}
               </p>
             )}
           </Show>
@@ -259,7 +273,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           </Show>
 
           <Show when={preview().length > 0}>
-            <div aria-label="点数变化预览" class="calc-apply-preview">
+            <div aria-label={t().resultShares} class="calc-apply-preview">
               <For each={preview()}>
                 {item => (
                   <span class="calc-apply-chip">
@@ -294,20 +308,31 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 function defaultSessionId(
   sessions: readonly Session[],
   rule: RuleKind,
+  locale: 'ja' | 'zh',
 ): string {
   return (
     (
       sessions.find(
-        session => sessionBlockReason(session, rule) === undefined,
+        session => sessionBlockReason(session, rule, locale) === undefined,
       ) ?? sessions[0]
     )?.id ?? ''
   );
 }
 
-function sessionOptionText(session: Session, rule: RuleKind): string {
+function playerCount(locale: 'ja' | 'zh', count: number): string {
+  return messagesFor(locale).playerCount(count);
+}
+
+function sessionOptionText(
+  session: Session,
+  rule: RuleKind,
+  locale: 'ja' | 'zh',
+): string {
   const blocked =
-    sessionBlockReason(session, rule) === undefined ? '' : ' · 不可记入';
-  return `${session.name} · ${ruleName(session.rule)} · ${String(session.players.length)}人${blocked}`;
+    sessionBlockReason(session, rule, locale) === undefined
+      ? ''
+      : messagesFor(locale).applyBlockedTag;
+  return `${session.name} · ${ruleName(session.rule, locale)} · ${playerCount(locale, session.players.length)}${blocked}`;
 }
 
 export default ApplyHandDialog;

@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ScoreInterpretation } from '../../../core/types';
-import {
-  doraChips,
-  fixedFuNotes,
-  fuEntryText,
-  WAIT_LABELS,
-  yakuBadge,
-} from './labels';
+import { doraChips, fixedFuNotes, fuEntryText, yakuBadge } from './labels';
 import { limitLabel, limitTone, limitToneClass } from './limit';
 
 function interpretationOf(
@@ -36,36 +30,42 @@ function interpretationOf(
 
 describe('yakuBadge', () => {
   it('shows han for an ordinary yaku', () => {
-    const badge = yakuBadge({ han: 1, name: 'tanyao' });
-
-    expect(badge).toEqual({
+    expect(yakuBadge({ han: 1, name: 'tanyao' }, 'zh')).toEqual({
       han: '1翻',
-      ja: '断幺九',
       multiplier: 0,
-      zh: '断幺九',
+      name: '断幺九',
     });
+    expect(yakuBadge({ han: 1, name: 'tanyao' }, 'ja').name).toBe('断幺九');
   });
 
-  it('replaces the han badge with the yakuman tier', () => {
-    const badge = yakuBadge({
+  it('replaces the han badge with the yakuman tier in the UI language', () => {
+    const hit = {
       han: 26,
       limit: 'double-yakuman',
       name: 'daisuushii',
-    });
+    } as const;
 
-    expect(badge.han).toBe('二倍役满');
-    expect(badge.ja).toBe('大四喜');
-    expect(badge.multiplier).toBe(2);
+    expect(yakuBadge(hit, 'zh')).toEqual({
+      han: '二倍役满',
+      multiplier: 2,
+      name: '大四喜',
+    });
+    expect(yakuBadge(hit, 'ja')).toEqual({
+      han: 'ダブル役満',
+      multiplier: 2,
+      name: '大四喜',
+    });
   });
 });
 
 describe('limit badge', () => {
   it('labels every limit id, including stacked yakuman', () => {
-    expect(limitLabel('mangan')).toBe('满贯');
-    expect(limitLabel('double-yakuman')).toBe('二倍役满');
-    expect(limitLabel('triple-yakuman')).toBe('三倍役满');
-    expect(limitLabel('quadruple-yakuman')).toBe('四倍役满');
-    expect(limitLabel(undefined)).toBeUndefined();
+    expect(limitLabel('mangan', 'zh')).toBe('满贯');
+    expect(limitLabel('mangan', 'ja')).toBe('満貫');
+    expect(limitLabel('double-yakuman', 'zh')).toBe('二倍役满');
+    expect(limitLabel('triple-yakuman', 'ja')).toBe('三倍役満');
+    expect(limitLabel('quadruple-yakuman', 'zh')).toBe('四倍役满');
+    expect(limitLabel(undefined, 'zh')).toBeUndefined();
   });
 
   it('maps each tier threshold to one ramp token', () => {
@@ -90,27 +90,21 @@ describe('limit badge', () => {
   });
 });
 
-describe('wait labels', () => {
-  it('covers every wait type the engine reports', () => {
-    expect(WAIT_LABELS).toEqual({
-      kanchan: '嵌張',
-      'kokushi-single': '国士',
-      'kokushi-wide': '国士',
-      penchan: '辺張',
-      ryanmen: '両面',
-      shanpon: '双碰',
-      tanki: '単騎',
-    });
-  });
-});
-
 describe('doraChips', () => {
   it('keeps all four chips in a fixed order', () => {
-    expect(doraChips({ aka: 1, dora: 2, kita: 3, total: 10, ura: 4 })).toEqual([
+    const dora = { aka: 1, dora: 2, kita: 3, total: 10, ura: 4 };
+
+    expect(doraChips(dora, 'zh')).toEqual([
       { count: 2, key: 'dora', label: '表' },
-      { count: 4, key: 'ura', label: '裏' },
+      { count: 4, key: 'ura', label: '里' },
       { count: 1, key: 'aka', label: '赤' },
-      { count: 3, key: 'kita', label: '抜き北' },
+      { count: 3, key: 'kita', label: '拔北' },
+    ]);
+    expect(doraChips(dora, 'ja').map(chip => chip.label)).toEqual([
+      '表',
+      '裏',
+      '赤',
+      '抜き北',
     ]);
   });
 });
@@ -123,6 +117,7 @@ describe('fu display', () => {
         fuEntries: [{ reason: 'chiitoitsu', value: 25 }],
         rawFu: 25,
       }),
+      'zh',
     );
 
     expect(rows).toEqual([{ label: '七对子', value: '25' }]);
@@ -136,6 +131,7 @@ describe('fu display', () => {
         yaku: [{ han: 2, name: 'chiitoitsu' }],
       }),
       'ron',
+      'zh',
     );
     const pinfuTsumo = fixedFuNotes(
       interpretationOf({
@@ -144,18 +140,20 @@ describe('fu display', () => {
         yaku: [{ han: 1, name: 'pinfu' }],
       }),
       'tsumo',
+      'ja',
     );
 
-    expect(chiitoi).toEqual(['七対子固定 25 符，不进位']);
-    expect(pinfuTsumo).toEqual(['平和自摸固定 20 符']);
+    expect(chiitoi).toEqual(['七对子固定 25 符，不进位']);
+    expect(pinfuTsumo).toEqual(['平和ツモは 20 符固定']);
   });
 
   it('explains an open all-run hand rounded to 30 fu', () => {
     const notes = fixedFuNotes(
       interpretationOf({ fu: 30, rawFu: 20, yaku: [] }),
       'ron',
+      'zh',
     );
 
-    expect(notes).toEqual(['食い平和形固定 30 符']);
+    expect(notes).toEqual(['副露平和形固定 30 符']);
   });
 });

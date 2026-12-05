@@ -4,20 +4,16 @@ export type RouteId = 'calculator' | 'game' | 'reference' | 'settings';
 
 export interface RouteItem {
   id: RouteId;
-  label: string;
 }
-
-/** Product name, shared by `index.html`, the shell heading and `document.title`. */
-export const APP_TITLE = '麻将算点器';
 
 /** Entry route; the bare hash and unknown hashes resolve here. */
 export const DEFAULT_ROUTE: RouteId = 'calculator';
 
 const ROUTE_ITEMS: Record<RouteId, RouteItem> = {
-  calculator: { id: 'calculator', label: '点数计算' },
-  game: { id: 'game', label: '对局记分' },
-  reference: { id: 'reference', label: '役种与点数表' },
-  settings: { id: 'settings', label: '设置' },
+  calculator: { id: 'calculator' },
+  game: { id: 'game' },
+  reference: { id: 'reference' },
+  settings: { id: 'settings' },
 };
 
 /** Navigation order. */

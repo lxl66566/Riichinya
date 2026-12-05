@@ -76,7 +76,7 @@ test('game records a hand with the card layout', async ({ page }) => {
 
   // The card layout carries the same one-tap 立直 action as the table.
   await standingsCard(page, '玩家乙')
-    .getByRole('button', { name: '立直' })
+    .getByRole('button', { exact: true, name: '立直' })
     .click();
   await expect(page.getByText('供托 1')).toBeVisible();
   // 玩家乙 had discarded into the hand above, so the stick lands on 18,200.
@@ -103,13 +103,13 @@ test('calculator scores a hand at 360px', async ({ page }) => {
   await page.keyboard.type('123p567p234s789m11z');
   await page
     .getByRole('region', { name: '和了状况' })
-    .getByRole('group', { name: '自風' })
+    .getByRole('group', { name: '自风' })
     .getByRole('button', { name: '南' })
     .click();
   await page
     .getByRole('region', { name: '和了状况' })
     .getByRole('group', { name: '立直' })
-    .getByRole('button', { name: '立直' })
+    .getByRole('button', { exact: true, name: '立直' })
     .click();
 
   const result = page.getByRole('region', { name: '计算结果' });
@@ -119,7 +119,7 @@ test('calculator scores a hand at 360px', async ({ page }) => {
   );
 
   // The fu table is the widest block in the result card.
-  await result.getByText('符内訳').click();
+  await result.getByText('符明细').click();
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);
 });

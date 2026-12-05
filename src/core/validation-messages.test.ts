@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { formatValidationIssue, localizeEngineError } from '../i18n/validation';
+import { VALIDATION_MESSAGES_JA } from '../i18n/validation-ja';
 import {
   createValidationIssue,
-  formatValidationIssue,
-  localizeEngineError,
   VALIDATION_MESSAGES,
   VALIDATION_MESSAGES_EN,
   type ValidationCode,
@@ -87,22 +87,27 @@ const SAMPLE_PARAMS: ValidationParams = {
 };
 
 describe('validation message catalog', () => {
-  it('covers every code in both catalogs', () => {
+  it('covers every code in the English and Chinese catalogs', () => {
     expect(Object.keys(VALIDATION_MESSAGES).toSorted()).toEqual(
       CODES.toSorted(),
     );
     expect(Object.keys(VALIDATION_MESSAGES_EN).toSorted()).toEqual(
       CODES.toSorted(),
     );
+    expect(Object.keys(VALIDATION_MESSAGES_JA).toSorted()).toEqual(
+      CODES.toSorted(),
+    );
   });
 
-  it('renders a Chinese message for every code', () => {
+  it('renders a localized message for every code', () => {
     for (const code of CODES) {
       const issue = createValidationIssue(code, SAMPLE_PARAMS);
-      const chinese = formatValidationIssue(issue);
-      expect(chinese).not.toBe('');
-      expect(chinese).not.toContain('undefined');
-      expect(chinese).not.toBe(issue.message);
+      for (const locale of ['zh', 'ja'] as const) {
+        const text = formatValidationIssue(issue, locale);
+        expect(text).not.toBe('');
+        expect(text).not.toContain('undefined');
+        expect(text).not.toBe(issue.message);
+      }
     }
   });
 
@@ -122,20 +127,28 @@ describe('localizeEngineError', () => {
     expect(
       localizeEngineError(
         'Hand has no yaku, so it is not a winning hand. Dora alone cannot win.',
+        'zh',
       ),
     ).toBe('手牌没有役，不算和了');
     expect(
       localizeEngineError(
+        'Hand has no yaku, so it is not a winning hand. Dora alone cannot win.',
+        'ja',
+      ),
+    ).toBe('役がないため和了になりません');
+    expect(
+      localizeEngineError(
         'Tiles do not form a winning hand: no valid grouping completes with the winning tile.',
+        'zh',
       ),
     ).toBe('手牌不成和了形，检查张数与组合');
-    expect(localizeEngineError('Number of tiles is incorrect. Found 13.')).toBe(
-      '手牌不成和了形，检查张数与组合',
-    );
+    expect(
+      localizeEngineError('Number of tiles is incorrect. Found 13.', 'ja'),
+    ).toBe('和了形になっていません。枚数と組み合わせを確認してください');
   });
 
   it('leaves an unknown engine message as it is', () => {
-    expect(localizeEngineError('Unexpected engine failure')).toBe(
+    expect(localizeEngineError('Unexpected engine failure', 'zh')).toBe(
       'Unexpected engine failure',
     );
   });

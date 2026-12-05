@@ -4,30 +4,32 @@ import type { Tile } from '../../../core/types';
 import { defaultRuleOptions } from '../input-state';
 import {
   type HandState,
-  addMeld,
   akaDoraCount,
   appendTile,
   appendTiles,
   applySituationPatch,
-  buildMeld,
   canAddTile,
-  canBuildMeld,
   canAddMeld,
   canSetIndicator,
   canToggleRedFive,
+  canToggleRedSelection,
   clearHandInput,
   createHandState,
   handTileCount,
   isHandComplete,
   isTileLegal,
   isWinningTileSet,
+  makeMeld,
   markWinningTile,
+  meldFromTiles,
   remainingTiles,
+  removeClosedTiles,
   removeLastTile,
   removeTile,
   situationOptionStates,
   switchRule,
   toggleRedFive,
+  toggleRedSelection,
 } from './hand';
 import { validateHandInput } from './validate';
 
@@ -78,12 +80,15 @@ describe('appendTile', () => {
     expect(remainingTiles(input)).toBe(14);
   });
 
-  it('adjusts the winning tile once the hand is full', () => {
+  it('keeps a kan hand enterable and moves the old winning tile back', () => {
     const input = appendTile(hand(COMPLETE), '9s');
 
     expect(isWinningTileSet(input)).toBe(true);
     expect(input.winningTile).toBe('9s');
-    expect(handTileCount(input)).toBe(14);
+    // The previous winning tile joins the concealed hand instead of being lost.
+    expect(input.closedTiles).toHaveLength(14);
+    expect(input.closedTiles).toContain('3p');
+    expect(handTileCount(input)).toBe(15);
   });
 
   it('rejects a fifth copy, counting dora indicators as physical copies', () => {
@@ -169,62 +174,94 @@ describe('remove and mark', () => {
 });
 
 describe('melds', () => {
-  it('builds chi as the picked lowest tile plus the next two ranks', () => {
-    const input = applySituationPatch(createHandState('yonma', RULES), {
-      seatWind: 'south',
-    });
-    const chi = buildMeld(input, 'chi', '3m');
+  it('builds chi from three consecutive picked tiles', () => {
+    const input = hand(['3m', '4m', '5m', '1p']);
 
-    expect(chi).toEqual({
+    expect(meldFromTiles(input, 'chi', [0, 1, 2])).toEqual({
       calledIndex: 0,
-      from: 'east',
+      from: 'north',
       kind: 'chi',
       tiles: ['3m', '4m', '5m'],
     });
-    expect(canBuildMeld(input, 'chi', '8m')).toBe(false);
-    expect(canBuildMeld(input, 'chi', '1z')).toBe(false);
-    expect(canBuildMeld(createHandState('yonma', RULES), 'chi', '3p')).toBe(
-      true,
-    );
+    // Gaps, duplicated picks and honours are not a run.
+    expect(meldFromTiles(input, 'chi', [0, 1, 3])).toBeUndefined();
+    expect(meldFromTiles(input, 'chi', [0, 0, 1])).toBeUndefined();
+    expect(
+      meldFromTiles(hand(['1z', '2z', '3z']), 'chi', [0, 1, 2]),
+    ).toBeUndefined();
+  });
+
+  it('moves the picked tiles out of the concealed hand', () => {
+    const input = hand(['3m', '4m', '5m', '1p']);
+    const made = makeMeld(input, 'chi', [0, 1, 2]);
+
+    expect(made.closedTiles).toEqual(['1p']);
+    expect(made.melds).toHaveLength(1);
+    // The pick is part of the hand until the meld is built.
+    expect(makeMeld(input, 'chi', [0, 1, 3])).toBe(input);
   });
 
   it('rejects chi outright in sanma', () => {
-    const sanma = createHandState('sanma', RULES);
-    expect(buildMeld(sanma, 'chi', '3p')).toBeUndefined();
-    expect(canBuildMeld(sanma, 'chi', '3p')).toBe(false);
+    const sanma = hand(['3p', '4p', '5p', '1p'], 'sanma');
+
+    expect(meldFromTiles(sanma, 'chi', [0, 1, 2])).toBeUndefined();
     expect(canAddMeld(sanma, 'chi')).toEqual({
       disabled: true,
-      hint: '三麻没有吃',
+      hint: 'sanma-no-chi',
     });
     expect(canAddMeld(sanma, 'pon').disabled).toBe(false);
-    expect(buildMeld(sanma, 'pon', '3p')?.kind).toBe('pon');
+    expect(meldFromTiles(sanma, 'pon', [0, 1, 2])).toBeUndefined();
   });
 
-  it('builds pon and both kan shapes with the right tile counts', () => {
-    const input = createHandState('yonma', RULES);
-    expect(buildMeld(input, 'pon', '7p')?.tiles).toEqual(['7p', '7p', '7p']);
-    expect(buildMeld(input, 'daiminkan', '7p')?.tiles).toHaveLength(4);
-    expect(buildMeld(input, 'shouminkan', '7p')?.tiles).toHaveLength(4);
-    expect(buildMeld(input, 'ankan', '7p')).toEqual({
+  it('builds pon and the kan shapes from identical picks', () => {
+    const input = hand(['1p', '7p', '7p', '7p', '7p']);
+
+    expect(meldFromTiles(input, 'pon', [1, 2, 3])?.tiles).toEqual([
+      '7p',
+      '7p',
+      '7p',
+    ]);
+    expect(meldFromTiles(input, 'daiminkan', [1, 2, 3, 4])?.tiles).toHaveLength(
+      4,
+    );
+    expect(
+      meldFromTiles(input, 'shouminkan', [1, 2, 3, 4])?.tiles,
+    ).toHaveLength(4);
+    expect(meldFromTiles(input, 'ankan', [1, 2, 3, 4])).toEqual({
       kind: 'ankan',
       tiles: ['7p', '7p', '7p', '7p'],
     });
-    expect(buildMeld(input, 'pon', '0p')).toBeUndefined();
+    expect(meldFromTiles(input, 'pon', [0, 1, 2])).toBeUndefined();
+    // The picked size decides which kind can be built.
+    expect(meldFromTiles(input, 'pon', [1, 2, 3, 4])).toBeUndefined();
   });
 
-  it('caps the meld count and keeps the hand within its capacity', () => {
-    let input = createHandState('yonma', RULES);
-    for (const tile of ['1p', '2p', '3p', '4p'] as const) {
-      const meld = buildMeld(input, 'pon', tile);
-      expect(meld).toBeDefined();
-      input = addMeld(input, meld!);
+  it('caps the meld count', () => {
+    const input = hand([
+      '1p',
+      '1p',
+      '1p',
+      '2p',
+      '2p',
+      '2p',
+      '3p',
+      '3p',
+      '3p',
+      '4p',
+      '4p',
+      '4p',
+      '5p',
+      '5p',
+      '5p',
+    ]);
+    let current = input;
+    for (let built = 0; built < 4; built += 1) {
+      current = makeMeld(current, 'pon', [0, 1, 2]);
     }
-    expect(input.melds).toHaveLength(4);
-    expect(buildMeld(input, 'pon', '5p')).toBeUndefined();
-    expect(buildMeld(hand(COMPLETE), 'pon', '9s')).toBeUndefined();
+    expect(current.melds).toHaveLength(4);
+    expect(meldFromTiles(current, 'pon', [0, 1, 2])).toBeUndefined();
   });
 });
-
 describe('situation consistency', () => {
   it('forces tsumo and honba 0 for tenhou/chiihou', () => {
     const tenhou = applySituationPatch(createHandState('yonma', RULES), {
@@ -269,9 +306,9 @@ describe('situation consistency', () => {
       ippatsu: true,
       riichiMode: 'none',
     });
-    expect(validateHandInput(ippatsuOnly).map(issue => issue.code)).toContain(
-      'ippatsu-needs-riichi',
-    );
+    expect(
+      validateHandInput(ippatsuOnly, 'zh').map(issue => issue.code),
+    ).toContain('ippatsu-needs-riichi');
   });
 
   it('disables options that cannot combine with the current flags', () => {
@@ -310,23 +347,23 @@ describe('situation consistency', () => {
 
 describe('validateHandInput', () => {
   it('accepts a complete closed hand with a ron caller', () => {
-    expect(validateHandInput(hand(COMPLETE))).toEqual([]);
+    expect(validateHandInput(hand(COMPLETE), 'zh')).toEqual([]);
   });
 
   it('reports missing tiles, wrong callers and illegal flags', () => {
-    const issues = validateHandInput(hand(['1m', '2m']));
+    const issues = validateHandInput(hand(['1m', '2m']), 'zh');
     expect(issues.some(issue => issue.level === 'error')).toBe(true);
     // The UI renders `message`, so it has to be the Chinese catalog text.
     expect(issues[0]?.message).toBe('和了需要 14 张牌，当前 3 张，副露 0 组');
 
     const noCaller = { ...hand(COMPLETE), from: undefined };
-    expect(validateHandInput(noCaller).map(issue => issue.code)).toContain(
-      'ron-needs-discarder',
-    );
+    expect(
+      validateHandInput(noCaller, 'zh').map(issue => issue.code),
+    ).toContain('ron-needs-discarder');
 
     const tsumoWithCaller = { ...hand(COMPLETE), winMethod: 'tsumo' as const };
     expect(
-      validateHandInput(tsumoWithCaller).map(issue => issue.code),
+      validateHandInput(tsumoWithCaller, 'zh').map(issue => issue.code),
     ).toContain('tsumo-has-discarder');
 
     const bothFlags = {
@@ -335,7 +372,7 @@ describe('validateHandInput', () => {
       houtei: true,
       rinshan: true,
     };
-    expect(validateHandInput(bothFlags).length).toBeGreaterThan(0);
+    expect(validateHandInput(bothFlags, 'zh').length).toBeGreaterThan(0);
   });
 
   it('rejects illegal solidified chi callers', () => {
@@ -352,10 +389,14 @@ describe('validateHandInput', () => {
       '1p',
       '2p',
     ]);
-    const meld = buildMeld(input, 'chi', '3m');
+    const made = makeMeld(input, 'chi', [0, 1, 2]);
+    const meld = made.melds[0];
     expect(meld).toBeDefined();
-    const illegal = addMeld(input, { ...meld!, from: 'south' });
-    expect(validateHandInput(illegal).map(issue => issue.code)).toContain(
+    const illegal: HandState = {
+      ...made,
+      melds: meld === undefined ? [] : [{ ...meld, from: 'south' }],
+    };
+    expect(validateHandInput(illegal, 'zh').map(issue => issue.code)).toContain(
       'chi-wrong-caller',
     );
   });
@@ -365,5 +406,29 @@ describe('validateHandInput', () => {
     expect(canSetIndicator(input, 'dora', 0, '9p')).toBe(true);
     expect(canSetIndicator(input, 'ura', 5, '9p')).toBe(false);
     expect(clearHandInput(input).closedTiles).toHaveLength(0);
+  });
+});
+
+describe('tile selection', () => {
+  it('drops the picked concealed tiles', () => {
+    const input = hand(['1m', '2m', '3m', '4m']);
+
+    expect(removeClosedTiles(input, [1, 3]).closedTiles).toEqual(['1m', '3m']);
+    expect(removeClosedTiles(input, []).closedTiles).toEqual(input.closedTiles);
+  });
+
+  it('turns the picked fives red and back', () => {
+    const input = hand(['5p', '5p', '1p']);
+
+    expect(canToggleRedSelection(input, [1, 2])).toBe(true);
+    expect(canToggleRedSelection(input, [0])).toBe(false);
+
+    // One red five exists per suit, so only the first pick flips.
+    const red = toggleRedSelection(input, [1, 2]);
+    expect(akaDoraCount(red)).toBe(1);
+
+    const plain = toggleRedSelection(red, [1, 2]);
+    expect(akaDoraCount(plain)).toBe(0);
+    expect(plain.closedTiles).toEqual(input.closedTiles);
   });
 });

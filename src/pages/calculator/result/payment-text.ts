@@ -9,6 +9,8 @@ import type {
   RuleKind,
   WinMethod,
 } from '../../../core/types';
+import type { Locale } from '../../../i18n/locale';
+import { messagesFor } from '../../../i18n/messages';
 
 export interface PaymentShare {
   /** Per-player amount including honba. */
@@ -20,7 +22,7 @@ export interface PaymentShare {
 export type PaymentShareKind = 'dealer' | 'discarder' | 'each' | 'nonDealer';
 
 export interface PaymentText {
-  /** `8000`, `4000-2000` (親-子) or `4000オール`. */
+  /** `8000`, `4000-2000` (親-子) or `4000オール` in Japanese. */
   amount: string;
   /** `本場2 +600` when honba is paid. */
   honba?: string;
@@ -32,6 +34,7 @@ export interface PaymentText {
 
 export interface PaymentTextInput {
   honba: number;
+  locale: Locale;
   payment: Payment;
   riichiSticks: number;
   rule: RuleKind;
@@ -40,12 +43,13 @@ export interface PaymentTextInput {
 }
 
 export function paymentText(input: PaymentTextInput): PaymentText {
+  const t = messagesFor(input.locale);
   const winnerIsDealer = input.seatWind === 'east';
   const payerCount = input.rule === 'sanma' ? 2 : 3;
   const shared = {
     sticks:
       input.riichiSticks > 0
-        ? `供托${String(input.riichiSticks)} +${String(input.payment.riichiStickBonus)}`
+        ? t.paymentSticks(input.riichiSticks, input.payment.riichiStickBonus)
         : undefined,
     totalReceipt: input.payment.totalReceipt,
   };
@@ -57,7 +61,7 @@ export function paymentText(input: PaymentTextInput): PaymentText {
     return {
       ...shared,
       amount: String(baseRon),
-      honba: honbaText(input.honba, honba),
+      honba: honbaText(input.honba, honba, t.paymentHonba),
       shares: [
         {
           amount: input.payment.ron?.amount ?? input.payment.fromPlayers,
@@ -79,9 +83,9 @@ export function paymentText(input: PaymentTextInput): PaymentText {
   return {
     ...shared,
     amount: winnerIsDealer
-      ? `${String(baseDealer)}オール`
+      ? t.paymentAll(String(baseDealer))
       : `${String(baseDealer)}-${String(baseChild)}`,
-    honba: honbaText(input.honba, honba * payerCount),
+    honba: honbaText(input.honba, honba * payerCount, t.paymentHonba),
     shares: winnerIsDealer
       ? [
           {
@@ -101,8 +105,10 @@ export function paymentText(input: PaymentTextInput): PaymentText {
   };
 }
 
-function honbaText(honba: number, total: number): string | undefined {
-  return honba > 0 && total > 0
-    ? `本場${String(honba)} +${String(total)}`
-    : undefined;
+function honbaText(
+  honba: number,
+  total: number,
+  format: (honba: number, bonus: number) => string,
+): string | undefined {
+  return honba > 0 && total > 0 ? format(honba, total) : undefined;
 }

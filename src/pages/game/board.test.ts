@@ -21,7 +21,7 @@ function seatEntry(session: Session, deltas: readonly number[]): SessionEntry {
     deltas: byPlayer,
     id: 'entry-hand',
     kind: 'hand',
-    label: '東1局 ロン',
+    label: '東1局 荣和',
     potDelta: 0,
   };
 }

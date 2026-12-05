@@ -5,7 +5,9 @@ import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
 import type { HandInput, ScoreResult } from '../../../core/types';
-import { localizeEngineError } from '../../../core/validation-messages';
+import { useMessages } from '../../../i18n/use-messages';
+import { localizeEngineError } from '../../../i18n/validation';
+import { getSettingsStore } from '../../../store/settings';
 import ApplyHandDialog from '../apply/ApplyHandDialog';
 import type { HandIssue } from '../input/validate';
 import { createAnnouncedText } from '../live-text';
@@ -27,6 +29,7 @@ interface CopyStatus {
 }
 
 interface ProblemListProps {
+  ariaLabel: string;
   problems: readonly string[];
 }
 
@@ -42,7 +45,7 @@ function ProblemList(props: ProblemListProps): JSX.Element {
       <div class="calc-sr" role="alert">
         {announced()}
       </div>
-      <ul aria-label="计算问题" class="calc-problems">
+      <ul aria-label={props.ariaLabel} class="calc-problems">
         <For each={props.problems}>{problem => <li>{problem}</li>}</For>
       </ul>
     </>
@@ -50,9 +53,12 @@ function ProblemList(props: ProblemListProps): JSX.Element {
 }
 
 function ResultPanel(props: ResultPanelProps): JSX.Element {
+  const settings = getSettingsStore();
+  const t = useMessages();
   const [selected, setSelected] = createSignal(0);
   const [copyStatus, setCopyStatus] = createSignal<CopyStatus>();
   const [applyOpen, setApplyOpen] = createSignal(false);
+  const locale = (): 'ja' | 'zh' => settings.value().locale;
 
   const interpretations = (): ScoreResult['interpretations'] =>
     props.result.interpretations;
@@ -70,7 +76,9 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
     const engine =
       reported.length > 0
         ? []
-        : props.result.errors.map(error => localizeEngineError(error));
+        : props.result.errors.map(error =>
+            localizeEngineError(error, locale()),
+          );
     return [...new Set([...reported, ...engine])].slice(0, 6);
   });
   const warnings = createMemo(() =>
@@ -86,27 +94,34 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
     }
     try {
       await navigator.clipboard.writeText(
-        copyText({ hand: props.hand, interpretation }),
+        copyText({
+          hand: props.hand,
+          interpretation,
+          locale: locale(),
+        }),
       );
-      setCopyStatus({ text: '已复制结果', tone: 'success' });
+      setCopyStatus({ text: t().resultCopied, tone: 'success' });
     } catch {
       setCopyStatus({
-        text: '复制失败，请检查浏览器剪贴板权限',
+        text: t().resultCopyFailed,
         tone: 'danger',
       });
     }
   };
 
   return (
-    <section aria-label="计算结果" class="calc-result">
+    <section aria-label={t().resultRegion} class="calc-result">
       <Show
         fallback={
           <div class="calc-card calc-empty">
-            <h2 class="calc-result-title">和了结果</h2>
-            <p class="calc-empty-text">完成 14 张手牌后自动计算。</p>
+            <h2 class="calc-result-title">{t().resultTitle}</h2>
+            <p class="calc-empty-text">{t().resultEmptyHint}</p>
             <div class="calc-empty-status">
               <Show when={problems().length > 0}>
-                <ProblemList problems={problems()} />
+                <ProblemList
+                  ariaLabel={t().problemAria}
+                  problems={problems()}
+                />
               </Show>
             </div>
           </div>
@@ -118,10 +133,13 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
             <Show when={interpretations().length > 1}>
               <div class="calc-interpretations">
                 <span class="calc-section-hint">
-                  高点法: {activeIndex() + 1}/{interpretations().length}
+                  {t().bestReading(activeIndex() + 1, interpretations().length)}
                 </span>
                 <SegmentedControl
-                  label={`高点法: ${String(activeIndex() + 1)}/${String(interpretations().length)}`}
+                  label={t().bestReading(
+                    activeIndex() + 1,
+                    interpretations().length,
+                  )}
                   onChange={value => {
                     setSelected(Number(value));
                   }}
@@ -135,7 +153,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
             </Show>
 
             <div class="calc-card">
-              <h2 class="calc-result-title">和了结果</h2>
+              <h2 class="calc-result-title">{t().resultTitle}</h2>
               <ResultCard hand={props.hand} interpretation={interpretation()} />
               <HandDisplay
                 interpretation={interpretation()}
@@ -155,7 +173,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                   size="sm"
                   variant="ghost"
                 >
-                  复制结果
+                  {t().resultCopy}
                 </Button>
                 <Button
                   onClick={() => {
@@ -163,7 +181,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                   }}
                   size="sm"
                 >
-                  记入牌局
+                  {t().resultApply}
                 </Button>
               </div>
 
@@ -176,7 +194,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
               </Show>
 
               <Show when={warnings().length > 0}>
-                <ul aria-label="提示" class="calc-warnings">
+                <ul aria-label={t().warningAria} class="calc-warnings">
                   <For each={warnings()}>{warning => <li>{warning}</li>}</For>
                 </ul>
               </Show>

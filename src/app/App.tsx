@@ -1,30 +1,37 @@
 import { createEffect, For, type JSX } from 'solid-js';
 
+import LanguageSwitch from '../components/ui/LanguageSwitch';
+import { LOCALE_TAGS } from '../i18n/locale';
+import { useMessages } from '../i18n/use-messages';
 import CalculatorPage from '../pages/calculator/CalculatorPage';
 import GamePage from '../pages/game/GamePage';
 import ReferencePage from '../pages/reference/ReferencePage';
 import SettingsPage from '../pages/settings/SettingsPage';
-import { APP_TITLE, createRoute, ROUTES, routeHash, routeItem } from './router';
+import { getSettingsStore } from '../store/settings';
+import { createRoute, ROUTES, routeHash } from './router';
 
 const NAV_LABEL = '主导航';
 
 function App(): JSX.Element {
   const { route } = createRoute();
+  const settings = getSettingsStore();
+  const t = useMessages();
 
   createEffect(() => {
     // The calculator route is the product entry point and keeps the bare app
     // title; deeper routes prefix their page name for history and bookmarks.
     document.title =
       route() === 'calculator'
-        ? APP_TITLE
-        : `${routeItem(route()).label} · ${APP_TITLE}`;
+        ? t().appTitle
+        : `${t().nav(route())} · ${t().appTitle}`;
+    document.documentElement.lang = LOCALE_TAGS[settings.value().locale];
   });
 
   return (
     <div class="app-shell">
       <header class="app-header">
         <div class="app-header-inner">
-          <h1 class="app-title">{APP_TITLE}</h1>
+          <h1 class="app-title">{t().appTitle}</h1>
           <nav aria-label={NAV_LABEL} class="app-nav">
             <For each={ROUTES}>
               {item => (
@@ -33,11 +40,12 @@ function App(): JSX.Element {
                   class="app-nav-link"
                   href={routeHash(item.id)}
                 >
-                  {item.label}
+                  {t().nav(item.id)}
                 </a>
               )}
             </For>
           </nav>
+          <LanguageSwitch class="ml-auto" />
         </div>
       </header>
 
@@ -66,7 +74,7 @@ function App(): JSX.Element {
               class="app-tabbar-link"
               href={routeHash(item.id)}
             >
-              {item.label}
+              {t().nav(item.id)}
             </a>
           )}
         </For>

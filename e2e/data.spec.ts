@@ -14,7 +14,7 @@ import {
 interface Backup {
   exportedAt: string;
   sessions: { entries: { kind: string; label: string }[]; name: string }[];
-  settings: { rule: string; version: number };
+  settings: { locale: string; rule: string; version: number };
   version: number;
 }
 
@@ -90,7 +90,7 @@ test('export downloads a complete backup file', async ({ page }) => {
 
   // Mirrors EXPORT_VERSION and the settings schema version of the stores.
   expect(backup.version).toBe(1);
-  expect(backup.settings).toEqual({ rule: 'yonma', version: 1 });
+  expect(backup.settings).toEqual({ locale: 'zh', rule: 'yonma', version: 1 });
   expect(backup.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
   expect(backup.sessions.map(session => session.name)).toEqual(['导出台账']);
   const entries = backup.sessions.flatMap(session => session.entries);

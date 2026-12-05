@@ -43,12 +43,12 @@ test('dark scheme repaints the calculator cards', async ({ page }) => {
   await page.keyboard.type('123p567p234s789m11z');
   const situation = page.getByRole('region', { name: '和了状况' });
   await situation
-    .getByRole('group', { name: '自風' })
+    .getByRole('group', { name: '自风' })
     .getByRole('button', { name: '南' })
     .click();
   await situation
     .getByRole('group', { name: '立直' })
-    .getByRole('button', { name: '立直' })
+    .getByRole('button', { exact: true, name: '立直' })
     .click();
   await expect(page.getByRole('region', { name: '计算结果' })).toContainText(
     '1,300',

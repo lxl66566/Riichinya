@@ -2,28 +2,24 @@ import { For, type JSX } from 'solid-js';
 
 import Button from '../../../components/ui/Button';
 import Dialog from '../../../components/ui/Dialog';
+import { useMessages } from '../../../i18n/use-messages';
 
 export interface ShortcutHelpProps {
   onClose: () => void;
   open: boolean;
 }
 
-interface ShortcutRow {
-  description: string;
-  keys: string;
-}
-
-const SHORTCUTS: readonly ShortcutRow[] = [
-  { description: '按序追加牌，如 123m', keys: '1-9 + m/p/s/z' },
-  { description: '追加赤五', keys: '0 + m/p/s' },
-  { description: '删除最后一张牌', keys: 'Backspace' },
-  { description: '清空手牌与副露', keys: 'Delete' },
-  { description: '在牌选择器间移动焦点', keys: '← ↑ → ↓' },
-  { description: '打开/关闭本帮助', keys: '? 或 /' },
-];
-
 /** Keyboard shortcut sheet; only a desktop enhancement. */
 function ShortcutHelp(props: ShortcutHelpProps): JSX.Element {
+  const t = useMessages();
+  const rows = (): readonly { description: string; keys: string }[] => [
+    { description: t().keyboardAppend, keys: '1-9 + m/p/s/z' },
+    { description: t().keyboardRed, keys: '0 + m/p/s' },
+    { description: t().keyboardRemoveLast, keys: 'Backspace' },
+    { description: t().keyboardClear, keys: 'Delete' },
+    { description: t().keyboardFocus, keys: '← ↑ → ↓' },
+    { description: t().keyboardHelp, keys: '? /' },
+  ];
   return (
     <Dialog
       actions={
@@ -32,15 +28,15 @@ function ShortcutHelp(props: ShortcutHelpProps): JSX.Element {
             props.onClose();
           }}
         >
-          关闭
+          {t().close}
         </Button>
       }
       onClose={props.onClose}
       open={props.open}
-      title="键盘快捷键"
+      title={t().keyboardTitle}
     >
       <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-        <For each={SHORTCUTS}>
+        <For each={rows()}>
           {row => (
             <>
               <dt>
@@ -54,7 +50,7 @@ function ShortcutHelp(props: ShortcutHelpProps): JSX.Element {
         </For>
       </dl>
       <p class="m-0 mt-3 text-xs text-[var(--text-muted)]">
-        对话框或输入框获得焦点时不拦截按键；移动端不需要键盘。
+        {t().keyboardFootnote}
       </p>
     </Dialog>
   );

@@ -35,6 +35,7 @@ function textOf(
 ): ReturnType<typeof paymentText> {
   return paymentText({
     honba,
+    locale: 'zh',
     payment,
     riichiSticks: 3,
     rule,
@@ -69,7 +70,7 @@ describe('paymentText', () => {
     );
 
     expect(text.amount).toBe('8000');
-    expect(text.honba).toBe('本場2 +600');
+    expect(text.honba).toBe('本场2 +600');
     expect(text.sticks).toBe('供托3 +3000');
     expect(text.totalReceipt).toBe(11600);
     expect(text.shares).toEqual([
@@ -87,7 +88,7 @@ describe('paymentText', () => {
     );
 
     expect(text.amount).toBe('4000-2000');
-    expect(text.honba).toBe('本場2 +600');
+    expect(text.honba).toBe('本场2 +600');
     expect(text.totalReceipt).toBe(8600);
     expect(text.shares).toEqual([
       { amount: 4200, count: 1, kind: 'dealer' },
@@ -104,7 +105,7 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000オール');
+    expect(text.amount).toBe('4000全');
     expect(text.totalReceipt).toBe(12000);
     expect(text.shares).toEqual([{ amount: 4000, count: 3, kind: 'each' }]);
   });
@@ -119,7 +120,7 @@ describe('paymentText', () => {
     );
 
     expect(text.amount).toBe('4000-2000');
-    expect(text.honba).toBe('本場2 +400');
+    expect(text.honba).toBe('本场2 +400');
     expect(text.totalReceipt).toBe(6400);
     expect(text.shares).toEqual([
       { amount: 4200, count: 1, kind: 'dealer' },
@@ -136,7 +137,7 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000オール');
+    expect(text.amount).toBe('4000全');
     expect(text.totalReceipt).toBe(8000);
     expect(text.shares).toEqual([{ amount: 4000, count: 2, kind: 'each' }]);
   });

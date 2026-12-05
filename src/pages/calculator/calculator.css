@@ -199,23 +199,133 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- hand --- */
-.calc-hand {
+/* --- hand tray --- */
+.calc-tray {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px 10px;
+  gap: 6px;
+  min-height: calc(var(--tile-h-sm) + 12px);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  touch-action: none;
 }
 
-/* Anchor for the red-five chip that floats over a tile corner. */
-.calc-hand-slot {
-  position: relative;
+.calc-tray-empty {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.calc-tray-tile {
   flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.calc-tray-tile--selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  transform: translateY(-2px);
+}
+
+.calc-tray-win {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.calc-win-unset {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding-inline: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Melds sit in the same tray, framed so the group stays readable. */
+.calc-meld {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.calc-meld-kind {
+  padding-inline: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.calc-meld-from {
+  min-height: 32px;
+  max-width: 96px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.calc-meld-from-text {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.calc-meld-remove {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Selection actions replace the tray hint while tiles are picked. */
+.calc-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.calc-selection-count {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calc-selection-hint {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 /*
- * Small chip, wide target: the pseudo-element below enlarges the pointer area
- * to --touch-target without changing the painted box.
+ * Small chip, wide target: this pseudo-element enlarges the pointer area to
+ * --touch-target without changing the painted box.
  */
 .calc-target {
   position: relative;
@@ -231,34 +341,18 @@
   transform: translate(-50%, -50%);
 }
 
-.calc-red-chip {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
+/* --- hand shape of a scored interpretation --- */
+.calc-hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 10px;
 }
 
 .calc-hand-group {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-}
-
-.calc-hand-note {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 11px;
 }
 
 .calc-tile--sideways {

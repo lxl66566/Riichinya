@@ -50,7 +50,7 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
   await expect(page.getByText('4/4 人')).toBeVisible();
   await expectBoardRows(page, freshRows(PLAYERS, '25,000', YONMA_UMA));
 
-  // 玩家甲 wins as 子 by ロン off 玩家丙 with 亲家 玩家乙: 30符3翻 pays 3900.
+  // 玩家甲 wins as 子 by 荣和 off 玩家丙 with 亲家 玩家乙: 30符3翻 pays 3900.
   await page.getByRole('button', { name: '快速和了' }).click();
   const hand = page.getByRole('dialog', { name: '快速和了' });
   await hand
@@ -67,7 +67,7 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
 
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 ロン 30符3翻');
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
   await expect(log.getByRole('listitem')).toContainText('+3,900');
   // 返点差 = 点数 - 返点, 马点 from the 四麻 preset, 预计 = both applied.
   await expectBoardRow(page, '玩家甲', [
@@ -216,7 +216,7 @@ test('declares riichi and settles the pot in a quick hand', async ({
   await expect(riichi).toContainText('-1,000');
   await expect(riichi).toContainText('+1,000');
 
-  // 親ロン 30符3翻 (5800) plus the stick the winner takes back out of the pot.
+  // 親荣和 30符3翻 (5800) plus the stick the winner takes back out of the pot.
   await page.getByRole('button', { name: '快速和了' }).click();
   const hand = page.getByRole('dialog', { name: '快速和了' });
   await fillField(hand.getByLabel('供托（立直棒）'), '1');
@@ -241,7 +241,7 @@ test('declares riichi and settles the pot in a quick hand', async ({
   ]);
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東1局 ロン 30符3翻',
+    '東1局 荣和 30符3翻',
   );
   await expect(log.getByRole('listitem').first()).toContainText('-1,000');
 
