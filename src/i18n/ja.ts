@@ -301,7 +301,7 @@ export const ja: Messages = {
   refWindPairNote: '* 連風牌（場風と自風が同じ）の雀頭は4符です。',
   refYakuClosed: '門前',
   refYakuExample: '手牌例',
-  refYakuMobileHint: '数字は門前/副露の翻数です。— は不可',
+  refYakuMobileHint: '数字は門前/副露の翻数です。0 は無役',
   refYakuOpen: '副露',
   refYakuStacking: '複合',
   remove: '削除',

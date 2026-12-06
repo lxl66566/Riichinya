@@ -27,7 +27,7 @@ function HanBadge(props: { label: string; value: null | number }): JSX.Element {
 }
 
 function hanText(value: null | number): string {
-  return value === null ? '—' : String(value);
+  return String(value ?? 0);
 }
 
 function YakuPanel(props: YakuPanelProps): JSX.Element {
