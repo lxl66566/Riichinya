@@ -235,4 +235,24 @@ test.describe('touch drag', () => {
     await expectNoHorizontalOverflow(page);
     expectNoPageErrors(errors);
   });
+
+  test('calculator appends a run by palette touch drag', async ({ page }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.press('Delete');
+
+    const palette = page.getByRole('region', { name: '牌选择器' });
+    await touchDrag(
+      page,
+      palette.getByRole('button', { exact: true, name: '一万' }),
+      palette.getByRole('button', { exact: true, name: '三万' }),
+    );
+
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    await expect(tray.getByRole('button')).toHaveCount(3);
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
 });

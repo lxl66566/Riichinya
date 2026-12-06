@@ -6,6 +6,7 @@ import { suitName, tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
 import {
+  ALL_TILES,
   HONOR_TILES,
   SUIT_ROWS,
   SUIT_TILES,
@@ -18,17 +19,35 @@ export interface TilePaletteProps {
   bare?: boolean;
   buffer?: string;
   disabled?: boolean;
-  onPick: (tile: TileValue) => void;
+  /** Adds one tile; `origin` is its palette face, e.g. for a fly-in. */
+  onPick: (tile: TileValue, origin: HTMLElement) => void;
   /** Restricts the tiles that can be picked, e.g. dora indicators. */
   pickable?: (tile: TileValue) => boolean;
   rule: RuleKind;
 }
 
+interface PaletteHit {
+  element: HTMLElement;
+  tile: TileValue;
+}
+
 interface PaletteTileProps {
   blocked: boolean;
   label: string;
-  onClick: () => void;
   tile: TileValue;
+}
+
+/** Palette face under a node or pointer, with the tile it carries. */
+function paletteHit(node: EventTarget | null): PaletteHit | undefined {
+  if (!(node instanceof Element)) {
+    return undefined;
+  }
+  const element = node.closest<HTMLElement>('[data-palette-tile]');
+  if (element === null) {
+    return undefined;
+  }
+  const tile = ALL_TILES.find(entry => entry === element.dataset.paletteValue);
+  return tile === undefined ? undefined : { element, tile };
 }
 
 function PaletteTile(props: PaletteTileProps): JSX.Element {
@@ -38,10 +57,8 @@ function PaletteTile(props: PaletteTileProps): JSX.Element {
       aria-label={props.label}
       class="shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0"
       data-palette-tile=""
+      data-palette-value={props.tile}
       disabled={props.blocked}
-      onClick={() => {
-        props.onClick();
-      }}
       type="button"
     >
       <TileView size="sm" tile={props.tile} />
@@ -49,26 +66,84 @@ function PaletteTile(props: PaletteTileProps): JSX.Element {
   );
 }
 
-/** Always-visible palette: three numbered suits plus honors. */
+/**
+ * Always-visible palette: three numbered suits plus honors. A press adds its
+ * face, and dragging adds every face the pointer crosses, so a run costs one
+ * gesture. Faces picked by the current swipe are remembered, as their copies
+ * shrink with every add and re-entering one must not add it twice.
+ */
 function TilePalette(props: TilePaletteProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
+  let swipe: Set<TileValue> | undefined;
+
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const allows = (tile: TileValue): boolean =>
     !props.disabled &&
     isTileLegal(tile, props.rule) &&
     (props.pickable?.(tile) ?? true);
-  const pick = (tile: TileValue): void => {
-    if (allows(tile)) {
-      props.onPick(tile);
+  const pick = (hit: PaletteHit): void => {
+    if (allows(hit.tile)) {
+      props.onPick(hit.tile, hit.element);
     }
+  };
+  /**
+   * Pointer picks add on `pointerdown`; their follow-up click carries a click
+   * count. Keyboard and assistive activation only fires that click.
+   */
+  const activate = (event: MouseEvent): void => {
+    if (event.detail > 0) {
+      return;
+    }
+    const hit = paletteHit(event.target);
+    if (hit !== undefined) {
+      pick(hit);
+    }
+  };
+  const startSwipe = (event: PointerEvent): void => {
+    if (event.button !== 0) {
+      return;
+    }
+    const hit = paletteHit(event.target);
+    if (hit === undefined) {
+      return;
+    }
+    swipe = new Set([hit.tile]);
+    pick(hit);
+  };
+  /** Touch pointers keep implicit capture, so the palette hit-tests instead. */
+  const extendSwipe = (event: PointerEvent): void => {
+    const active = swipe;
+    if (active === undefined) {
+      return;
+    }
+    const hit = paletteHit(
+      document.elementFromPoint(event.clientX, event.clientY),
+    );
+    if (hit === undefined || active.has(hit.tile)) {
+      return;
+    }
+    active.add(hit.tile);
+    pick(hit);
+  };
+  const endSwipe = (): void => {
+    swipe = undefined;
   };
   /** Tiles the current rule never uses are hidden rather than disabled. */
   const suitTiles = (suit: Suit): readonly TileValue[] =>
     SUIT_TILES[suit].filter(tile => isTileLegal(tile, props.rule));
 
   const rows = (): JSX.Element => (
-    <>
+    <div
+      // Vertical pans still scroll the page; only sideways drags pick faces.
+      class="flex [touch-action:pan-y] flex-col gap-1"
+      onClick={activate}
+      onPointerCancel={endSwipe}
+      onPointerDown={startSwipe}
+      onPointerLeave={endSwipe}
+      onPointerMove={extendSwipe}
+      onPointerUp={endSwipe}
+    >
       <For each={SUIT_ROWS}>
         {suit => (
           <div class="flex items-center gap-0.5">
@@ -80,9 +155,6 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
                 <PaletteTile
                   blocked={!allows(tile)}
                   label={tileName(tile, locale())}
-                  onClick={() => {
-                    pick(tile);
-                  }}
                   tile={tile}
                 />
               )}
@@ -100,22 +172,16 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
             <PaletteTile
               blocked={!allows(tile)}
               label={tileName(tile, locale())}
-              onClick={() => {
-                pick(tile);
-              }}
               tile={tile}
             />
           )}
         </For>
       </div>
-    </>
+    </div>
   );
 
   return (
-    <Show
-      fallback={<div class="flex flex-col gap-1">{rows()}</div>}
-      when={!props.bare}
-    >
+    <Show fallback={rows()} when={!props.bare}>
       <section
         aria-label={t().palette}
         class="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-2"

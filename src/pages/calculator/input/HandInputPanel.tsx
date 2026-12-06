@@ -3,7 +3,7 @@ import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import type { HandInput, RuleKind } from '../../../core/types';
+import type { HandInput, RuleKind, Tile } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
 import DoraSection from './DoraSection';
@@ -32,6 +32,7 @@ import {
   type SituationPatch,
 } from './situation';
 import SituationPanel from './SituationPanel';
+import { flyAppendedTile } from './tile-flight';
 import TilePalette from './TilePalette';
 import { useHandShortcuts } from './useHandShortcuts';
 import { validateHandInput, type HandIssue } from './validate';
@@ -114,6 +115,17 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
 
   const patchSituation = (patch: SituationPatch): void => {
     update(input => applySituationPatch(input, patch));
+  };
+
+  /** Adds a palette face and sends its ghost to the tray slot it landed in. */
+  const pickTile = (tile: Tile, origin: HTMLElement): void => {
+    const before = state();
+    const after = appendTile(before, tile);
+    if (after === before) {
+      return;
+    }
+    props.onChange(after);
+    flyAppendedTile({ after, before, origin, tile });
   };
 
   return (
@@ -209,9 +221,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           <TilePalette
             buffer={shortcuts.buffer()}
             disabled={props.disabled}
-            onPick={tile => {
-              update(input => appendTile(input, tile));
-            }}
+            onPick={pickTile}
             rule={props.value.rule}
           />
         </div>

@@ -523,6 +523,37 @@ test('picks a tile range by dragging', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('appends a run by swiping the palette', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  const from = await palette
+    .getByRole('button', { exact: true, name: '一万' })
+    .boundingBox();
+  const to = await palette
+    .getByRole('button', { exact: true, name: '三万' })
+    .boundingBox();
+  if (from === null || to === null) {
+    throw new Error('the palette is not laid out');
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+
+  // One swipe appends every face it crossed, the pressed one included.
+  await expect(tray(page).getByRole('button')).toHaveCount(3);
+  // The ghosts of the picked faces are dropped once they land.
+  await expect(page.locator('.calc-tile--flying')).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
 test('flips a five to red with the corner chip and keeps it', async ({
   page,
 }) => {
