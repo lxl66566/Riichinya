@@ -34,7 +34,6 @@ interface SelectableTileProps {
   index: number;
   locale: 'ja' | 'zh';
   onDragEnd: () => void;
-  onDragOver: (index: number) => void;
   onDragStart: (index: number) => void;
   onTap: (index: number) => void;
   selected: boolean;
@@ -77,6 +76,23 @@ function HandArea(props: HandAreaProps): JSX.Element {
   const endDrag = (): void => {
     setAnchor(undefined);
   };
+  /**
+   * Extends the pick from the pressed tile. Touch pointers keep implicit
+   * capture, so per-tile pointerenter never fires while dragging; the tray
+   * hit-tests the moved pointer instead.
+   */
+  const extendDrag = (event: PointerEvent): void => {
+    const start = anchor();
+    if (start === undefined) {
+      return;
+    }
+    const target = tileIndexAt(event);
+    if (target === undefined) {
+      return;
+    }
+    dragged = target !== start;
+    setSelection(range(start, target));
+  };
 
   return (
     <div class="flex flex-col gap-2">
@@ -89,7 +105,9 @@ function HandArea(props: HandAreaProps): JSX.Element {
         <div
           aria-label={t().hand}
           class="calc-tray"
+          onPointerCancel={endDrag}
           onPointerLeave={endDrag}
+          onPointerMove={extendDrag}
           onPointerUp={endDrag}
           role="group"
         >
@@ -100,14 +118,6 @@ function HandArea(props: HandAreaProps): JSX.Element {
                 index={index()}
                 locale={locale()}
                 onDragEnd={endDrag}
-                onDragOver={target => {
-                  const start = anchor();
-                  if (start === undefined) {
-                    return;
-                  }
-                  dragged = true;
-                  setSelection(range(start, target));
-                }}
                 onDragStart={() => {
                   dragged = false;
                   setAnchor(index());
@@ -223,9 +233,6 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
       onPointerDown={() => {
         props.onDragStart(props.index);
       }}
-      onPointerEnter={() => {
-        props.onDragOver(props.index);
-      }}
       onPointerUp={() => {
         props.onDragEnd();
       }}
@@ -237,6 +244,15 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
       </Show>
     </button>
   );
+}
+
+/** Index of the tray tile under the pointer, ignoring anything else. */
+function tileIndexAt(event: PointerEvent): number | undefined {
+  const hit = document
+    .elementFromPoint(event.clientX, event.clientY)
+    ?.closest<HTMLElement>('[data-tray-index]');
+  const index = hit?.dataset.trayIndex;
+  return index === undefined ? undefined : Number(index);
 }
 
 function toggle(current: readonly number[], index: number): number[] {

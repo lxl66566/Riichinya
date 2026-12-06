@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   createSession,
@@ -20,6 +20,50 @@ async function expectTabBar(page: Page): Promise<void> {
   const tabbar = page.getByRole('navigation', { name: NAV_LABEL });
   await expect(tabbar).toBeVisible();
   await expect(tabbar.getByRole('link')).toHaveCount(4);
+}
+
+/**
+ * Drags across the tray with a real touch pointer. Touch capture retargets
+ * pointerenter, so this is the only way the tap-to-range pick regresses here.
+ */
+async function touchDrag(
+  page: Page,
+  from: Locator,
+  to: Locator,
+): Promise<void> {
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  if (start === null || end === null) {
+    throw new Error('drag ends are not laid out');
+  }
+  const x0 = start.x + start.width / 2;
+  const y0 = start.y + start.height / 2;
+  const x1 = end.x + end.width / 2;
+  const y1 = end.y + end.height / 2;
+  const client = await page.context().newCDPSession(page);
+  await client.send('Input.dispatchTouchEvent', {
+    touchPoints: [{ x: x0, y: y0 }],
+    type: 'touchStart',
+  });
+  const moves = Array.from({ length: 8 }, (_, offset) => {
+    const ratio = (offset + 1) / 8;
+    return { x: x0 + (x1 - x0) * ratio, y: y0 + (y1 - y0) * ratio };
+  });
+  await moves.reduce<Promise<unknown>>(
+    (previous, point) =>
+      previous.then(() =>
+        client.send('Input.dispatchTouchEvent', {
+          touchPoints: [point],
+          type: 'touchMove',
+        }),
+      ),
+    Promise.resolve(),
+  );
+  await client.send('Input.dispatchTouchEvent', {
+    touchPoints: [],
+    type: 'touchEnd',
+  });
+  await client.detach();
 }
 
 test('reference keeps its panels reachable at 360px', async ({ page }) => {
@@ -164,4 +208,31 @@ test('calculator scores a hand at 360px', async ({ page }) => {
   await expect(result.getByRole('table')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);
+});
+
+test.describe('touch drag', () => {
+  test.use({ hasTouch: true });
+
+  test('calculator picks a tile range by touch drag', async ({ page }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.type('123p');
+
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    await touchDrag(
+      page,
+      tray.getByRole('button', { name: '一筒' }),
+      tray.getByRole('button', { name: '三筒' }),
+    );
+
+    const selection = page.getByRole('group', { name: /^已选/ });
+    await expect(selection).toContainText('已选 3 张');
+    await expect(tray.locator('[aria-pressed="true"]')).toHaveCount(3);
+    await selection.getByRole('button', { name: '吃' }).click();
+    await expect(tray.getByRole('group', { name: /^吃/ })).toBeVisible();
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
 });
