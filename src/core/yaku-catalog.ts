@@ -8,6 +8,8 @@
  */
 import type { YakuName } from 'riichi-score';
 
+import type { Tile } from './types';
+
 /** Row for a yaku the engine reports; names come from `YAKU_META`. */
 export interface EngineYakuRow extends YakuRowBase {
   key: YakuName;
@@ -16,6 +18,14 @@ export interface EngineYakuRow extends YakuRowBase {
 /** Row for a variant the engine folds into its base yaku. */
 export interface VariantYakuRow extends YakuRowBase {
   name: YakuMeta;
+}
+
+/** Hand drawn beside a 役一覧 row; groups read left to right, the pair last. */
+export interface YakuExample {
+  /** Faces in compact notation, one entry per group (`123m`, `555z`, `22z`). */
+  groups: readonly string[];
+  /** Winning tile outlined in the illustration. */
+  winning?: Tile;
 }
 
 export type YakuGroup =
@@ -37,6 +47,7 @@ export interface YakuMeta {
 export type YakuRow = EngineYakuRow | VariantYakuRow;
 
 interface YakuRowBase {
+  example: YakuExample;
   group: YakuGroup;
   /** Han when closed; null when the yaku cannot be declared closed. */
   hanClosed: null | number;
@@ -350,6 +361,10 @@ const CHUUREN_PURE: YakuMeta = {
 
 export const YAKU_ROWS: readonly YakuRow[] = [
   {
+    example: {
+      groups: ['123m', '456m', '789m', '123p', '88s'],
+      winning: '8s',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: null,
@@ -358,6 +373,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['234m', '345m', '456p', '678p', '99s'],
+      winning: '6p',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: null,
@@ -366,6 +385,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '345m', '567p', '789s', '99p'],
+      winning: '7s',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: null,
@@ -374,6 +397,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['234m', '567m', '345p', '678s', '55s'],
+      winning: '5p',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: null,
@@ -382,6 +409,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['234m', '567m', '345p', '678s', '55s'],
+      winning: '5p',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -390,6 +421,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['112233m', '456p', '789s', '55p'],
+      winning: '3m',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: null,
@@ -398,6 +433,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456p', '789s', '555z', '33z'],
+      winning: '5z',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -406,6 +445,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456p', '789s', '666z', '33z'],
+      winning: '6z',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -414,6 +457,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456p', '789s', '777z', '33z'],
+      winning: '7z',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -422,6 +469,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456p', '789s', '111z', '55p'],
+      winning: '1z',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -430,6 +481,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456p', '789s', '222z', '55p'],
+      winning: '2z',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -438,6 +493,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456m', '789m', '555p', '66s'],
+      winning: '5p',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -446,6 +505,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456m', '789m', '999s', '11z'],
+      winning: '9s',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -454,6 +517,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456m', '789m', '345p', '22s'],
+      winning: '2s',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -462,6 +529,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['234p', '567p', '345s', '678m', '11z'],
+      winning: '8m',
+    },
     group: '1han',
     hanClosed: 1,
     hanOpen: 1,
@@ -470,6 +541,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '456m', '789m', '123p', '88s'],
+      winning: '8s',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: null,
@@ -478,6 +553,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '123p', '123s', '456m', '55p'],
+      winning: '3s',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 1,
@@ -486,6 +565,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123s', '456s', '789s', '234m', '55m'],
+      winning: '9s',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 1,
@@ -494,6 +577,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '789p', '111s', '999s', '11z'],
+      winning: '1z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 1,
@@ -502,6 +589,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['11m', '22m', '33p', '44p', '55s', '66s', '77z'],
+      winning: '7z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: null,
@@ -510,6 +601,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['111m', '333p', '555s', '777z', '22z'],
+      winning: '7z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -518,6 +613,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['111m', '333p', '555s', '678m', '22z'],
+      winning: '7m',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -526,6 +625,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['1111m', '3333p', '5555s', '777z', '22z'],
+      winning: '7z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -534,6 +637,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['111m', '111p', '111s', '456m', '55p'],
+      winning: '1m',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -542,6 +649,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['11m', '99m', '11p', '99p', '11s', '99s', '11z'],
+      winning: '1z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -550,6 +661,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['555z', '666z', '123m', '789p', '77z'],
+      winning: '7z',
+    },
     group: '2han',
     hanClosed: 2,
     hanOpen: 2,
@@ -558,6 +673,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '234m', '456m', '789m', '11z'],
+      winning: '9m',
+    },
     group: '3han',
     hanClosed: 3,
     hanOpen: 2,
@@ -566,6 +685,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '789m', '111p', '999p', '11s'],
+      winning: '1s',
+    },
     group: '3han',
     hanClosed: 3,
     hanOpen: 2,
@@ -574,6 +697,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['112233m', '445566p', '77s'],
+      winning: '3m',
+    },
     group: '3han',
     hanClosed: 3,
     hanOpen: null,
@@ -582,6 +709,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['123m', '234m', '456m', '789m', '55m'],
+      winning: '5m',
+    },
     group: '6han',
     hanClosed: 6,
     hanOpen: 5,
@@ -590,6 +721,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    example: {
+      groups: ['19m', '19p', '19s', '1234567z', '7z'],
+      winning: '1m',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: null,
@@ -598,6 +733,9 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['19m', '19p', '19s', '1234567z'],
+    },
     group: 'yakuman',
     hanClosed: 26,
     hanOpen: null,
@@ -606,6 +744,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 2,
   },
   {
+    example: {
+      groups: ['111m', '333p', '555s', '777z', '22z'],
+      winning: '7z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: null,
@@ -614,6 +756,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['222m', '444p', '666s', '555z', '11z'],
+      winning: '1z',
+    },
     group: 'yakuman',
     hanClosed: 26,
     hanOpen: null,
@@ -622,6 +768,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 2,
   },
   {
+    example: {
+      groups: ['555z', '666z', '777z', '123m', '99p'],
+      winning: '7z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -630,6 +780,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111z', '222z', '555z', '666z', '77z'],
+      winning: '5z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -638,6 +792,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['234s', '666s', '888s', '666z', '22s'],
+      winning: '6z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -646,6 +804,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111m', '999m', '111p', '999p', '11s'],
+      winning: '9p',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -654,6 +816,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111z', '222z', '333z', '456m', '44z'],
+      winning: '4z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -662,6 +828,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111z', '222z', '333z', '444z', '55m'],
+      winning: '4z',
+    },
     group: 'yakuman',
     hanClosed: 26,
     hanOpen: 26,
@@ -670,6 +840,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 2,
   },
   {
+    example: {
+      groups: ['1111m', '3333p', '5555s', '7777z', '22z'],
+      winning: '2z',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: 13,
@@ -678,6 +852,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111m', '22m', '345m', '678m', '999m'],
+      winning: '6m',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: null,
@@ -686,6 +864,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['111m', '234m', '678m', '999m', '55m'],
+      winning: '5m',
+    },
     group: 'yakuman',
     hanClosed: 26,
     hanOpen: null,
@@ -694,6 +876,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 2,
   },
   {
+    example: {
+      groups: ['234m', '456p', '678s', '234s', '11z'],
+      winning: '4p',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: null,
@@ -702,6 +888,10 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: {
+      groups: ['345m', '678p', '234s', '789s', '22z'],
+      winning: '5m',
+    },
     group: 'yakuman',
     hanClosed: 13,
     hanOpen: null,
@@ -710,6 +900,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 1,
   },
   {
+    example: { groups: ['19m', '19p', '19s', '1234567z'] },
     group: 'special',
     hanClosed: null,
     hanOpen: null,

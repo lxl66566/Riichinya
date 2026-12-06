@@ -490,6 +490,34 @@ button.tile:hover:not(:disabled) {
   transform: translateY(-2px);
 }
 
+/* 役一覧 example hand: fourteen faces share one row at every viewport. */
+.ref-yaku-hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.ref-yaku-hand .tile {
+  --tile-w: clamp(17px, calc((100vw - 82px) / 14), 28px);
+  --tile-h: calc(var(--tile-w) * 1.375);
+}
+
+/* Kan-heavy rows draw four faces per set and shrink to stay on one line. */
+.ref-yaku-hand--wide .tile {
+  --tile-w: clamp(15px, calc((100vw - 85px) / 18), 21px);
+}
+
+@media (width >= 48rem) {
+  .ref-yaku-hand .tile {
+    --tile-w: 28px;
+  }
+
+  .ref-yaku-hand--wide .tile {
+    --tile-w: 21px;
+  }
+}
+
 /* Result-display tile variants; CSS keeps them above the `.tile` cascade. */
 .calc-tile--sideways {
   transform: rotate(90deg) scale(0.92);

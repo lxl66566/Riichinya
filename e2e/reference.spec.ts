@@ -38,9 +38,9 @@ async function scoreRow(page: Page, fu: number): Promise<string[]> {
   return cells;
 }
 
-/** Yaku rows carry no role; the table renders each one as a grid row. */
+/** Yaku rows carry no role; each example hand marks its row. */
 function yakuRows(page: Page): Locator {
-  return panel(page, '役种表').locator('div.grid');
+  return panel(page, '役种表').locator('article[data-yaku]');
 }
 
 test('renders every panel and keeps the known score cells', async ({
@@ -64,6 +64,16 @@ test('renders every panel and keeps the known score cells', async ({
     page.getByRole('heading', { level: 2, name: '三麻差异' }),
   ).toBeVisible();
   await expect(page.getByText('108张（无2m-8m）')).toBeVisible();
+
+  // Every row illustrates its yaku with a tile hand; 流局满贯 is a discard line.
+  const riichiRow = panel(page, '役种表').locator('article[data-yaku="立直"]');
+  await expect(riichiRow.locator('img.tile-face')).toHaveCount(14);
+  const faceCounts = await yakuRows(page).evaluateAll(rows =>
+    rows.map(row => row.querySelectorAll('img.tile-face').length),
+  );
+  expect(faceCounts.every(count => count > 0)).toBe(true);
+  // 三槓子/四槓子 keep a fourth face per kan; 流局满贯 and 十三面 draw thirteen.
+  expect(faceCounts.filter(count => count !== 14)).toHaveLength(4);
 
   // 子・ロン is the initial state: 30符3翻 pays 3900, 40符4翻 is capped at 満貫.
   expect((await scoreRow(page, 30))[3]).toBe('3900');

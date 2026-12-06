@@ -1,4 +1,4 @@
-/** 役一覧 panel: yaku catalog with a text filter. */
+/** 役一覧 panel: yaku catalog with example hands and a text filter. */
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 
 import {
@@ -9,9 +9,21 @@ import {
 } from '../../core/yaku-catalog';
 import { yakuText } from '../../i18n/reference-ja';
 import { useLocale, useMessages } from '../../i18n/use-messages';
+import YakuHandExample from './YakuHandExample';
 
 export interface YakuPanelProps {
   class?: string;
+}
+
+function HanBadge(props: { label: string; value: null | number }): JSX.Element {
+  return (
+    <span class="inline-flex items-baseline gap-1 rounded-[var(--radius-pill)] bg-[var(--surface-sunken)] px-1.5 py-px text-[11px] text-[var(--text-muted)] tabular-nums">
+      <span>{props.label}</span>
+      <span class="font-semibold text-[var(--text)]">
+        {hanText(props.value)}
+      </span>
+    </span>
+  );
 }
 
 function hanText(value: null | number): string {
@@ -77,13 +89,7 @@ function YakuPanel(props: YakuPanelProps): JSX.Element {
           </button>
         </Show>
       </div>
-      <div class="hidden gap-x-3 border-b border-[var(--border)] py-1 text-xs text-[var(--text-muted)] md:grid md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)]">
-        <span>{t().refYakuNameColumn}</span>
-        <span class="text-center">{t().refYakuClosed}</span>
-        <span class="text-center">{t().refYakuOpen}</span>
-        <span>{t().refYakuDescription}</span>
-      </div>
-      <p class="pt-1 text-xs text-[var(--text-muted)] md:hidden">
+      <p class="pt-1 text-xs text-[var(--text-muted)]">
         {t().refYakuMobileHint}
       </p>
       <For each={yakuGroups()}>
@@ -96,46 +102,61 @@ function YakuPanel(props: YakuPanelProps): JSX.Element {
               {row => {
                 const meta = yakuMeta(row);
                 return (
-                  <div class="grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem] gap-x-2 border-b border-[var(--border)] py-1.5 text-xs md:grid-cols-[minmax(0,11rem)_2.5rem_2.5rem_minmax(0,1fr)] md:gap-x-3">
-                    <div class="flex flex-wrap items-baseline gap-1">
-                      <span class="text-sm font-semibold text-[var(--text)]">
-                        {meta.ja}
-                      </span>
-                      <Show when={meta.zh !== meta.ja}>
-                        <span class="text-xs text-[var(--text-muted)]">
-                          {meta.zh}
+                  <article
+                    class="flex flex-col gap-2 border-b border-[var(--border)] py-2.5 md:flex-row md:items-center md:gap-4"
+                    data-yaku={meta.zh}
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span class="text-sm font-semibold text-[var(--text)]">
+                          {meta.ja}
                         </span>
-                      </Show>
-                      <Show when={row.yakumanMultiplier > 0}>
-                        <span
-                          class={
-                            row.yakumanMultiplier === 2
-                              ? 'rounded-[var(--radius-sm)] bg-[var(--limit-double-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-double-yakuman-bg)]'
-                              : 'rounded-[var(--radius-sm)] bg-[var(--limit-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-yakuman-bg)]'
-                          }
+                        <Show when={locale() === 'zh' && meta.zh !== meta.ja}>
+                          <span class="text-xs text-[var(--text-muted)]">
+                            {meta.zh}
+                          </span>
+                        </Show>
+                        <Show when={row.yakumanMultiplier > 0}>
+                          <span
+                            class={
+                              row.yakumanMultiplier === 2
+                                ? 'rounded-[var(--radius-sm)] bg-[var(--limit-double-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-double-yakuman-bg)]'
+                                : 'rounded-[var(--radius-sm)] bg-[var(--limit-yakuman-fg)] px-1 text-[10px] font-semibold text-[var(--limit-yakuman-bg)]'
+                            }
+                          >
+                            {row.yakumanMultiplier === 2
+                              ? t().limit('double-yakuman')
+                              : t().limit('yakuman')}
+                          </span>
+                        </Show>
+                        <Show
+                          when={row.hanClosed !== null || row.hanOpen !== null}
                         >
-                          {row.yakumanMultiplier === 2
-                            ? t().limit('double-yakuman')
-                            : t().limit('yakuman')}
-                        </span>
-                      </Show>
-                    </div>
-                    <div class="text-center text-xs text-[var(--text-muted)]">
-                      {hanText(row.hanClosed)}
-                    </div>
-                    <div class="text-center text-xs text-[var(--text-muted)]">
-                      {hanText(row.hanOpen)}
-                    </div>
-                    <div class="col-span-3 md:col-span-1">
-                      <span class="text-xs text-[var(--text-muted)]">
+                          <span class="ml-auto flex shrink-0 gap-1">
+                            <HanBadge
+                              label={t().refYakuClosed}
+                              value={row.hanClosed}
+                            />
+                            <HanBadge
+                              label={t().refYakuOpen}
+                              value={row.hanOpen}
+                            />
+                          </span>
+                        </Show>
+                      </div>
+                      <p class="pt-1 text-xs text-[var(--text-muted)]">
                         {yakuText(row, locale()).description}
-                      </span>
-                      <span class="text-xs text-[var(--text-muted)]">
-                        {' · '}
+                      </p>
+                      <p class="pt-0.5 text-xs text-[var(--text-muted)]">
+                        <span class="font-semibold">{t().refYakuStacking}</span>{' '}
                         {yakuText(row, locale()).stacking}
-                      </span>
+                      </p>
                     </div>
-                  </div>
+                    <YakuHandExample
+                      class="md:order-first md:w-[28rem] md:shrink-0"
+                      example={row.example}
+                    />
+                  </article>
                 );
               }}
             </For>

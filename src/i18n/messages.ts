@@ -273,11 +273,11 @@ export interface Messages {
   refTsumoSplitHint: string;
   refWindPairNote: string;
   refYakuClosed: string;
-  refYakuDescription: string;
+  refYakuExample: string;
 
   refYakuMobileHint: string;
-  refYakuNameColumn: string;
   refYakuOpen: string;
+  refYakuStacking: string;
   remove: string;
   rename: string;
   renameActionShort: string;

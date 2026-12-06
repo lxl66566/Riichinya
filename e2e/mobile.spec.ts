@@ -50,6 +50,12 @@ test('reference keeps its panels reachable at 360px', async ({ page }) => {
     'true',
   );
 
+  // Each 役一覧 row keeps fourteen faces on one line, so nothing may scroll.
+  await page.getByRole('button', { name: '役种表' }).click();
+  expect(
+    await page.getByRole('img', { name: '示例手牌' }).count(),
+  ).toBeGreaterThan(20);
+
   await expectNoHorizontalOverflow(page);
   expectNoPageErrors(errors);
 });
