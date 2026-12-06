@@ -5,7 +5,13 @@ import type { RuleKind, Tile as TileValue } from '../../../core/types';
 import { suitName, tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import { HONOR_TILES, SUIT_ROWS, SUIT_TILES, isTileLegal } from './tiles';
+import {
+  HONOR_TILES,
+  SUIT_ROWS,
+  SUIT_TILES,
+  isTileLegal,
+  type Suit,
+} from './tiles';
 
 export interface TilePaletteProps {
   /** Renders only the tile rows, e.g. inside a picker dialog. */
@@ -57,6 +63,9 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
       props.onPick(tile);
     }
   };
+  /** Tiles the current rule never uses are hidden rather than disabled. */
+  const suitTiles = (suit: Suit): readonly TileValue[] =>
+    SUIT_TILES[suit].filter(tile => isTileLegal(tile, props.rule));
 
   const rows = (): JSX.Element => (
     <>
@@ -66,7 +75,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
             <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
               {suitName(suit, locale())}
             </span>
-            <For each={SUIT_TILES[suit]}>
+            <For each={suitTiles(suit)}>
               {tile => (
                 <PaletteTile
                   blocked={!allows(tile)}

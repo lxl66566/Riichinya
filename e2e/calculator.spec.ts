@@ -446,6 +446,22 @@ test('disables chi in sanma', async ({ page }) => {
   await chooseRule(page, '三麻');
   await page.keyboard.press('Delete');
   await page.keyboard.type('123p');
+
+  // Sanma has no 2m-8m, so the palette hides them instead of disabling them.
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  await expect(palette.getByRole('button', { name: '一万' })).toBeEnabled();
+  await expect(palette.getByRole('button', { name: '九万' })).toBeEnabled();
+  await expect(palette.getByRole('button', { name: '二万' })).toHaveCount(0);
+  await expect(palette.getByRole('button', { name: '八万' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '添加表宝牌指示牌' }).click();
+  const picker = page.getByRole('dialog', { name: '添加表宝牌指示牌' });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('button', { name: '九万' })).toBeEnabled();
+  await expect(picker.getByRole('button', { name: '二万' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+
   await selectTiles(page, ['一筒', '二筒', '三筒']);
 
   const selection = selectionBar(page);
