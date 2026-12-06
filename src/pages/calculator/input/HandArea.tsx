@@ -26,7 +26,14 @@ export interface HandAreaProps {
   onRemoveMeld: (index: number) => void;
   onRemoveSelection: (indexes: readonly number[]) => void;
   onToggleRed: (indexes: readonly number[]) => void;
+  status?: HandStatus;
   value: HandInput;
+}
+
+/** Draft problems, joined; the result rail lists each one in full. */
+export interface HandStatus {
+  error: boolean;
+  message: string;
 }
 
 interface SelectableTileProps {
@@ -45,7 +52,9 @@ interface SelectableTileProps {
  * melds built from it. Tiles are picked by tapping or by dragging over a range;
  * the floating action bar turns the pick into a meld or the winning tile, flips
  * red fives or removes the tiles. The tray itself caps nothing; the result rail
- * reports a hand that does not add up.
+ * reports a hand that does not add up. The status line under the tray keeps a
+ * single row: draft problems replace the drag hint there, so appending tiles
+ * never moves the palette.
  */
 function HandArea(props: HandAreaProps): JSX.Element {
   const settings = getSettingsStore();
@@ -72,6 +81,12 @@ function HandArea(props: HandAreaProps): JSX.Element {
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const winningSet = (): boolean => isWinningTileSet(props.value);
+  const statusText = (): string | undefined => {
+    if (props.status !== undefined) {
+      return props.status.message;
+    }
+    return selection().length === 0 ? t().handTrayHint : undefined;
+  };
   /** Ends the range press. */
   const endDrag = (): void => {
     setAnchor(undefined);
@@ -199,8 +214,16 @@ function HandArea(props: HandAreaProps): JSX.Element {
         />
       </div>
 
-      <p class="min-h-[18px] text-xs text-[var(--text-muted)]">
-        {selection().length === 0 ? t().handTrayHint : undefined}
+      <p
+        class={cx(
+          'min-h-[18px] truncate text-xs',
+          props.status?.error === true
+            ? 'text-[var(--danger)]'
+            : 'text-[var(--text-muted)]',
+        )}
+        title={props.status?.message}
+      >
+        {statusText()}
       </p>
     </div>
   );

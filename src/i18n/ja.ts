@@ -173,7 +173,6 @@ export const ja: Messages = {
   hintTenhouHonba: '天和・地和は本場 0',
   honba: '本場',
   honbaField: '本場数',
-  inputIssues: '入力の問題',
   ippatsu: '一発',
   keyboardAppend: '順に牌を追加、例 123m',
   keyboardClear: '手牌と副露をクリア',

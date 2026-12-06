@@ -166,7 +166,6 @@ export const zh: Messages = {
   hintTenhouHonba: '天和/地和仅本场 0',
   honba: '本场',
   honbaField: '本场数',
-  inputIssues: '输入问题',
   ippatsu: '一发',
   keyboardAppend: '按序追加牌，如 123m',
   keyboardClear: '清空手牌与副露',

@@ -169,7 +169,6 @@ export interface Messages {
   hintTenhouHonba: string;
   honba: string;
   honbaField: string;
-  inputIssues: string;
   ippatsu: string;
   // --- keyboard help ---
   keyboardAppend: string;

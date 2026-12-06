@@ -472,6 +472,31 @@ test('disables chi in sanma', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('keeps the palette in place while appending tiles', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  const input = page.getByRole('region', { name: '手牌输入' });
+  await expect(input).toBeVisible();
+  await page.keyboard.press('Delete');
+
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  const before = await palette.boundingBox();
+  if (before === null) {
+    throw new Error('the palette is not laid out');
+  }
+
+  // The first tile turns the empty draft into a hand that does not add up; the
+  // problem replaces the tray hint in the same row instead of adding one.
+  await palette.getByRole('button', { exact: true, name: '一万' }).click();
+  await expect(input).toContainText('和了需要 14 张牌，当前 2 张');
+  await palette.getByRole('button', { exact: true, name: '二万' }).click();
+
+  const after = await palette.boundingBox();
+  expect(after?.y).toBe(before.y);
+
+  expectNoPageErrors(errors);
+});
+
 test('picks a tile range by dragging', async ({ page }) => {
   const errors = watchPageErrors(page);
   await enterHand(page, RIICHI_KEYS);

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
@@ -68,6 +68,17 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   const errors = createMemo(() =>
     visibleIssues().filter((issue: HandIssue) => issue.level === 'error'),
   );
+  /** Single-line status under the tray; the result rail lists the rest. */
+  const status = createMemo(() => {
+    const problems = visibleIssues();
+    if (problems.length === 0) {
+      return undefined;
+    }
+    return {
+      error: problems.some(issue => issue.level === 'error'),
+      message: problems.map(issue => issue.message).join('；'),
+    };
+  });
   const shortcuts = useHandShortcuts({
     disabled: () => props.disabled === true,
     onAppend: tiles => {
@@ -189,29 +200,9 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             onToggleRed={indexes => {
               update(input => toggleRedSelection(input, indexes));
             }}
+            status={status()}
             value={props.value}
           />
-          <Show when={visibleIssues().length > 0}>
-            {/* The result rail owns the announced copy of these problems. */}
-            <ul
-              aria-label={t().inputIssues}
-              class="m-0 flex list-none flex-col gap-0.5 p-0 text-xs"
-            >
-              <For each={visibleIssues().slice(0, 5)}>
-                {issue => (
-                  <li
-                    class={
-                      issue.level === 'error'
-                        ? 'text-[var(--danger)]'
-                        : 'text-[var(--text-muted)]'
-                    }
-                  >
-                    {issue.message}
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
         </section>
 
         <div class="lg:col-span-2">
