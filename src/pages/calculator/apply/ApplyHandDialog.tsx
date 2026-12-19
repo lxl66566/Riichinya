@@ -25,6 +25,7 @@ import {
   getSessionsStore,
   RIICHI_STICK_VALUE,
   type Session,
+  type SessionEntry,
   sessionPot,
   newId,
 } from '../../../store/sessions';
@@ -33,9 +34,13 @@ import { formatPoints, signedPoints } from '../../game/deltas';
 import { handDetailLabel } from '../../game/entry-detail';
 import { describeStoreError } from '../../game/store-errors';
 import {
+  type StickDeclarer,
   applyBlockReason,
   handRecordDetail,
+  missingStickCount,
+  planPotSettlement,
   playerDeltas,
+  potDeclarerIds,
   ruleName,
   seatDeltasForHand,
   sessionBlockReason,
@@ -63,6 +68,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     untrack(() => props.hand.seatWind),
   );
   const [feedback, setFeedback] = createSignal<string>();
+  const [declarerPicks, setDeclarerPicks] = createSignal<StickDeclarer[]>([]);
 
   const selected = createMemo<Session | undefined>(() =>
     sessions().find(session => session.id === sessionId()),
@@ -77,24 +83,83 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const winnerSeatItem = createMemo(() =>
     seats().find(item => item.seat === winnerSeat()),
   );
+  const missingCount = createMemo(() => {
+    const session = selected();
+    return session === undefined
+      ? 0
+      : (missingStickCount(props.hand, session) ?? 0);
+  });
+  const potOutcome = createMemo(() => {
+    const session = selected();
+    return session === undefined
+      ? undefined
+      : planPotSettlement(props.hand, session, declarerPicks());
+  });
+  const addedDeclarers = createMemo(() => {
+    const outcome = potOutcome();
+    if (outcome?.ok !== true) {
+      return [];
+    }
+    return outcome.settlement.added.flatMap(seat => {
+      const item = seats().find(entry => entry.seat === seat);
+      return item === undefined ? [] : [item];
+    });
+  });
+  /** Sticks already in the session pot and their recorded declarers. */
+  const recordedDeclarers = createMemo(() => {
+    const session = selected();
+    if (session === undefined) {
+      return [];
+    }
+    const before = sessionPot(session);
+    if (before === 0) {
+      return [];
+    }
+    const ids = potDeclarerIds(session);
+    if (
+      ids.length * RIICHI_STICK_VALUE !== before ||
+      ids.some(id => id === undefined)
+    ) {
+      return [];
+    }
+    return ids.flatMap(id => {
+      const item = seats().find(entry => entry.player.id === id);
+      return item === undefined ? [] : [item];
+    });
+  });
   const blockReason = createMemo(() => {
     const session = selected();
     return session === undefined
       ? t().applyBlockSelectSession
-      : applyBlockReason(props.hand, session, winnerSeat(), locale());
-  });
-  const deltas = createMemo(() => {
-    const session = selected();
-    return session === undefined || blockReason() !== undefined
-      ? undefined
-      : playerDeltas(
+      : applyBlockReason(
+          props.hand,
           session,
-          seatDeltasForHand(
-            props.interpretation,
-            winnerSeat(),
-            props.hand.rule,
-          ),
+          winnerSeat(),
+          locale(),
+          declarerPicks(),
         );
+  });
+  const entryDeltas = createMemo(() => {
+    const session = selected();
+    if (session === undefined || blockReason() !== undefined) {
+      return undefined;
+    }
+    return playerDeltas(
+      session,
+      seatDeltasForHand(props.interpretation, winnerSeat(), props.hand.rule),
+    );
+  });
+  /** Player change preview, including the riichi sticks this batch adds. */
+  const deltas = createMemo(() => {
+    const deltaById = entryDeltas();
+    if (deltaById === undefined) {
+      return undefined;
+    }
+    const net = { ...deltaById };
+    for (const item of addedDeclarers()) {
+      net[item.player.id] = (net[item.player.id] ?? 0) - RIICHI_STICK_VALUE;
+    }
+    return net;
   });
   const preview = createMemo(() => {
     const session = selected();
@@ -112,11 +177,14 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     if (session === undefined) {
       return undefined;
     }
-    const before = sessionPot(session);
-    return {
-      after: before - props.hand.riichiSticks * RIICHI_STICK_VALUE,
-      before,
-    };
+    const outcome = potOutcome();
+    if (outcome?.ok === true) {
+      return {
+        after: outcome.settlement.after,
+        before: outcome.settlement.before,
+      };
+    }
+    return { after: undefined, before: sessionPot(session) };
   });
   const canSubmit = (): boolean =>
     selected() !== undefined && blockReason() === undefined;
@@ -131,6 +199,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
   const chooseSession = (id: string): void => {
     setSessionId(id);
+    setDeclarerPicks([]);
     setFeedback(undefined);
   };
 
@@ -139,10 +208,28 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     setFeedback(undefined);
   };
 
+  const missingIndexes = (): number[] =>
+    Array.from({ length: missingCount() }, (_, index) => index);
+
+  const chooseDeclarer = (index: number, declarer: StickDeclarer): void => {
+    const count = missingCount();
+    setDeclarerPicks(
+      Array.from({ length: count }, (_, offset) =>
+        offset === index ? declarer : (declarerPicks()[offset] ?? null),
+      ),
+    );
+    setFeedback(undefined);
+  };
+
   const submit = (): void => {
     const session = selected();
-    const deltaById = deltas();
-    if (session === undefined || deltaById === undefined) {
+    const deltaById = entryDeltas();
+    const outcome = potOutcome();
+    if (
+      session === undefined ||
+      deltaById === undefined ||
+      outcome?.ok !== true
+    ) {
       return;
     }
     const winner = winnerSeatItem();
@@ -150,6 +237,27 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       return;
     }
     const discarderItem = discarder();
+    // Riichi records sort before the hand that collects them from the pot.
+    const latest = session.entries.reduce(
+      (max, entry) => Math.max(max, entry.createdAt),
+      0,
+    );
+    const base = Math.max(Date.now(), latest + 1);
+    const declarations: SessionEntry[] = [];
+    for (const [offset, seat] of outcome.settlement.added.entries()) {
+      const item = seats().find(entry => entry.seat === seat);
+      if (item === undefined) {
+        return;
+      }
+      declarations.push({
+        createdAt: base + offset,
+        deltas: { [item.player.id]: -RIICHI_STICK_VALUE },
+        id: newId(),
+        kind: 'riichi',
+        label: `${messagesFor('zh').riichi} · ${item.player.name}`,
+        potDelta: RIICHI_STICK_VALUE,
+      });
+    }
     try {
       const detail = handRecordDetail(props.hand, props.interpretation, {
         dealerPlayerId: session.dealerPlayerId,
@@ -158,16 +266,19 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           : {}),
         winnerPlayerId: winner.player.id,
       });
-      store.addEntry(session.id, {
-        createdAt: Date.now(),
-        deltas: deltaById,
-        detail,
-        id: newId(),
-        kind: 'hand',
-        // The stored label is the zh rendering of the same detail.
-        label: handDetailLabel(detail, 'zh'),
-        potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
-      });
+      store.addEntries(session.id, [
+        ...declarations,
+        {
+          createdAt: base + declarations.length,
+          deltas: deltaById,
+          detail,
+          id: newId(),
+          kind: 'hand',
+          // The stored label is the zh rendering of the same detail.
+          label: handDetailLabel(detail, 'zh'),
+          potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
+        },
+      ]);
       props.onRecorded(session.name);
       props.onClose();
     } catch (caught) {
@@ -275,17 +386,91 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             </Show>
           </p>
 
+          <Show when={missingCount() > 0}>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <span class="text-[13px] text-[var(--text-muted)]">
+                {t().riichiDeclarers}
+              </span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <For each={missingIndexes()}>
+                  {index => (
+                    <label class="flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                      <Show when={missingCount() > 1}>
+                        <span>{String(index + 1)}.</span>
+                      </Show>
+                      <select
+                        aria-label={
+                          missingCount() > 1
+                            ? t().riichiDeclarerAt(index + 1)
+                            : t().riichiDeclarers
+                        }
+                        class="ui-field text-xs"
+                        onChange={event => {
+                          const seat = seats().find(
+                            item => item.seat === event.currentTarget.value,
+                          );
+                          chooseDeclarer(index, seat?.seat ?? null);
+                        }}
+                        value={declarerPicks()[index] ?? ''}
+                      >
+                        <option value="">{t().riichiDeclarerUnset}</option>
+                        <For each={seats()}>
+                          {item => (
+                            <option value={item.seat}>
+                              {seatLabel(item.seat, locale())}{' '}
+                              {item.player.name}
+                            </option>
+                          )}
+                        </For>
+                      </select>
+                    </label>
+                  )}
+                </For>
+              </div>
+            </div>
+          </Show>
+
           <Show when={pot()}>
-            {value => (
-              <p class="text-xs text-[var(--text-muted)]">
-                {value().after === value().before
-                  ? t().applyPot(formatPoints(value().before))
-                  : t().applyPotAfter(
-                      formatPoints(value().before),
-                      formatPoints(value().after),
-                    )}
-              </p>
-            )}
+            {value => {
+              const view = value();
+              const after = view.after;
+              return (
+                <p class="text-xs text-[var(--text-muted)]">
+                  {after === undefined || after === view.before
+                    ? t().applyPot(formatPoints(view.before))
+                    : t().applyPotAfter(
+                        formatPoints(view.before),
+                        formatPoints(after),
+                      )}
+                </p>
+              );
+            }}
+          </Show>
+
+          <Show when={addedDeclarers().length > 0}>
+            <p class="text-xs text-[var(--text-muted)]">
+              {t().applyAddRiichi(
+                addedDeclarers()
+                  .map(
+                    item =>
+                      `${seatLabel(item.seat, locale())} ${item.player.name}`,
+                  )
+                  .join('、'),
+              )}
+            </p>
+          </Show>
+
+          <Show when={recordedDeclarers().length > 0}>
+            <p class="text-xs text-[var(--text-muted)]">
+              {t().applyRecordedRiichi(
+                recordedDeclarers()
+                  .map(
+                    item =>
+                      `${seatLabel(item.seat, locale())} ${item.player.name}`,
+                  )
+                  .join('、'),
+              )}
+            </p>
           </Show>
 
           <Show when={blockReason()}>

@@ -22,7 +22,6 @@ import {
   sessionSeatList,
   type CalculatorHandDetail,
 } from '../../../store/sessions';
-
 /** Seat roles stored beside a hand so it can be re-mapped after a miss. */
 export interface HandRecordRoles {
   dealerPlayerId?: string;
@@ -30,10 +29,30 @@ export interface HandRecordRoles {
   winnerPlayerId?: string;
 }
 
+export type PotOutcome =
+  | {
+      kind: 'declarer' | 'leftover' | 'short';
+      need: number;
+      ok: false;
+      pot: number;
+    }
+  | { ok: true; settlement: PotSettlement };
+
+/** Riichi sticks one apply step adds so the pot can pay the hand. */
+export interface PotSettlement {
+  /** Declarer of each added stick, in declaration order. */
+  added: Direction[];
+  after: number;
+  before: number;
+}
+
 export interface SessionSeat {
   player: SessionPlayer;
   seat: Direction;
 }
+
+/** Riichi declarer of one missing stick; `null` until chosen in the dialog. */
+export type StickDeclarer = Direction | null;
 
 /** Combined rule/seat check shown before the record button. */
 export function applyBlockReason(
@@ -41,6 +60,7 @@ export function applyBlockReason(
   session: Session,
   winnerSeat: Direction,
   locale: Locale,
+  missingDeclarers: readonly StickDeclarer[] = [],
 ): string | undefined {
   const t = messagesFor(locale);
   const sessionReason = sessionBlockReason(session, input.rule, locale);
@@ -68,9 +88,15 @@ export function applyBlockReason(
   if (session.honba !== input.honba) {
     return t.applyBlockHonba(session.honba, input.honba);
   }
-  const sticks = input.riichiSticks * RIICHI_STICK_VALUE;
-  if (sticks > sessionPot(session)) {
-    return t.applyBlockPotShort(sticks, sessionPot(session));
+  const potOutcome = planPotSettlement(input, session, missingDeclarers);
+  if (!potOutcome.ok) {
+    if (potOutcome.kind === 'declarer') {
+      return t.applyBlockPotDeclarer(potOutcome.need, potOutcome.pot);
+    }
+    if (potOutcome.kind === 'leftover') {
+      return t.applyBlockPotLeftover(potOutcome.pot, input.riichiSticks);
+    }
+    return t.applyBlockPotShort(potOutcome.need, potOutcome.pot);
   }
   if (input.winMethod !== 'ron') {
     return undefined;
@@ -108,6 +134,75 @@ export function handRecordDetail(
   };
 }
 
+/**
+ * Number of whole sticks the session pot is short for the hand; `undefined`
+ * when manual entries left a pot that whole riichi sticks cannot fill.
+ */
+export function missingStickCount(
+  input: HandInput,
+  session: Session,
+): number | undefined {
+  const before = sessionPot(session);
+  const need = input.riichiSticks * RIICHI_STICK_VALUE;
+  if (need <= before) {
+    return 0;
+  }
+  const missing = need - before;
+  return missing % RIICHI_STICK_VALUE === 0
+    ? missing / RIICHI_STICK_VALUE
+    : undefined;
+}
+
+/**
+ * Pot arithmetic for recording a hand. `missingDeclarers` names who declared
+ * the sticks the session pot still lacks, one entry per missing stick.
+ */
+export function planPotSettlement(
+  input: HandInput,
+  session: Session,
+  missingDeclarers: readonly StickDeclarer[],
+): PotOutcome {
+  const before = sessionPot(session);
+  const need = input.riichiSticks * RIICHI_STICK_VALUE;
+  // A win collects the whole pot; a hand that takes fewer sticks would leave
+  // the rest behind as if it carried over to the next hand.
+  if (before > need) {
+    return { kind: 'leftover', need, ok: false, pot: before };
+  }
+  if (before === need) {
+    return {
+      ok: true,
+      settlement: { added: [], after: 0, before },
+    };
+  }
+  const count = missingStickCount(input, session);
+  if (count === undefined) {
+    return { kind: 'short', need, ok: false, pot: before };
+  }
+  if (count === 0) {
+    return {
+      ok: true,
+      settlement: { added: [], after: before - need, before },
+    };
+  }
+  const added: Direction[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const declarer = missingDeclarers[index];
+    if (declarer === undefined || declarer === null) {
+      return { kind: 'declarer', need, ok: false, pot: before };
+    }
+    added.push(declarer);
+  }
+  return {
+    ok: true,
+    settlement: {
+      added,
+      after: before - need + count * RIICHI_STICK_VALUE,
+      before,
+    },
+  };
+}
+
 /** Maps seat deltas onto session player ids, covering every player. */
 export function playerDeltas(
   session: Session,
@@ -116,6 +211,39 @@ export function playerDeltas(
   return Object.fromEntries(
     sessionSeats(session).map(item => [item.player.id, deltas[item.seat]]),
   );
+}
+
+/**
+ * Declarers of the sticks currently in the pot, oldest first; `undefined` stands
+ * for sticks a manual entry added without naming a player. Hands and draws take
+ * the oldest sticks first, matching the trailing-stick addition order below.
+ */
+export function potDeclarerIds(session: Session): (string | undefined)[] {
+  const queue: (string | undefined)[] = [];
+  for (const entry of session.entries) {
+    if (entry.kind === 'riichi' && entry.potDelta > 0) {
+      const declarer = Object.entries(entry.deltas).find(
+        ([, delta]) => delta === -RIICHI_STICK_VALUE,
+      )?.[0];
+      const count = Math.ceil(entry.potDelta / RIICHI_STICK_VALUE);
+      for (let index = 0; index < count; index += 1) {
+        queue.push(declarer);
+      }
+      continue;
+    }
+    if (entry.potDelta < 0) {
+      const count = Math.ceil(-entry.potDelta / RIICHI_STICK_VALUE);
+      queue.splice(0, Math.min(count, queue.length));
+      continue;
+    }
+    if (entry.potDelta > 0) {
+      const count = Math.ceil(entry.potDelta / RIICHI_STICK_VALUE);
+      for (let index = 0; index < count; index += 1) {
+        queue.push(undefined);
+      }
+    }
+  }
+  return queue;
 }
 
 export function ruleName(rule: RuleKind, locale: Locale): string {

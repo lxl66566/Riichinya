@@ -7,12 +7,19 @@ import type {
   RuleKind,
   ScoreInterpretation,
 } from '../../../core/types';
-import { createSession, addEntry, type Session } from '../../../store/sessions';
+import {
+  addEntries,
+  addEntry,
+  createSession,
+  type Session,
+} from '../../../store/sessions';
 import { handDetailLabel } from '../../game/entry-detail';
 import {
   applyBlockReason,
   handRecordDetail,
+  planPotSettlement,
   playerDeltas,
+  potDeclarerIds,
   seatDeltasForHand,
   sessionBlockReason,
   sessionSeats,
@@ -159,10 +166,127 @@ describe('session compatibility', () => {
 
     expect(
       applyBlockReason(handOf({ riichiSticks: 2 }), declared, 'south', 'zh'),
-    ).toContain('供托不足');
+    ).toContain('立直者');
     expect(
       applyBlockReason(handOf({ riichiSticks: 1 }), declared, 'south', 'zh'),
     ).toBeUndefined();
+  });
+});
+
+describe('pot settlement', () => {
+  it('adds the missing sticks for their trailing declarers', () => {
+    const session = sessionOf('yonma');
+    const declared = addEntry(session, {
+      createdAt: 0,
+      deltas: { [session.players[0]?.id ?? '']: -1000 },
+      id: 'riichi-1',
+      kind: 'riichi',
+      label: '立直 · 东',
+      potDelta: 1000,
+    });
+
+    expect(
+      planPotSettlement(handOf({ riichiSticks: 1 }), session, ['south']),
+    ).toEqual({
+      ok: true,
+      settlement: { added: ['south'], after: 0, before: 0 },
+    });
+    // The recorded east stick covers one stick; only 西 is missing.
+    expect(
+      planPotSettlement(handOf({ riichiSticks: 2 }), declared, ['west']),
+    ).toEqual({
+      ok: true,
+      settlement: { added: ['west'], after: 0, before: 1000 },
+    });
+  });
+
+  it('lists the declarers of sticks already in the pot oldest first', () => {
+    const session = sessionOf('yonma');
+    const [first, second] = session.players;
+    if (!first || !second) throw new Error('missing players');
+    const declared = addEntries(session, [
+      {
+        createdAt: 0,
+        deltas: { [first.id]: -1000 },
+        id: 'riichi-east',
+        kind: 'riichi',
+        label: '立直 · 东',
+        potDelta: 1000,
+      },
+      {
+        createdAt: 1,
+        deltas: { [second.id]: -1000 },
+        id: 'riichi-south',
+        kind: 'riichi',
+        label: '立直 · 南',
+        potDelta: 1000,
+      },
+    ]);
+    expect(potDeclarerIds(declared)).toEqual([first.id, second.id]);
+
+    const collected = addEntry(declared, {
+      createdAt: 2,
+      deltas: Object.fromEntries(
+        session.players.map(player => [
+          player.id,
+          player.id === first.id ? 1000 : 0,
+        ]),
+      ),
+      id: 'hand',
+      kind: 'hand',
+      label: '和了',
+      potDelta: -1000,
+    });
+    expect(potDeclarerIds(collected)).toEqual([second.id]);
+  });
+
+  it('blocks a hand that would leave part of the pot behind', () => {
+    const session = sessionOf('yonma');
+    const declared = addEntry(session, {
+      createdAt: 0,
+      deltas: { [session.players[0]?.id ?? '']: -1000 },
+      id: 'riichi-1',
+      kind: 'riichi',
+      label: '立直 · 东',
+      potDelta: 1000,
+    });
+
+    expect(
+      planPotSettlement(handOf({ riichiSticks: 0 }), declared, []),
+    ).toEqual({ kind: 'leftover', need: 0, ok: false, pot: 1000 });
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 0 }), declared, 'south', 'zh'),
+    ).toBe(
+      '牌局还有 1000 点供托未取走，但计算器供托为 0。和了必须取走全部供托，请先修改计算器的供托。',
+    );
+  });
+
+  it('blocks a missing declarer or a pot that is not whole sticks', () => {
+    const session = sessionOf('yonma');
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 1 }), session, 'south', 'zh', [
+        null,
+      ]),
+    ).toBe('供托不足：需要取走 1000 点，当前供托 0 点。请为立直棒选择立直者。');
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 1 }), session, 'south', 'zh', [
+        'south',
+      ]),
+    ).toBeUndefined();
+
+    const odd = addEntry(session, {
+      createdAt: 0,
+      deltas: {},
+      id: 'odd-pot',
+      kind: 'adjust',
+      label: '补供托',
+      potDelta: 500,
+    });
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 1 }), odd, 'south', 'zh', [
+        'south',
+      ]),
+    ).toContain('无法自动补记立直');
   });
 });
 

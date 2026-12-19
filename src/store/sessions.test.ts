@@ -5,6 +5,7 @@ import { YAKU_META } from '../core/yaku-catalog';
 import { FakeStorage } from './fake-storage';
 import { loadStored, saveStored, storageKey } from './persistence';
 import {
+  addEntries,
   addEntry,
   computeStandings,
   createSession,
@@ -284,6 +285,26 @@ describe('riichi pot', () => {
       24000, 29900, 21100, 25000,
     ]);
     expect(sessionIssues(won)).toEqual([]);
+  });
+
+  it('adds a batch of riichi sticks and the hand atomically', () => {
+    const session = yonmaSession();
+    const batch = [
+      riichiEntry(session, 1, CREATED_AT + 1),
+      seatEntry(session, 'hand', [0, 2000, -1000, 0], CREATED_AT + 2, -1000),
+    ];
+    const added = addEntries(session, batch);
+
+    expect(sessionPot(added)).toBe(0);
+    expect(sessionIssues(added)).toEqual([]);
+    expect(added.entries.map(entry => entry.kind)).toEqual(['riichi', 'hand']);
+    // A failing hand rejects the whole batch, leaving the riichi out too.
+    expect(() =>
+      addEntries(session, [
+        riichiEntry(session, 1, CREATED_AT + 1),
+        seatEntry(session, 'hand', [0, 3000, -1000, 0], CREATED_AT + 2, -2000),
+      ]),
+    ).toThrow(SessionError);
   });
 
   it('rejects a hand that takes more than the pot holds', () => {

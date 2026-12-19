@@ -338,6 +338,8 @@ export type SessionFailure =
   | { code: 'unknownPlayers'; entryId: string; playerIds: string[] };
 
 export interface SessionsStore extends PersistentSignal<Session[]> {
+  /** Appends several entries atomically, in the order given. */
+  addEntries(sessionId: string, entries: readonly SessionEntry[]): void;
   addEntry(sessionId: string, entry: SessionEntry): void;
   addSession(session: Session): void;
   deleteEntry(sessionId: string, entryId: string): void;
@@ -402,10 +404,17 @@ export class SessionError extends Error {
   }
 }
 
-export function addEntry(session: Session, entry: SessionEntry): Session {
-  const entries = [...session.entries, entry];
+export function addEntries(
+  session: Session,
+  additions: readonly SessionEntry[],
+): Session {
+  const entries = [...session.entries, ...additions];
   assertValidEntries(session, entries);
   return { ...session, entries: sortEntries(entries) };
+}
+
+export function addEntry(session: Session, entry: SessionEntry): Session {
+  return addEntries(session, [entry]);
 }
 
 /** Final ranking with uma/oka applied; needs the full table for the rule. */
@@ -486,6 +495,9 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
 
   return {
     ...persisted,
+    addEntries: (sessionId, entries) => {
+      update(sessionId, session => addEntries(session, entries));
+    },
     addEntry: (sessionId, entry) => {
       update(sessionId, session => addEntry(session, entry));
     },

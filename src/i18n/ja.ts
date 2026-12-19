@@ -11,6 +11,7 @@ const DORA_CHIP: Record<DoraChipKey, string> = {
 export const ja: Messages = {
   // --- score board ---
   actionColumn: '操作',
+  applyAddRiichi: names => `立直を補記：${names}`,
   applyBlockDiscarderMissing: seat => `放銃者 ${seat} はこの対局にいません。`,
   applyBlockedTag: ' · 記録不可',
   applyBlockHonba: (sessionHonba, handHonba) =>
@@ -18,9 +19,12 @@ export const ja: Messages = {
   applyBlockNeedsDiscarder: '先に放銃者を選んでください。',
   applyBlockPlayerCount: (found, expected) =>
     `この対局は ${String(found)} 人、${String(expected)} 人必要です。`,
-
+  applyBlockPotDeclarer: (need, pot) =>
+    `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。供託棒の立直者を選択してください。`,
+  applyBlockPotLeftover: (pot, sticks) =>
+    `対局に ${String(pot)} 点の供託が残っていますが、計算機の供託は ${String(sticks)} です。和了では供託をすべて回収するため、先に計算機の供託を修正してください。`,
   applyBlockPotShort: (need, pot) =>
-    `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。`,
+    `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。供託が 1000 点単位でないため、立直を自動補記できません。`,
   applyBlockRoundWind: (sessionWind, handWind) =>
     `対局の場風は${sessionWind}、計算は${handWind}です。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
@@ -40,6 +44,7 @@ export const ja: Messages = {
   applyPot: before => `供託 ${before}`,
   applyPotAfter: (before, after) => `供託 ${before}、記録後 ${after}`,
   applyRecorded: name => `「${name}」に記録しました。`,
+  applyRecordedRiichi: names => `対局に記録済みの立直：${names}`,
   applySelectSession: '対局を選択',
   applySessionField: '対局',
   applyTitle: '対局に記録',
@@ -264,7 +269,7 @@ export const ja: Messages = {
   quickNoPayment: '支払いを 1 つ以上入力してください',
   quickPaymentNegative: '支払いは負の数にできません',
   quickPotShort: (need, pot) =>
-    `供託不足：${String(need)} 点必要ですが、供託は ${String(pot)} 点です`,
+    `供託不足：${String(need)} 点必要ですが、供託は ${String(pot)} 点です。先に対局で立直を記録してください`,
   quickPreviewLabel: '記録：',
   quickTsumoChild: '子ツモ',
   quickTsumoDealer: '親ツモ',
@@ -337,6 +342,9 @@ export const ja: Messages = {
   returnScoreLabel: '返し',
   returnScoreRequired: '返しは正の整数で入力してください',
   riichi: '立直',
+  riichiDeclarerAt: index => `立直者 ${String(index)}`,
+  riichiDeclarers: '立直者',
+  riichiDeclarerUnset: '未選択',
   riichiDouble: 'ダブル',
   riichiNone: 'なし',
   riichiSticks: '供託',

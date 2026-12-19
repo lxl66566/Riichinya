@@ -463,6 +463,19 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await choose(page, '自风', '南');
   await choose(page, '立直', '立直');
   await situationPanel(page).getByLabel('放铳').selectOption('east');
+
+  // Leaving the calculator pot at 0 would carry the stick to the next hand.
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const blocked = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(blocked.getByRole('alert')).toContainText(
+    '牌局还有 1000 点供托未取走，但计算器供托为 0。和了必须取走全部供托，请先修改计算器的供托。',
+  );
+  await expect(
+    blocked.getByRole('button', { name: '记入牌局' }),
+  ).toBeDisabled();
+  await blocked.getByRole('button', { name: '取消' }).click();
+  await expect(blocked).toBeHidden();
+
   // One declared stick is what the winner collects on top of the hand.
   await situationPanel(page)
     .getByRole('group', { name: '供托' })
@@ -476,6 +489,8 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
   await expect(dialog).toContainText('供托 1,000，记入后 0');
+  await expect(dialog).toContainText('牌局已记录立直：南 玩家乙');
+  await expect(dialog).not.toContainText('补记立直');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
   await expect(dialog).toBeHidden();
   await expect(resultPanel(page).getByRole('status')).toContainText(
@@ -510,7 +525,9 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
-test('apply dialog blocks a hand that overdraws the pot', async ({ page }) => {
+test('apply dialog asks for the riichi declarer when the pot is short', async ({
+  page,
+}) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
   await createSession(page, { name: '空供托', playerNames: PLAYERS });
@@ -524,15 +541,77 @@ test('apply dialog blocks a hand that overdraws the pot', async ({ page }) => {
     .getByRole('button', { name: '供托 增加' })
     .click();
 
-  // Nothing was declared yet, so the one-stick hand cannot be recorded.
+  // Nothing was declared yet and no declarer is chosen, so it cannot land.
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByLabel('立直者')).toHaveValue('');
   await expect(dialog.getByRole('alert')).toContainText(
-    '供托不足：需要取走 1000 点，当前供托 0 点。',
+    '供托不足：需要取走 1000 点，当前供托 0 点。请为立直棒选择立直者。',
   );
   await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeDisabled();
+
+  await dialog.getByLabel('立直者').selectOption('south');
+  await expect(dialog).toContainText('补记立直：南 玩家乙');
+  await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeEnabled();
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('records a riichi declarer that differs from the winner', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '补记立直', playerNames: PLAYERS });
+
+  // 南 declared riichi and dealt into 东; the pot entry is still missing.
+  await enterHand(page, '123p456m789s555z22s');
+  await choose(page, '自风', '东');
+  await situationPanel(page).getByLabel('放铳').selectOption('south');
+  await situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 增加' })
+    .click();
+  await expect(resultPanel(page)).toContainText('3,000点');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await dialog.getByLabel('立直者').selectOption('south');
+  await expect(dialog).toContainText('补记立直：南 玩家乙');
+  await expect(dialog).toContainText('供托 0');
+  await expect(dialog).not.toContainText('记入后');
+  await expect(dialog).toContainText('+3,000');
+  await expect(dialog).toContainText('-3,000');
+  await dialog.getByRole('button', { name: '记入牌局' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(resultPanel(page).getByRole('status')).toContainText(
+    '已记入「补记立直」。',
+  );
+
+  await page.goto('./#/game');
+  await expect(page.getByText('供托 0')).toBeVisible();
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem')).toHaveCount(2);
+  await expect(log.getByRole('listitem').first()).toContainText('東场 荣和');
+  await expect(log.getByRole('listitem').last()).toContainText('立直 · 玩家乙');
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '28,000',
+    '+3,000',
+    '+15,000',
+    '+18,000',
+  ]);
+  await expectBoardRow(page, '玩家乙', [
+    '4位',
+    '玩家乙',
+    '22,000',
+    '-3,000',
+    '-15,000',
+    '-18,000',
+  ]);
 
   expectNoPageErrors(errors);
 });

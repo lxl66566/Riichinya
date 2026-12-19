@@ -468,12 +468,16 @@ test('rejects a quick hand that overdraws the pot', async ({ page }) => {
   const submit = hand.getByRole('button', { name: '记录和了' });
 
   await fillField(hand.getByLabel('供托（立直棒）'), '2');
-  await expect(hand).toContainText('供托不足：需取走 2000 点，当前供托 0 点');
+  await expect(hand).toContainText(
+    '供托不足：需取走 2000 点，当前供托 0 点，请先在牌局中记录立直',
+  );
   await expect(submit).toBeDisabled();
 
   // A declared stick makes exactly one available.
   await fillField(hand.getByLabel('供托（立直棒）'), '1');
-  await expect(hand).toContainText('供托不足：需取走 1000 点，当前供托 0 点');
+  await expect(hand).toContainText(
+    '供托不足：需取走 1000 点，当前供托 0 点，请先在牌局中记录立直',
+  );
   await expect(submit).toBeDisabled();
 
   await fillField(hand.getByLabel('供托（立直棒）'), '0');

@@ -20,11 +20,14 @@ export interface Messages {
   actionColumn: string;
   // --- dora indicators ---
   // --- apply to session dialog ---
+  applyAddRiichi: (names: string) => string;
   applyBlockDiscarderMissing: (seat: string) => string;
   applyBlockedTag: string;
   applyBlockHonba: (sessionHonba: number, handHonba: number) => string;
   applyBlockNeedsDiscarder: string;
   applyBlockPlayerCount: (found: number, expected: number) => string;
+  applyBlockPotDeclarer: (need: number, pot: number) => string;
+  applyBlockPotLeftover: (pot: number, sticks: number) => string;
   applyBlockPotShort: (need: number, pot: number) => string;
   applyBlockRoundWind: (sessionWind: string, handWind: string) => string;
 
@@ -43,6 +46,7 @@ export interface Messages {
   applyPot: (before: string) => string;
   applyPotAfter: (before: string, after: string) => string;
   applyRecorded: (name: string) => string;
+  applyRecordedRiichi: (names: string) => string;
   applySelectSession: string;
   applySessionField: string;
   applyTitle: string;
@@ -304,7 +308,9 @@ export interface Messages {
   returnScoreLabel: string;
   returnScoreRequired: string;
   riichi: string;
-
+  riichiDeclarerAt: (index: number) => string;
+  riichiDeclarers: string;
+  riichiDeclarerUnset: string;
   riichiDouble: string;
   riichiNone: string;
   riichiSticks: string;

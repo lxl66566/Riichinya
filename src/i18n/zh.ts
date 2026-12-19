@@ -11,6 +11,7 @@ const DORA_CHIP: Record<DoraChipKey, string> = {
 export const zh: Messages = {
   // --- score board ---
   actionColumn: '操作',
+  applyAddRiichi: names => `补记立直：${names}`,
   applyBlockDiscarderMissing: seat => `放铳者 ${seat} 不在该对局中。`,
   applyBlockedTag: ' · 不可记入',
   applyBlockHonba: (sessionHonba, handHonba) =>
@@ -18,9 +19,12 @@ export const zh: Messages = {
   applyBlockNeedsDiscarder: '荣和需要先在输入中选择放铳家。',
   applyBlockPlayerCount: (found, expected) =>
     `该对局有 ${String(found)} 名玩家，需要 ${String(expected)} 名。`,
-
+  applyBlockPotDeclarer: (need, pot) =>
+    `供托不足：需要取走 ${String(need)} 点，当前供托 ${String(pot)} 点。请为立直棒选择立直者。`,
+  applyBlockPotLeftover: (pot, sticks) =>
+    `牌局还有 ${String(pot)} 点供托未取走，但计算器供托为 ${String(sticks)}。和了必须取走全部供托，请先修改计算器的供托。`,
   applyBlockPotShort: (need, pot) =>
-    `供托不足：需要取走 ${String(need)} 点，当前供托 ${String(pot)} 点。`,
+    `供托不足：需要取走 ${String(need)} 点，当前供托 ${String(pot)} 点。供托不是整千点，无法自动补记立直。`,
   applyBlockRoundWind: (sessionWind, handWind) =>
     `对局场风为${sessionWind}，计算器里是${handWind}。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
@@ -40,6 +44,7 @@ export const zh: Messages = {
   applyPot: before => `供托 ${before}`,
   applyPotAfter: (before, after) => `供托 ${before}，记入后 ${after}`,
   applyRecorded: name => `已记入「${name}」。`,
+  applyRecordedRiichi: names => `牌局已记录立直：${names}`,
   applySelectSession: '选择对局',
   applySessionField: '对局',
   applyTitle: '记入牌局',
@@ -255,7 +260,7 @@ export const zh: Messages = {
   quickNoPayment: '至少填写一份支付',
   quickPaymentNegative: '支付不能为负',
   quickPotShort: (need, pot) =>
-    `供托不足：需取走 ${String(need)} 点，当前供托 ${String(pot)} 点`,
+    `供托不足：需取走 ${String(need)} 点，当前供托 ${String(pot)} 点，请先在牌局中记录立直`,
   quickPreviewLabel: '记录：',
   quickTsumoChild: '闲家自摸',
   quickTsumoDealer: '亲家自摸',
@@ -324,6 +329,9 @@ export const zh: Messages = {
   returnScoreLabel: '返点',
   returnScoreRequired: '返点必须是正整数',
   riichi: '立直',
+  riichiDeclarerAt: index => `立直者 ${String(index)}`,
+  riichiDeclarers: '立直者',
+  riichiDeclarerUnset: '未选择',
   riichiDouble: '两立直',
   riichiNone: '无',
   riichiSticks: '供托',
