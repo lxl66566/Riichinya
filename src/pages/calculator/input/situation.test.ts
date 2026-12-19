@@ -97,15 +97,6 @@ describe('situation consistency', () => {
     });
     expect(houtei.chankan).toBe(false);
     expect(houtei.houtei).toBe(true);
-
-    const sanmaRiichi = applySituationPatch(
-      applySituationPatch(createHandState('sanma', RULES), {
-        ippatsu: true,
-        riichiMode: 'riichi',
-      }),
-      { kita: 1 },
-    );
-    expect(sanmaRiichi.ippatsu).toBe(false);
   });
 
   it('disables riichi, tenhou and ippatsu when the hand has an open meld', () => {
@@ -138,15 +129,13 @@ describe('situation consistency', () => {
     expect(situationOptionStates(ankan).riichi.disabled).toBe(false);
   });
 
-  it('disables ippatsu after nuki kita and rinshan without a kan', () => {
+  it('keeps ippatsu selectable beside nuki kita and gates rinshan on a kan', () => {
     const sanmaRiichi = applySituationPatch(createHandState('sanma', RULES), {
       riichiMode: 'riichi',
     });
-    const nuki = applySituationPatch(sanmaRiichi, { kita: 1 });
-    expect(situationOptionStates(nuki).ippatsu).toEqual({
-      disabled: true,
-      hint: 'ippatsu-kita',
-    });
+    const nuki = applySituationPatch(sanmaRiichi, { ippatsu: true, kita: 1 });
+    expect(nuki.ippatsu).toBe(true);
+    expect(situationOptionStates(nuki).ippatsu.disabled).toBe(false);
     expect(situationOptionStates(nuki).rinshan.disabled).toBe(false);
 
     const plain = createHandState('yonma', RULES);

@@ -22,7 +22,6 @@ export type SituationHint =
   | 'chankan-rinshan'
   | 'chiihou-dealer'
   | 'haitei-houtei'
-  | 'ippatsu-kita'
   | 'ippatsu-tenhou'
   | 'riichi-open-hand'
   | 'riichi-tenhou'
@@ -177,9 +176,6 @@ export function reconcile(input: HandState): HandState {
   next.honba = clamp(next.honba, 0, MAX_HONBA);
   next.riichiSticks = clamp(next.riichiSticks, 0, MAX_RIICHI_STICKS);
   next.kita = next.rule === 'sanma' ? clamp(next.kita, 0, MAX_KITA) : 0;
-  if (next.kita > 0) {
-    next.ippatsu = false;
-  }
   const forcedTsumo =
     next.tenhou || next.chiihou || next.rinshan || next.haitei;
   const forcedRon = next.houtei || next.chankan;
@@ -250,14 +246,12 @@ export function situationOptionStates(
           : undefined,
     },
     ippatsu: {
-      disabled: tenhou || !input.riichi || openHand || input.kita > 0,
+      disabled: tenhou || !input.riichi || openHand,
       hint: tenhou
         ? 'ippatsu-tenhou'
         : openHand
           ? 'riichi-open-hand'
-          : input.riichi && input.kita > 0
-            ? 'ippatsu-kita'
-            : undefined,
+          : undefined,
     },
     riichi: {
       disabled: tenhou || openHand,

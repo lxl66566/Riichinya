@@ -68,7 +68,6 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'houtei-chankan-conflict': () => '河底撈魚と槍槓は同時に成立しません',
     'houtei-needs-ron': () => '河底撈魚はロン和了だけです',
     'invalid-tile': p => `牌記譜 ${text(p, 'tile')} が不正です`,
-    'ippatsu-kita-conflict': () => '抜き北で一発は成立しません',
     'ippatsu-needs-riichi': () => '一発には立直が必要です',
     'kita-needs-sanma': () => '抜き北は三麻だけです',
     'kita-range': p =>

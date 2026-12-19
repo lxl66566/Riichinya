@@ -69,7 +69,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
       'chankan-rinshan': t().hintChankanRinshan,
       'chiihou-dealer': t().hintChiihouDealer,
       'haitei-houtei': t().hintHaiteiHoutei,
-      'ippatsu-kita': t().hintIppatsuKita,
       'ippatsu-tenhou': t().hintIppatsuTenhou,
       'riichi-open-hand': t().hintRiichiOpenHand,
       'riichi-tenhou': t().hintRiichiTenhou,

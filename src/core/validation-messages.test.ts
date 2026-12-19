@@ -29,7 +29,6 @@ const CODES: readonly ValidationCode[] = [
   'houtei-chankan-conflict',
   'houtei-needs-ron',
   'invalid-tile',
-  'ippatsu-kita-conflict',
   'ippatsu-needs-riichi',
   'kita-needs-sanma',
   'kita-range',

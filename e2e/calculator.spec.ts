@@ -217,7 +217,7 @@ test('locks riichi on an open hand', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
-test('cancels ippatsu after nuki kita', async ({ page }) => {
+test('keeps ippatsu selectable after nuki kita', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
   await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
@@ -232,13 +232,13 @@ test('cancels ippatsu after nuki kita', async ({ page }) => {
   await ippatsuChip.click();
   await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
 
-  // 抜き北 cancels ippatsu; lowering it back to 0 unlocks the chip again.
+  // Nuki kita before the riichi keeps ippatsu; the input does not track
+  // whether a north was set aside inside the ippatsu window.
   const kita = situationPanel(page).getByRole('group', { name: '拔北' });
   await kita.getByRole('button', { name: '拔北 增加' }).click();
-  await expect(ippatsuChip).toBeDisabled();
-  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'false');
-  await kita.getByRole('button', { name: '拔北 减少' }).click();
   await expect(ippatsuChip).toBeEnabled();
+  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
+  await expect(yakuPanel(page)).toContainText('一发');
 
   expectNoPageErrors(errors);
 });

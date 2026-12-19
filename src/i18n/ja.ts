@@ -181,7 +181,6 @@ export const ja: Messages = {
   hintChankanRinshan: '槍槓と嶺上開花は同時に成立しません',
   hintChiihouDealer: '地和は子だけ',
   hintHaiteiHoutei: '海底摸月と河底撈魚は同時に成立しません',
-  hintIppatsuKita: '抜き北で一発は成立しません',
   hintIppatsuTenhou: '天和・地和に一発はありません',
   hintRiichiOpenHand: '立直には門前が必要です',
   hintRiichiTenhou: '天和・地和に立直はありません',

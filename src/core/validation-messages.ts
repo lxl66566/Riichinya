@@ -32,7 +32,6 @@ export type ValidationCode =
   | 'houtei-chankan-conflict'
   | 'houtei-needs-ron'
   | 'invalid-tile'
-  | 'ippatsu-kita-conflict'
   | 'ippatsu-needs-riichi'
   | 'kita-needs-sanma'
   | 'kita-range'
@@ -141,7 +140,6 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'houtei-chankan-conflict': () => '河底与抢杠不能同时成立',
   'houtei-needs-ron': () => '河底只能荣和',
   'invalid-tile': p => `牌记谱 ${text(p, 'tile')} 无效`,
-  'ippatsu-kita-conflict': () => '拔北会取消一发',
   'ippatsu-needs-riichi': () => '一发需要立直',
   'kita-needs-sanma': () => '只有三麻能拔北',
   'kita-range': p => `拔北数量为 0-${text(p, 'max')}，当前 ${text(p, 'kita')}`,
@@ -218,7 +216,6 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       'Houtei and chankan are mutually exclusive.',
     'houtei-needs-ron': () => 'Houtei is a ron win.',
     'invalid-tile': p => `Invalid tile: ${text(p, 'tile')}.`,
-    'ippatsu-kita-conflict': () => 'Setting a 北 aside cancels ippatsu.',
     'ippatsu-needs-riichi': () => 'Ippatsu needs a riichi declaration.',
     'kita-needs-sanma': () => 'Kita can only be declared in sanma.',
     'kita-range': p =>

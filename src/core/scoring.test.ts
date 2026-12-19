@@ -995,17 +995,15 @@ describe('validation', () => {
     ).toContain('tenhou-haitei-conflict');
   });
 
-  it('cancels ippatsu when a 北 is set aside', () => {
-    expect(
-      codesOf(
-        handInput('234p456p789p234s5p5p', '5p', {
-          ippatsu: true,
-          kita: 1,
-          riichi: true,
-          rule: 'sanma',
-        }),
-      ),
-    ).toEqual(['ippatsu-kita-conflict']);
+  it('keeps ippatsu beside a 北 set aside before the riichi', () => {
+    const input = handInput('234p456p789p234s5p5p', '5p', {
+      ippatsu: true,
+      kita: 1,
+      riichi: true,
+      rule: 'sanma',
+    });
+    expect(codesOf(input)).toEqual([]);
+    expect(yakuNames(bestOf(input))).toContain('ippatsu');
   });
 
   it('keeps ippatsu beside an own ankan', () => {

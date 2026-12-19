@@ -172,7 +172,6 @@ export interface Messages {
 
   hintChiihouDealer: string;
   hintHaiteiHoutei: string;
-  hintIppatsuKita: string;
   hintIppatsuTenhou: string;
   hintRiichiOpenHand: string;
   hintRiichiTenhou: string;

@@ -174,7 +174,6 @@ export const zh: Messages = {
   hintChankanRinshan: '抢杠与岭上开花不能同时成立',
   hintChiihouDealer: '地和仅闲家',
   hintHaiteiHoutei: '海底摸月与河底捞鱼不能同时成立',
-  hintIppatsuKita: '拔北会取消一发',
   hintIppatsuTenhou: '天和/地和没有一发',
   hintRiichiOpenHand: '立直需要门清',
   hintRiichiTenhou: '天和/地和不能立直',

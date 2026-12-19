@@ -439,12 +439,6 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   if (input.ippatsu && !input.riichi && !input.doubleRiichi) {
     fail(errors, 'ippatsu-needs-riichi');
   }
-  // 一発 spans the draws of the riichi turn; extracting a 北 ends it. The
-  // winner's own ankan does not, because the library keeps an ankan hand
-  // closed and grants ippatsu on any closed hand.
-  if (input.ippatsu && input.kita > 0) {
-    fail(errors, 'ippatsu-kita-conflict');
-  }
 }
 
 function validateMeld(
