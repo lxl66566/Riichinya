@@ -18,12 +18,17 @@ export const MAX_RIICHI_STICKS = 10;
 export type RiichiMode = 'double' | 'none' | 'riichi';
 
 export type SituationHint =
+  | 'chankan-houtei'
   | 'chankan-rinshan'
   | 'chiihou-dealer'
   | 'haitei-houtei'
+  | 'ippatsu-kita'
   | 'ippatsu-tenhou'
+  | 'riichi-open-hand'
   | 'riichi-tenhou'
-  | 'tenhou-dealer';
+  | 'rinshan-kan'
+  | 'tenhou-dealer'
+  | 'tenhou-meld';
 
 export type SituationOption =
   | 'chankan'
@@ -145,6 +150,12 @@ export function reconcile(input: HandState): HandState {
   }
   if (next.tenhou || next.chiihou) {
     next.honba = 0;
+    next.riichi = false;
+    next.doubleRiichi = false;
+    next.rinshan = false;
+    next.chankan = false;
+    next.haitei = false;
+    next.houtei = false;
   }
   if (next.rinshan) {
     next.chankan = false;
@@ -153,6 +164,9 @@ export function reconcile(input: HandState): HandState {
   }
   if (next.haitei) {
     next.houtei = false;
+  }
+  if (next.houtei) {
+    next.chankan = false;
   }
   if (next.doubleRiichi) {
     next.riichi = true;
@@ -163,6 +177,9 @@ export function reconcile(input: HandState): HandState {
   next.honba = clamp(next.honba, 0, MAX_HONBA);
   next.riichiSticks = clamp(next.riichiSticks, 0, MAX_RIICHI_STICKS);
   next.kita = next.rule === 'sanma' ? clamp(next.kita, 0, MAX_KITA) : 0;
+  if (next.kita > 0) {
+    next.ippatsu = false;
+  }
   const forcedTsumo =
     next.tenhou || next.chiihou || next.rinshan || next.haitei;
   const forcedRon = next.houtei || next.chankan;
@@ -197,38 +214,71 @@ export function situationOptionStates(
 ): Record<SituationOption, SituationOptionState> {
   const isDealer = input.seatWind === 'east';
   const tenhou = input.tenhou || input.chiihou;
+  const openHand = input.melds.some(meld => meld.kind !== 'ankan');
+  const melded = input.melds.length > 0;
+  const canRinshan =
+    input.melds.some(
+      meld =>
+        meld.kind === 'daiminkan' ||
+        meld.kind === 'ankan' ||
+        meld.kind === 'shouminkan',
+    ) ||
+    (input.rule === 'sanma' && input.kita > 0);
   return {
     chankan: {
-      disabled: input.rinshan || input.haitei || tenhou,
-      hint: input.rinshan ? 'chankan-rinshan' : undefined,
+      disabled: input.rinshan || input.haitei || input.houtei || tenhou,
+      hint: input.rinshan
+        ? 'chankan-rinshan'
+        : input.houtei
+          ? 'chankan-houtei'
+          : undefined,
     },
     chiihou: {
-      disabled: isDealer,
-      hint: isDealer ? 'chiihou-dealer' : undefined,
+      disabled: isDealer || melded,
+      hint: isDealer ? 'chiihou-dealer' : melded ? 'tenhou-meld' : undefined,
     },
     haitei: {
       disabled: input.houtei || input.chankan || input.rinshan || tenhou,
       hint: input.houtei ? 'haitei-houtei' : undefined,
     },
     houtei: {
-      disabled: input.haitei || input.rinshan || tenhou,
-      hint: input.haitei ? 'haitei-houtei' : undefined,
+      disabled: input.haitei || input.chankan || input.rinshan || tenhou,
+      hint: input.haitei
+        ? 'haitei-houtei'
+        : input.chankan
+          ? 'chankan-houtei'
+          : undefined,
     },
     ippatsu: {
-      disabled: tenhou || !input.riichi,
-      hint: tenhou ? 'ippatsu-tenhou' : undefined,
+      disabled: tenhou || !input.riichi || openHand || input.kita > 0,
+      hint: tenhou
+        ? 'ippatsu-tenhou'
+        : openHand
+          ? 'riichi-open-hand'
+          : input.riichi && input.kita > 0
+            ? 'ippatsu-kita'
+            : undefined,
     },
     riichi: {
-      disabled: tenhou,
-      hint: tenhou ? 'riichi-tenhou' : undefined,
+      disabled: tenhou || openHand,
+      hint: tenhou
+        ? 'riichi-tenhou'
+        : openHand
+          ? 'riichi-open-hand'
+          : undefined,
     },
     rinshan: {
-      disabled: input.chankan || input.houtei || tenhou,
-      hint: input.chankan ? 'chankan-rinshan' : undefined,
+      disabled:
+        input.chankan || input.houtei || input.haitei || tenhou || !canRinshan,
+      hint: input.chankan
+        ? 'chankan-rinshan'
+        : canRinshan
+          ? undefined
+          : 'rinshan-kan',
     },
     tenhou: {
-      disabled: !isDealer,
-      hint: isDealer ? undefined : 'tenhou-dealer',
+      disabled: !isDealer || melded,
+      hint: !isDealer ? 'tenhou-dealer' : melded ? 'tenhou-meld' : undefined,
     },
   };
 }

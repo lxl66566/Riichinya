@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultRuleOptions } from '../input-state';
 import { COMPLETE_HAND, sampleHand } from './hand-fixtures';
 import { createHandState, isWinningTileSet } from './hand-state';
+import { makeMeld } from './melds';
 import {
   applySituationPatch,
   situationOptionStates,
@@ -80,11 +81,109 @@ describe('situation consistency', () => {
     });
   });
 
+  it('clears flags that cannot coexist with the toggled one', () => {
+    const riichi = applySituationPatch(sampleHand(COMPLETE_HAND), {
+      ippatsu: true,
+      riichiMode: 'riichi',
+    });
+    const tenhou = applySituationPatch(riichi, { tenhou: true });
+    expect(tenhou.riichi).toBe(false);
+    expect(tenhou.doubleRiichi).toBe(false);
+    expect(tenhou.ippatsu).toBe(false);
+
+    const houtei = applySituationPatch(createHandState('yonma', RULES), {
+      chankan: true,
+      houtei: true,
+    });
+    expect(houtei.chankan).toBe(false);
+    expect(houtei.houtei).toBe(true);
+
+    const sanmaRiichi = applySituationPatch(
+      applySituationPatch(createHandState('sanma', RULES), {
+        ippatsu: true,
+        riichiMode: 'riichi',
+      }),
+      { kita: 1 },
+    );
+    expect(sanmaRiichi.ippatsu).toBe(false);
+  });
+
+  it('disables riichi, tenhou and ippatsu when the hand has an open meld', () => {
+    const open = makeMeld(sampleHand(COMPLETE_HAND), 'pon', [0, 1, 2]);
+    expect(situationOptionStates(open).riichi).toEqual({
+      disabled: true,
+      hint: 'riichi-open-hand',
+    });
+    expect(situationOptionStates(open).tenhou).toEqual({
+      disabled: true,
+      hint: 'tenhou-meld',
+    });
+    expect(situationOptionStates(open).chiihou.disabled).toBe(true);
+
+    const riichi = applySituationPatch(sampleHand(COMPLETE_HAND), {
+      ippatsu: true,
+      riichiMode: 'riichi',
+    });
+    const openRiichi = { ...riichi, melds: open.melds };
+    expect(situationOptionStates(openRiichi).ippatsu).toEqual({
+      disabled: true,
+      hint: 'riichi-open-hand',
+    });
+
+    const ankan = makeMeld(
+      sampleHand(['1m', '1m', '1m', '1m']),
+      'ankan',
+      [0, 1, 2, 3],
+    );
+    expect(situationOptionStates(ankan).riichi.disabled).toBe(false);
+  });
+
+  it('disables ippatsu after nuki kita and rinshan without a kan', () => {
+    const sanmaRiichi = applySituationPatch(createHandState('sanma', RULES), {
+      riichiMode: 'riichi',
+    });
+    const nuki = applySituationPatch(sanmaRiichi, { kita: 1 });
+    expect(situationOptionStates(nuki).ippatsu).toEqual({
+      disabled: true,
+      hint: 'ippatsu-kita',
+    });
+    expect(situationOptionStates(nuki).rinshan.disabled).toBe(false);
+
+    const plain = createHandState('yonma', RULES);
+    expect(situationOptionStates(plain).rinshan).toEqual({
+      disabled: true,
+      hint: 'rinshan-kan',
+    });
+    const kan = makeMeld(
+      sampleHand(['1m', '1m', '1m', '1m']),
+      'ankan',
+      [0, 1, 2, 3],
+    );
+    expect(situationOptionStates(kan).rinshan.disabled).toBe(false);
+  });
+
   it('disables options that cannot combine with the current flags', () => {
     const haitei = applySituationPatch(createHandState('yonma', RULES), {
       haitei: true,
     });
     expect(situationOptionStates(haitei).houtei.disabled).toBe(true);
+    expect(situationOptionStates(haitei).rinshan.disabled).toBe(true);
+
+    const houtei = applySituationPatch(createHandState('yonma', RULES), {
+      houtei: true,
+    });
+    expect(situationOptionStates(houtei).chankan).toEqual({
+      disabled: true,
+      hint: 'chankan-houtei',
+    });
+
+    const chankan = applySituationPatch(createHandState('yonma', RULES), {
+      chankan: true,
+    });
+    expect(situationOptionStates(chankan).houtei).toEqual({
+      disabled: true,
+      hint: 'chankan-houtei',
+    });
 
     const east = situationOptionStates(createHandState('yonma', RULES));
     expect(east.tenhou.disabled).toBe(false);

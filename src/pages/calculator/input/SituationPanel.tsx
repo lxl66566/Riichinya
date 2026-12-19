@@ -65,12 +65,17 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
     (props.disabled ?? false) || (optionState(key).disabled && !active);
   const hintText = (hint: SituationHint): string =>
     ({
+      'chankan-houtei': t().hintChankanHoutei,
       'chankan-rinshan': t().hintChankanRinshan,
       'chiihou-dealer': t().hintChiihouDealer,
       'haitei-houtei': t().hintHaiteiHoutei,
+      'ippatsu-kita': t().hintIppatsuKita,
       'ippatsu-tenhou': t().hintIppatsuTenhou,
+      'riichi-open-hand': t().hintRiichiOpenHand,
       'riichi-tenhou': t().hintRiichiTenhou,
+      'rinshan-kan': t().hintRinshanKan,
       'tenhou-dealer': t().hintTenhouDealer,
+      'tenhou-meld': t().hintTenhouMeld,
     })[hint];
   const hints = (): string[] =>
     [

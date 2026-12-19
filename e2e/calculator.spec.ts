@@ -192,6 +192,57 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   expectNoPageErrors(errors);
 });
 
+test('locks riichi on an open hand', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('555m555p777s999p11z');
+  await selectTiles(page, ['五万', '五万', '五万']);
+  await selectionBar(page).getByRole('button', { name: '碰' }).click();
+  await expect(tray(page).getByRole('group', { name: /^碰/ })).toBeVisible();
+
+  // An open meld rules out riichi, so only 无 stays selectable.
+  const riichi = situationPanel(page).getByRole('group', { name: '立直' });
+  await expect(
+    riichi.getByRole('button', { exact: true, name: '立直' }),
+  ).toBeDisabled();
+  await expect(
+    riichi.getByRole('button', { exact: true, name: '两立直' }),
+  ).toBeDisabled();
+  await expect(
+    riichi.getByRole('button', { exact: true, name: '无' }),
+  ).toBeEnabled();
+
+  expectNoPageErrors(errors);
+});
+
+test('cancels ippatsu after nuki kita', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await chooseRule(page, '三麻');
+  await page.keyboard.type('123p567p234s67s99s8s');
+  await choose(page, '自风', '南');
+  await choose(page, '立直', '立直');
+
+  const ippatsuChip = situationPanel(page).getByRole('button', {
+    name: '一发',
+  });
+  await ippatsuChip.click();
+  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
+
+  // 抜き北 cancels ippatsu; lowering it back to 0 unlocks the chip again.
+  const kita = situationPanel(page).getByRole('group', { name: '拔北' });
+  await kita.getByRole('button', { name: '拔北 增加' }).click();
+  await expect(ippatsuChip).toBeDisabled();
+  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'false');
+  await kita.getByRole('button', { name: '拔北 减少' }).click();
+  await expect(ippatsuChip).toBeEnabled();
+
+  expectNoPageErrors(errors);
+});
+
 test('dora indicators add han and fill the dora chips', async ({ page }) => {
   const errors = watchPageErrors(page);
   await enterHand(page, RIICHI_KEYS);

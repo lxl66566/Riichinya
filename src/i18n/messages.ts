@@ -167,14 +167,19 @@ export interface Messages {
   // --- han unit ---
   /** Han unit of compact record labels and table columns: 翻 / 飜. */
   hanUnit: string;
+  hintChankanHoutei: string;
   hintChankanRinshan: string;
 
   hintChiihouDealer: string;
   hintHaiteiHoutei: string;
+  hintIppatsuKita: string;
   hintIppatsuTenhou: string;
+  hintRiichiOpenHand: string;
   hintRiichiTenhou: string;
+  hintRinshanKan: string;
   hintTenhouDealer: string;
   hintTenhouHonba: string;
+  hintTenhouMeld: string;
   honba: string;
   honbaField: string;
   ippatsu: string;
