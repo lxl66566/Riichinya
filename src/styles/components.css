@@ -204,6 +204,31 @@
   color: var(--text);
 }
 
+/* --- seat reorder handle --- */
+.game-seat-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.game-seat-handle:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.game-seat-handle:active {
+  cursor: grabbing;
+}
+
 /* --- badge --- */
 .ui-badge {
   display: inline-flex;

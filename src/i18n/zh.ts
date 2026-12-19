@@ -214,8 +214,6 @@ export const zh: Messages = {
   meldCalledFrom: '鸣牌来源',
   meldChiFromKamicha: '上家（固定）',
   methodField: '方式',
-  moveDown: '下移',
-  moveUp: '上移',
   mustBeInteger: name => `${name}必须是整数`,
   nav: route =>
     ({
@@ -309,10 +307,8 @@ export const zh: Messages = {
   refYakuOpen: '副露',
   refYakuStacking: '复合',
   remove: '删除',
-  rename: '重命名',
   renameActionShort: '改名',
   renamePlayerTitle: '重命名玩家',
-  renameSessionTitle: '重命名对局',
   resultApply: '记入牌局',
   resultCopied: '已复制结果',
   resultCopy: '复制结果',
@@ -353,6 +349,7 @@ export const zh: Messages = {
   save: '保存',
   scoreIntegerRequired: '分数必须是整数',
   scoreUnchanged: '分数没有变化',
+  seatDragHandle: name => `拖动 ${name} 以调整座位顺序`,
   seatWind: '自风',
   sessionDefaultName: count => `对局 ${String(count)}`,
   sessionListLabel: '对局列表',
@@ -444,7 +441,7 @@ export const zh: Messages = {
     `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
   tableSeatsHint: '座位顺序只影响之后的记分，已有记录按玩家保留。',
   tableSeatsLabel: '座位顺序',
-  tableSettingsHint: '修改规则、起手、返点与马点，已有记录保持不变。',
+  tableSettingsHint: '修改名称、起手、返点与马点，已有记录保持不变。',
   tableSettingsTitle: '牌局设置',
   tableSettlementEditWarning: drift =>
     `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可保存。`,

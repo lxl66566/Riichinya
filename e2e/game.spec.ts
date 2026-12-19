@@ -685,6 +685,33 @@ test('incomplete table warns and hides uma', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('edits the session name and table in one dialog', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '合并牌局', playerNames: PLAYERS });
+
+  await page.getByRole('button', { name: '牌局设置' }).click();
+  const dialog = page.getByRole('dialog', { name: '牌局设置' });
+  await expect(dialog.getByLabel('对局名称')).toHaveValue('合并牌局');
+  await fillField(dialog.getByLabel('对局名称'), '改名牌局');
+  await fillField(dialog.getByLabel('2位'), '10');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  const renamed = ['2位', '玩家乙', '25,000', '0', '+10,000', '+10,000'];
+  await expect(
+    page.getByRole('heading', { level: 2, name: '改名牌局' }),
+  ).toBeVisible();
+  await expectBoardRow(page, '玩家乙', renamed);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '改名牌局' }),
+  ).toBeVisible();
+  await expectBoardRow(page, '玩家乙', renamed);
+
+  expectNoPageErrors(errors);
+});
+
 test('renames a player from the board action', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
@@ -890,7 +917,34 @@ test('reorders seats for later records only', async ({ page }) => {
 
   await page.getByRole('button', { name: '牌局设置' }).click();
   const dialog = page.getByRole('dialog', { name: '牌局设置' });
-  await dialog.getByRole('button', { name: '上移 玩家乙' }).click();
+  // The form scrolls internally; drag from the visible seat list.
+  const centers = await dialog.evaluate(element => {
+    const form = element.querySelector('.game-form');
+    if (form instanceof HTMLElement) {
+      form.scrollTop = form.scrollHeight;
+    }
+    return [...element.querySelectorAll('.game-seat-handle')].map(handle => {
+      const rect = handle.getBoundingClientRect();
+      return {
+        label: handle.getAttribute('aria-label') ?? '',
+        x: rect.x + rect.width / 2,
+        y: rect.y + rect.height / 2,
+      };
+    });
+  });
+  const centerOf = (name: string) => {
+    const center = centers.find(item => item.label.includes(name));
+    if (center === undefined) {
+      throw new Error(`seat handle not found: ${name}`);
+    }
+    return center;
+  };
+  const source = centerOf('玩家乙');
+  const target = centerOf('玩家甲');
+  await page.mouse.move(source.x, source.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 5 });
+  await page.mouse.up();
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(dialog).toBeHidden();
 
@@ -968,17 +1022,15 @@ test('corrects the preset of a table that already has entries', async ({
     ['4位', '玩家丁', '22,000', '-3,000', '-15,000', '-18,000'],
   ]);
 
-  // A rule switch would leave the four seats and the stored deltas in a table
-  // that deals three, so the store refuses it and the dialog explains why.
+  // The rule stays fixed: switching would leave seats and log in a table that
+  // deals a different count, so the dialog only shows the stored rule.
   await page.getByRole('button', { name: '牌局设置' }).click();
-  await dialog
-    .getByRole('group', { name: '规则' })
-    .getByRole('button', { name: '三麻' })
-    .click();
-  await dialog.getByRole('button', { name: '保存' }).click();
-  await expect(dialog).toContainText(
-    '该对局有 4 名玩家，切换规则需要 3 名；请先删除全部记录再切换。',
-  );
+  await expect(dialog.getByRole('group', { name: '规则' })).toHaveCount(0);
+  await expect(dialog.getByText('四麻', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('4位')).toHaveValue('-15');
+  await expect(
+    dialog.getByRole('button', { name: /^拖动 .* 以调整座位顺序$/ }),
+  ).toHaveCount(4);
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('四麻', { exact: true })).toBeVisible();

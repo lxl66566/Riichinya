@@ -20,7 +20,6 @@ import {
   type Session,
   type SessionEntry,
   type SessionStatePatch,
-  type SessionTablePatch,
   sessionPot,
 } from '../../store/sessions';
 import {
@@ -46,8 +45,10 @@ import RoundStateBar from './RoundStateBar';
 import RoundStateDialog from './RoundStateDialog';
 import ScoreBoard from './ScoreBoard';
 import SessionCreateDialog from './SessionCreateDialog';
+import SessionSettingsDialog, {
+  type SessionSettingsDraft,
+} from './SessionSettingsDialog';
 import { describeStoreError } from './store-errors';
-import TableSettingsDialog from './TableSettingsDialog';
 
 type DialogState =
   | { entry: SessionEntry; kind: 'deleteEntry' }
@@ -58,9 +59,8 @@ type DialogState =
   | { kind: 'deleteSession' }
   | { kind: 'quickHand' }
   | { kind: 'renamePlayer'; playerId: string }
-  | { kind: 'renameSession' }
   | { kind: 'roundState' }
-  | { kind: 'tableSettings' };
+  | { kind: 'sessionSettings' };
 
 /** How long a deleted entry stays restorable. */
 const UNDO_WINDOW_MS = 10_000;
@@ -158,18 +158,6 @@ function GamePage(): JSX.Element {
     }
   };
 
-  const handleRenameSession = (
-    session: Session,
-    name: string,
-  ): string | undefined => {
-    try {
-      store.renameSession(session.id, name);
-      return undefined;
-    } catch (caught) {
-      return describeStoreError(caught, locale());
-    }
-  };
-
   const handleRenamePlayer = (
     session: Session,
     playerId: string,
@@ -254,12 +242,14 @@ function GamePage(): JSX.Element {
     }
   };
 
-  const handleUpdateTable = (
+  const handleUpdateSessionSettings = (
     session: Session,
-    patch: SessionTablePatch,
+    draft: SessionSettingsDraft,
   ): string | undefined => {
     try {
-      store.updateSessionTable(session.id, patch);
+      // Table validation runs first so a rejected table leaves the name alone.
+      store.updateSessionTable(session.id, draft.table);
+      store.renameSession(session.id, draft.name);
       return undefined;
     } catch (caught) {
       return describeStoreError(caught, locale());
@@ -403,29 +393,15 @@ function GamePage(): JSX.Element {
                 <div class="flex items-center gap-1">
                   <h2 class="text-base font-bold">{session().name}</h2>
                   <Button
-                    ariaLabel={t().rename}
+                    ariaLabel={t().tableSettingsTitle}
                     class="game-icon-button"
                     onClick={() => {
-                      setDialog({ kind: 'renameSession' });
+                      setDialog({ kind: 'sessionSettings' });
                     }}
                     size="sm"
                     variant="ghost"
                   >
                     <span aria-hidden="true" class="i-lucide-pencil h-4 w-4" />
-                  </Button>
-                  <Button
-                    ariaLabel={t().tableSettingsTitle}
-                    class="game-icon-button"
-                    onClick={() => {
-                      setDialog({ kind: 'tableSettings' });
-                    }}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    <span
-                      aria-hidden="true"
-                      class="i-lucide-sliders-horizontal h-4 w-4"
-                    />
                   </Button>
                   <Button
                     ariaLabel={t().remove}
@@ -530,20 +506,6 @@ function GamePage(): JSX.Element {
           onClose={closeDialog}
           onCreated={handleCreateSession}
         />
-      </Show>
-
-      <Show
-        when={dialog()?.kind === 'renameSession' ? activeSession() : undefined}
-      >
-        {session => (
-          <RenameDialog
-            initialName={session().name}
-            label={t().sessionNameLabel}
-            onClose={closeDialog}
-            onRename={name => handleRenameSession(session(), name)}
-            title={t().renameSessionTitle}
-          />
-        )}
       </Show>
 
       <Show when={renamePlayerTarget()}>
@@ -651,12 +613,14 @@ function GamePage(): JSX.Element {
       </Show>
 
       <Show
-        when={dialog()?.kind === 'tableSettings' ? activeSession() : undefined}
+        when={
+          dialog()?.kind === 'sessionSettings' ? activeSession() : undefined
+        }
       >
         {session => (
-          <TableSettingsDialog
+          <SessionSettingsDialog
             onClose={closeDialog}
-            onSubmit={patch => handleUpdateTable(session(), patch)}
+            onSubmit={draft => handleUpdateSessionSettings(session(), draft)}
             session={session()}
           />
         )}

@@ -223,8 +223,6 @@ export const ja: Messages = {
   meldCalledFrom: '鳴牌元',
   meldChiFromKamicha: '上家（固定）',
   methodField: '方法',
-  moveDown: '下へ',
-  moveUp: '上へ',
   mustBeInteger: name => `${name}は整数で入力してください`,
   nav: route =>
     ({
@@ -320,10 +318,8 @@ export const ja: Messages = {
   refYakuOpen: '副露',
   refYakuStacking: '複合',
   remove: '削除',
-  rename: '名前変更',
   renameActionShort: '名前変更',
   renamePlayerTitle: 'プレイヤーの名前変更',
-  renameSessionTitle: '対局の名前変更',
   resultApply: '対局に記録',
   resultCopied: '結果をコピーしました',
   resultCopy: '結果をコピー',
@@ -368,6 +364,7 @@ export const ja: Messages = {
   save: '保存',
   scoreIntegerRequired: '点数は整数で入力してください',
   scoreUnchanged: '点数が変わっていません',
+  seatDragHandle: name => `${name} をドラッグして座席順を調整`,
   seatWind: '自風',
   sessionDefaultName: count => `対局 ${String(count)}`,
   sessionListLabel: '対局リスト',
@@ -467,7 +464,7 @@ export const ja: Messages = {
     '座席順はこれからの記分だけに影響し、既存の記録はプレイヤー単位で残ります。',
   tableSeatsLabel: '座席順',
   tableSettingsHint:
-    'ルール、持ち点、返点、ウマを変更します。既存の記録は残ります。',
+    '名前、持ち点、返点、ウマを変更します。既存の記録は残ります。',
   tableSettingsTitle: '対局設定',
   tableSettlementEditWarning: drift =>
     `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま保存できます。`,

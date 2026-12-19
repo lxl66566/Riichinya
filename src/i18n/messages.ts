@@ -202,8 +202,6 @@ export interface Messages {
   meldCalledFrom: string;
   meldChiFromKamicha: string;
   methodField: string;
-  moveDown: string;
-  moveUp: string;
   mustBeInteger: (name: string) => string;
 
   nav: (route: RouteId) => string;
@@ -288,10 +286,8 @@ export interface Messages {
   refYakuOpen: string;
   refYakuStacking: string;
   remove: string;
-  rename: string;
   renameActionShort: string;
   renamePlayerTitle: string;
-  renameSessionTitle: string;
   resultApply: string;
   resultCopied: string;
   resultCopy: string;
@@ -333,6 +329,7 @@ export interface Messages {
 
   scoreIntegerRequired: string;
   scoreUnchanged: string;
+  seatDragHandle: (name: string) => string;
   seatWind: string;
   sessionDefaultName: (count: number) => string;
   sessionListLabel: string;
@@ -422,7 +419,7 @@ export interface Messages {
   tableSeatsHint: string;
   tableSeatsLabel: string;
   tableSettingsHint: string;
-  /** Dialog title and accessible name of the session card's settings icon. */
+  /** Dialog title and accessible name of the session card's edit icon. */
   tableSettingsTitle: string;
   /** Points an unbalanced table creates or destroys; the argument is signed. */
   tableSettlementEditWarning: (drift: string) => string;

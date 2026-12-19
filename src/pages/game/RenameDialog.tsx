@@ -8,7 +8,7 @@ import { TextField } from './Fields';
 export interface RenameDialogProps {
   /** Current name; the field starts here so a typo fix stays cheap. */
   initialName: string;
-  /** Accessible label of the text field, e.g. 对局名称. */
+  /** Accessible label of the text field, e.g. 玩家名称. */
   label: string;
   onClose: () => void;
   /** Returns an error message, or undefined when the store accepted the name. */
@@ -16,7 +16,7 @@ export interface RenameDialogProps {
   title: string;
 }
 
-/** Renames a session or one of its players. */
+/** Renames one player. */
 function RenameDialog(props: RenameDialogProps): JSX.Element {
   const t = useMessages();
   const [name, setName] = createSignal(props.initialName);
