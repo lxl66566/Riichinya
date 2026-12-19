@@ -23,12 +23,16 @@ export function describeStoreError(caught: unknown, locale: Locale): string {
 
 function describeFailure(failure: SessionFailure, t: Messages): string {
   switch (failure.code) {
+    case 'dealerNotFound':
+      return t.storeDealerNotFound;
     case 'duplicateEntryId':
       return t.storeDuplicateEntryId;
     case 'duplicateSessionId':
       return t.storeDuplicateSessionId;
     case 'entryNotFound':
       return t.storeEntryNotFound;
+    case 'honbaInvalid':
+      return t.storeHonbaInvalid(failure.count);
     case 'invalidSession':
       return t.storeInvalidSession(failure.issues.join('；'));
     case 'nonZeroSum':
@@ -37,11 +41,17 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
       return t.storePlayerCount(failure.count, MIN_PLAYERS, MAX_PLAYERS);
     case 'playerNotFound':
       return t.storePlayerNotFound;
+    case 'playerOrderInvalid':
+      return t.storePlayerOrderInvalid;
     case 'potUnderflow':
       return t.storePotUnderflow(
         formatPoints(failure.amount),
         formatPoints(failure.pot),
       );
+    case 'roundNumberInvalid':
+      return t.storeRoundNumberInvalid(failure.count);
+    case 'roundWindInvalid':
+      return t.storeRoundWindInvalid;
     case 'ruleSeats':
       return t.tableRuleSwitchBlocked(failure.count, failure.expected);
     case 'sessionNotFound':

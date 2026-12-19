@@ -3,7 +3,6 @@
  * the turn order used by the scorekeeper.
  */
 import { applyPayment } from '../../../core/payments';
-import { seatsFor } from '../../../core/rules';
 import type {
   Direction,
   HandInput,
@@ -20,8 +19,16 @@ import {
   type Session,
   type SessionPlayer,
   sessionPot,
+  sessionSeatList,
   type CalculatorHandDetail,
 } from '../../../store/sessions';
+
+/** Seat roles stored beside a hand so it can be re-mapped after a miss. */
+export interface HandRecordRoles {
+  dealerPlayerId?: string;
+  discarderPlayerId?: string;
+  winnerPlayerId?: string;
+}
 
 export interface SessionSeat {
   player: SessionPlayer;
@@ -43,6 +50,23 @@ export function applyBlockReason(
   const seats = sessionSeats(session);
   if (!seats.some(item => item.seat === winnerSeat)) {
     return t.applyBlockWinnerMissing(seatLabel(winnerSeat, locale));
+  }
+  // The calculator payment was derived from its own seat and round values, so a
+  // mismatch would record either the wrong dealer split or the wrong yaku.
+  if (winnerSeat !== input.seatWind) {
+    return t.applyBlockSeatWind(
+      seatLabel(winnerSeat, locale),
+      seatLabel(input.seatWind, locale),
+    );
+  }
+  if (session.roundWind !== input.roundWind) {
+    return t.applyBlockRoundWind(
+      seatLabel(session.roundWind, locale),
+      seatLabel(input.roundWind, locale),
+    );
+  }
+  if (session.honba !== input.honba) {
+    return t.applyBlockHonba(session.honba, input.honba);
   }
   const sticks = input.riichiSticks * RIICHI_STICK_VALUE;
   if (sticks > sessionPot(session)) {
@@ -67,13 +91,16 @@ export function applyBlockReason(
 export function handRecordDetail(
   input: HandInput,
   interpretation: ScoreInterpretation,
+  roles: HandRecordRoles = {},
 ): CalculatorHandDetail {
   return {
+    ...roles,
     fu: interpretation.fu,
     han: interpretation.han,
     honba: input.honba,
     limit: interpretation.limit,
     points: interpretation.payment.totalReceipt,
+    riichiSticks: input.riichiSticks,
     roundWind: input.roundWind,
     source: 'calculator',
     winMethod: input.winMethod,
@@ -124,10 +151,10 @@ export function sessionBlockReason(
   return undefined;
 }
 
-/** Session players zipped with the seats of their rule kind. */
+/** Session players zipped with the seats derived from the current dealer. */
 export function sessionSeats(session: Session): SessionSeat[] {
-  return seatsFor(session.rule).flatMap((seat, index) => {
-    const player = session.players[index];
-    return player === undefined ? [] : [{ player, seat }];
-  });
+  return sessionSeatList(session).map(item => ({
+    player: item.player,
+    seat: item.direction,
+  }));
 }

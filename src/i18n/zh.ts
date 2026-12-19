@@ -13,15 +13,21 @@ export const zh: Messages = {
   actionColumn: '操作',
   applyBlockDiscarderMissing: seat => `放铳者 ${seat} 不在该对局中。`,
   applyBlockedTag: ' · 不可记入',
+  applyBlockHonba: (sessionHonba, handHonba) =>
+    `对局本场为 ${String(sessionHonba)}，计算器里是 ${String(handHonba)}。`,
   applyBlockNeedsDiscarder: '荣和需要先在输入中选择放铳家。',
   applyBlockPlayerCount: (found, expected) =>
     `该对局有 ${String(found)} 名玩家，需要 ${String(expected)} 名。`,
 
   applyBlockPotShort: (need, pot) =>
     `供托不足：需要取走 ${String(need)} 点，当前供托 ${String(pot)} 点。`,
+  applyBlockRoundWind: (sessionWind, handWind) =>
+    `对局场风为${sessionWind}，计算器里是${handWind}。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
     `该对局为${sessionRule}，当前计算为${handRule}。`,
 
+  applyBlockSeatWind: (winnerSeat, handSeat) =>
+    `和了者自风为${winnerSeat}，计算器里是${handSeat}。`,
   applyBlockSelectSession: '请选择对局。',
   applyBlockWinnerIsDiscarder: '和了者不能是放铳者。',
   applyBlockWinnerMissing: seat => `和了者 ${seat} 不在该对局中。`,
@@ -145,6 +151,8 @@ export const zh: Messages = {
   handActionsRed: '切换赤5',
   handActionsRemove: '删除',
   handClearWinning: '取消和了牌',
+  handEditFixedHint:
+    '计算器记录只修正和了者、放铳者与亲家；番符、役与供托保持不变。',
   handInputRegion: '手牌输入',
   handMeldHintLimit: '副露最多 4 组',
   handMeldHintSanmaNoChi: '三麻没有吃',
@@ -201,6 +209,8 @@ export const zh: Messages = {
   meldCalledFrom: '鸣牌来源',
   meldChiFromKamicha: '上家（固定）',
   methodField: '方式',
+  moveDown: '下移',
+  moveUp: '上移',
   mustBeInteger: name => `${name}必须是整数`,
   nav: route =>
     ({
@@ -319,6 +329,13 @@ export const zh: Messages = {
   riichiSticks: '供托',
   riichiSticksField: '供托（立直棒）',
   roundField: '局（可留空）',
+  roundNumberField: '局数',
+  roundStateAdjust: '调整局况',
+  roundStateHint: '调整局况只影响之后的记分，已有记录按玩家保留。',
+  roundStateRenchan: '连庄',
+  roundStateRotate: '轮庄',
+  roundStateSeats: '座位',
+  roundStateTitle: '局况',
   roundWind: '场风',
   rule: '规则',
   ruleName: rule => (rule === 'sanma' ? '三麻' : '四麻'),
@@ -396,21 +413,29 @@ export const zh: Messages = {
   storageWriteFailed:
     '用户数据未能保存到本地存储，刷新页面后最近的更改会丢失。',
   // --- session store errors ---
+  storeDealerNotFound: '找不到亲家，请重新打开对局。',
   storeDuplicateEntryId: '已存在编号相同的记录，请重新录入。',
   storeDuplicateSessionId: '已存在编号相同的对局，请重新打开对局列表。',
   storeEntryNotFound: '这条记录已不存在，请重新打开对局。',
+  storeHonbaInvalid: count => `本场数必须是非负整数，当前为 ${String(count)}。`,
   storeInvalidSession: issues => `对局数据校验未通过：${issues}。`,
   storeNonZeroSum: sum => `点数合计必须为 0，当前为 ${sum}。`,
   storePlayerCount: (count, min, max) =>
     `对局需要 ${String(min)}–${String(max)} 名玩家，当前为 ${String(count)} 名。`,
   storePlayerNotFound: '找不到该玩家，请重新打开对局。',
+  storePlayerOrderInvalid: '座位顺序必须包含当前全部玩家。',
   storePotUnderflow: (amount, pot) =>
     `供托不足：这条记录要取走 ${amount} 点，但当时供托只有 ${pot} 点；请先删除取走供托的和了记录。`,
+  storeRoundNumberInvalid: count =>
+    `局数必须是正整数，当前为 ${String(count)}。`,
+  storeRoundWindInvalid: '场风与当前桌型不匹配。',
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
   tableRuleSwitchBlocked: (count, expected) =>
     `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
+  tableSeatsHint: '座位顺序只影响之后的记分，已有记录按玩家保留。',
+  tableSeatsLabel: '座位顺序',
   tableSettingsHint: '修改规则、起手、返点与马点，已有记录保持不变。',
   tableSettingsTitle: '牌局设置',
   tableSettlementEditWarning: drift =>

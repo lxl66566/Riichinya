@@ -300,7 +300,10 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(dialog).toContainText('供托 0');
   await expect(dialog).not.toContainText('记入后');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
-  await expect(dialog).toContainText('已记入「计算牌局」。');
+  await expect(dialog).toBeHidden();
+  await expect(resultPanel(page).getByRole('status')).toContainText(
+    '已记入「计算牌局」。',
+  );
 
   await page.goto('./#/game');
   await expect(
@@ -325,6 +328,122 @@ test('records the scored hand into a session', async ({ page }) => {
     '-15,000',
     '-16,300',
   ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('records a hand to the rotated dealer seat', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '换庄牌局', playerNames: PLAYERS });
+  await page.getByRole('button', { name: '轮庄' }).click();
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
+
+  await enterHand(page, RIICHI_KEYS);
+  // 自风 东 is the dealer seat, now 玩家乙 after the rotation.
+  await choose(page, '自风', '东');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('south');
+  await expect(resultPanel(page)).toContainText('2,000点');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByLabel('和了者')).toHaveValue('east');
+  await expect(dialog).toContainText('放铳者：南 玩家丙');
+  await expect(dialog).toContainText('+2,000');
+  await expect(dialog).toContainText('-2,000');
+  await dialog.getByRole('button', { name: '记入牌局' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(resultPanel(page).getByRole('status')).toContainText(
+    '已记入「换庄牌局」。',
+  );
+
+  await page.goto('./#/game');
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '27,000',
+    '+2,000',
+    '+15,000',
+    '+17,000',
+  ]);
+  await expectBoardRow(page, '玩家丙', [
+    '4位',
+    '玩家丙',
+    '23,000',
+    '-2,000',
+    '-15,000',
+    '-17,000',
+  ]);
+
+  // The record can be re-mapped to a child winner without re-entering the hand:
+  // 40符1翻 pays 1300 instead of the dealer 2000.
+  const log = entryLog(page);
+  await log
+    .getByRole('listitem')
+    .filter({ hasText: '和了' })
+    .getByRole('button', { name: '编辑' })
+    .click();
+  const edit = page.getByRole('dialog', { name: '编辑记录' });
+  await expect(edit).toContainText(
+    '计算器记录只修正和了者、放铳者与亲家；番符、役与供托保持不变。',
+  );
+  await edit
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家丙' })
+    .click();
+  await expect(edit).toContainText('+1,300');
+  await expect(edit).toContainText('-1,300');
+  await edit.getByRole('button', { name: '保存' }).click();
+  await expect(edit).toBeHidden();
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '26,300',
+    '+1,300',
+    '+15,000',
+    '+16,300',
+  ]);
+  await expectBoardRow(page, '玩家丙', [
+    '4位',
+    '玩家丙',
+    '23,700',
+    '-1,300',
+    '-15,000',
+    '-16,300',
+  ]);
+  await expect(log.getByRole('listitem')).toContainText(
+    '東场 荣和 立直 40符1翻 1300点',
+  );
+
+  expectNoPageErrors(errors);
+});
+
+test('blocks a hand whose round wind differs from the table', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '南场牌局', playerNames: PLAYERS });
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '场风' })
+    .getByRole('button', { name: '南' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '南');
+  await choose(page, '立直', '立直');
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByRole('alert')).toContainText(
+    '对局场风为南，计算器里是东。',
+  );
+  await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeDisabled();
 
   expectNoPageErrors(errors);
 });
@@ -358,7 +477,10 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
   await expect(dialog).toContainText('供托 1,000，记入后 0');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
-  await expect(dialog).toContainText('已记入「供托牌局」。');
+  await expect(dialog).toBeHidden();
+  await expect(resultPanel(page).getByRole('status')).toContainText(
+    '已记入「供托牌局」。',
+  );
 
   await page.goto('./#/game');
   await expect(page.getByText('供托 0')).toBeVisible();

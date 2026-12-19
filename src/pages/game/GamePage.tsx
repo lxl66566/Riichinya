@@ -19,6 +19,7 @@ import {
   RULE_PLAYER_COUNT,
   type Session,
   type SessionEntry,
+  type SessionStatePatch,
   type SessionTablePatch,
   sessionPot,
 } from '../../store/sessions';
@@ -30,11 +31,14 @@ import {
   formatPoints,
   signedPoints,
 } from './deltas';
-import { entryLogLabel } from './entry-detail';
+import { entryLogLabel, hasHandRoles } from './entry-detail';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog, { type EntryLogUndo } from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
 import RenameDialog from './RenameDialog';
+import { nextRoundState, type RoundAdvance } from './round-state';
+import RoundStateBar from './RoundStateBar';
+import RoundStateDialog from './RoundStateDialog';
 import ScoreBoard from './ScoreBoard';
 import SessionCreateDialog from './SessionCreateDialog';
 import { describeStoreError } from './store-errors';
@@ -50,6 +54,7 @@ type DialogState =
   | { kind: 'quickHand' }
   | { kind: 'renamePlayer'; playerId: string }
   | { kind: 'renameSession' }
+  | { kind: 'roundState' }
   | { kind: 'tableSettings' };
 
 /** How long a deleted entry stays restorable. */
@@ -256,6 +261,25 @@ function GamePage(): JSX.Element {
     }
   };
 
+  const handleRoundPatch = (
+    session: Session,
+    patch: SessionStatePatch,
+  ): string | undefined => {
+    try {
+      store.updateSessionState(session.id, patch);
+      return undefined;
+    } catch (caught) {
+      return describeStoreError(caught, locale());
+    }
+  };
+
+  const handleAdvanceRound = (session: Session, advance: RoundAdvance) => {
+    const failure = handleRoundPatch(session, nextRoundState(session, advance));
+    if (failure !== undefined) {
+      setPageError(failure);
+    }
+  };
+
   /** Undo affordance of one session; the target belongs to the session it came from. */
   const undoFor = (sessionId: string): EntryLogUndo | undefined => {
     const target = deleted();
@@ -435,6 +459,19 @@ function GamePage(): JSX.Element {
               </div>
             </section>
 
+            <RoundStateBar
+              onAdjust={() => {
+                setDialog({ kind: 'roundState' });
+              }}
+              onRenchan={() => {
+                handleAdvanceRound(session(), 'renchan');
+              }}
+              onRotate={() => {
+                handleAdvanceRound(session(), 'rotate');
+              }}
+              session={session()}
+            />
+
             <ScoreBoard
               onCorrect={playerId => {
                 setDialog({ kind: 'correct', playerId });
@@ -571,13 +608,39 @@ function GamePage(): JSX.Element {
 
       <Show when={editTarget()}>
         {target => (
-          <EntryDialog
-            entry={target().entry}
-            onClose={closeDialog}
-            onSubmit={draft =>
-              handleUpdateEntry(target().session, target().entry, draft)
+          <Show
+            fallback={
+              <EntryDialog
+                entry={target().entry}
+                onClose={closeDialog}
+                onSubmit={draft =>
+                  handleUpdateEntry(target().session, target().entry, draft)
+                }
+                session={target().session}
+              />
             }
-            session={target().session}
+            when={hasHandRoles(target().entry)}
+          >
+            <QuickHandDialog
+              entry={target().entry}
+              onClose={closeDialog}
+              onSubmit={draft =>
+                handleUpdateEntry(target().session, target().entry, draft)
+              }
+              session={target().session}
+            />
+          </Show>
+        )}
+      </Show>
+
+      <Show
+        when={dialog()?.kind === 'roundState' ? activeSession() : undefined}
+      >
+        {session => (
+          <RoundStateDialog
+            onClose={closeDialog}
+            onSubmit={patch => handleRoundPatch(session(), patch)}
+            session={session()}
           />
         )}
       </Show>

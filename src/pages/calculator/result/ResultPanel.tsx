@@ -68,6 +68,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   const [selected, setSelected] = createSignal(0);
   const [copyStatus, setCopyStatus] = createSignal<CopyStatus>();
   const [applyOpen, setApplyOpen] = createSignal(false);
+  const [applyNotice, setApplyNotice] = createSignal<string>();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
 
   const interpretations = (): ScoreResult['interpretations'] =>
@@ -201,6 +202,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 </Button>
                 <Button
                   onClick={() => {
+                    setApplyNotice(undefined);
                     setApplyOpen(true);
                   }}
                   size="sm"
@@ -208,6 +210,14 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                   {t().resultApply}
                 </Button>
               </div>
+
+              <Show when={applyNotice()}>
+                {notice => (
+                  <div class="flex" role="status">
+                    <Badge tone="success">{notice()}</Badge>
+                  </div>
+                )}
+              </Show>
 
               <Show when={copyStatus()}>
                 {status => (
@@ -233,6 +243,9 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 interpretation={interpretation()}
                 onClose={() => {
                   setApplyOpen(false);
+                }}
+                onRecorded={sessionName => {
+                  setApplyNotice(t().applyRecorded(sessionName));
                 }}
               />
             </Show>

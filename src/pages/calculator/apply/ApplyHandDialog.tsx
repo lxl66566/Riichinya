@@ -46,11 +46,8 @@ export interface ApplyHandDialogProps {
   hand: HandInput;
   interpretation: ScoreInterpretation;
   onClose: () => void;
-}
-
-interface Feedback {
-  text: string;
-  tone: 'danger' | 'success';
+  /** Called after the entry lands, before the dialog closes; the page shows the notice. */
+  onRecorded: (sessionName: string) => void;
 }
 
 function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
@@ -65,8 +62,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const [winnerSeat, setWinnerSeat] = createSignal<Direction>(
     untrack(() => props.hand.seatWind),
   );
-  const [feedback, setFeedback] = createSignal<Feedback>();
-  const [recorded, setRecorded] = createSignal(false);
+  const [feedback, setFeedback] = createSignal<string>();
 
   const selected = createMemo<Session | undefined>(() =>
     sessions().find(session => session.id === sessionId()),
@@ -77,6 +73,9 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   });
   const discarder = createMemo(() =>
     seats().find(item => item.seat === props.hand.from),
+  );
+  const winnerSeatItem = createMemo(() =>
+    seats().find(item => item.seat === winnerSeat()),
   );
   const blockReason = createMemo(() => {
     const session = selected();
@@ -120,7 +119,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     };
   });
   const canSubmit = (): boolean =>
-    selected() !== undefined && blockReason() === undefined && !recorded();
+    selected() !== undefined && blockReason() === undefined;
 
   createEffect(() => {
     // A session switch can remove the current seat, e.g. 四麻 → 三麻.
@@ -133,13 +132,11 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const chooseSession = (id: string): void => {
     setSessionId(id);
     setFeedback(undefined);
-    setRecorded(false);
   };
 
   const chooseWinner = (seat: Direction): void => {
     setWinnerSeat(seat);
     setFeedback(undefined);
-    setRecorded(false);
   };
 
   const submit = (): void => {
@@ -148,8 +145,19 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     if (session === undefined || deltaById === undefined) {
       return;
     }
+    const winner = winnerSeatItem();
+    if (winner === undefined) {
+      return;
+    }
+    const discarderItem = discarder();
     try {
-      const detail = handRecordDetail(props.hand, props.interpretation);
+      const detail = handRecordDetail(props.hand, props.interpretation, {
+        dealerPlayerId: session.dealerPlayerId,
+        ...(props.hand.winMethod === 'ron' && discarderItem !== undefined
+          ? { discarderPlayerId: discarderItem.player.id }
+          : {}),
+        winnerPlayerId: winner.player.id,
+      });
       store.addEntry(session.id, {
         createdAt: Date.now(),
         deltas: deltaById,
@@ -160,16 +168,10 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
         label: handDetailLabel(detail, 'zh'),
         potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
       });
-      setRecorded(true);
-      setFeedback({
-        text: t().applyRecorded(session.name),
-        tone: 'success',
-      });
+      props.onRecorded(session.name);
+      props.onClose();
     } catch (caught) {
-      setFeedback({
-        text: describeStoreError(caught, locale()),
-        tone: 'danger',
-      });
+      setFeedback(describeStoreError(caught, locale()));
     }
   };
 
@@ -178,7 +180,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       actions={
         <>
           <Button onClick={props.onClose} variant="ghost">
-            {recorded() ? t().close : t().cancel}
+            {t().cancel}
           </Button>
           <Button disabled={!canSubmit()} onClick={submit}>
             {t().applyTitle}
@@ -248,6 +250,9 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
                 {item => (
                   <option value={item.seat}>
                     {seatLabel(item.seat, locale())} {item.player.name}
+                    {item.player.id === selected()?.dealerPlayerId
+                      ? `（${t().dealerShort}）`
+                      : ''}
                   </option>
                 )}
               </For>
@@ -312,16 +317,9 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
         </Show>
 
         <Show when={feedback()}>
-          {value => (
-            <p
-              class={
-                value().tone === 'danger'
-                  ? 'text-[13px] text-[var(--danger)]'
-                  : 'text-[13px] text-[var(--success)]'
-              }
-              role={value().tone === 'danger' ? 'alert' : 'status'}
-            >
-              {value().text}
+          {message => (
+            <p class="text-[13px] text-[var(--danger)]" role="alert">
+              {message()}
             </p>
           )}
         </Show>

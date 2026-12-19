@@ -20,10 +20,13 @@ import type { Messages } from '../../i18n/messages';
 import { winMethodLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
+  dealerSeatIndex,
   RIICHI_STICK_VALUE,
+  type CalculatorHandDetail,
+  type HandEntryDetail,
   type Session,
   sessionPot,
-  type QuickHandDetail,
+  type SessionEntry,
 } from '../../store/sessions';
 import {
   DELTA_CHIP_CLASS,
@@ -43,8 +46,11 @@ import {
   QuickHandError,
   toPlayerDeltas,
 } from './hand-quick';
+import { roundLabelText } from './round-state';
 
 export interface QuickHandDialogProps {
+  /** Present when editing a hand record that carries seat roles. */
+  entry?: SessionEntry;
   onClose: () => void;
   /** Returns an error message, or undefined when the store accepted the entry. */
   onSubmit: (draft: EntryDraft) => string | undefined;
@@ -57,27 +63,112 @@ type PreviewResult = QuickHandPreview | { error: string };
 
 interface QuickHandPreview {
   deltas: number[];
-  detail: QuickHandDetail;
+  detail: HandEntryDetail;
   potDelta: number;
 }
 
-/** Adds a hand from the table without opening the full calculator. */
+/** Narrowing guard for details that carry both fu and han. */
+function hasFuHan(
+  detail: HandEntryDetail,
+): detail is HandEntryDetail & { fu: number; han: number } {
+  return detail.fu !== undefined && detail.han !== undefined;
+}
+
+/** Adds or re-maps a hand from the table without opening the full calculator. */
 function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
   const t = useMessages();
   const locale = useLocale();
-  const [winnerSeat, setWinnerSeat] = createSignal(0);
-  const [dealerSeat, setDealerSeat] = createSignal(0);
-  const [method, setMethod] = createSignal<WinMethod>('ron');
-  const [mode, setMode] = createSignal<PaymentMode>('hanFu');
-  const [discarderSeat, setDiscarderSeat] = createSignal(1);
-  const [hanText, setHanText] = createSignal('3');
-  const [fuText, setFuText] = createSignal('30');
-  const [honbaText, setHonbaText] = createSignal('0');
-  const [sticksText, setSticksText] = createSignal('0');
-  const [round, setRound] = createSignal('東1局');
-  const [payments, setPayments] = createSignal<string[]>(
-    untrack(() => props.session.players.map(() => '0')),
+  const stored = untrack(() => props.entry);
+  const storedDetail = stored?.detail;
+  const calculatorEdit = storedDetail?.source === 'calculator';
+  const editing = stored !== undefined;
+
+  const initialDealer = untrack(() => {
+    const fromDetail = storedDetail?.dealerPlayerId;
+    return seatIndexById(
+      props.session,
+      fromDetail,
+      dealerSeatIndex(props.session),
+    );
+  });
+  const initialWinner = untrack(() =>
+    seatIndexById(props.session, storedDetail?.winnerPlayerId, 0),
   );
+  const initialDiscarder = untrack(() => {
+    const fromDetail = seatIndexById(
+      props.session,
+      storedDetail?.discarderPlayerId,
+      initialWinner === 0 ? 1 : 0,
+    );
+    return fromDetail === initialWinner
+      ? initialWinner === 0
+        ? 1
+        : 0
+      : fromDetail;
+  });
+  const initialSticks = untrack(() => {
+    if (storedDetail?.riichiSticks !== undefined) {
+      return String(storedDetail.riichiSticks);
+    }
+    if (stored !== undefined && stored.potDelta % RIICHI_STICK_VALUE === 0) {
+      return String(Math.max(0, -stored.potDelta / RIICHI_STICK_VALUE));
+    }
+    return '0';
+  });
+  const initialHonba = untrack(() =>
+    storedDetail !== undefined
+      ? String(storedDetail.honba)
+      : String(props.session.honba),
+  );
+  const initialMode = untrack<PaymentMode>(() => {
+    if (storedDetail?.source === 'quick' && storedDetail.fu === undefined) {
+      return 'manual';
+    }
+    return 'hanFu';
+  });
+  const initialPayments = untrack(() =>
+    props.session.players.map((player, seat) => {
+      if (seat === initialWinner || stored === undefined) {
+        return '0';
+      }
+      const delta = stored.deltas[player.id] ?? 0;
+      return String(Math.max(0, -delta));
+    }),
+  );
+
+  const [winnerSeat, setWinnerSeat] = createSignal(initialWinner);
+  const [dealerSeat, setDealerSeat] = createSignal(initialDealer);
+  const [method, setMethod] = createSignal<WinMethod>(
+    untrack(() => storedDetail?.winMethod ?? 'ron'),
+  );
+  const [mode, setMode] = createSignal<PaymentMode>(initialMode);
+  const [discarderSeat, setDiscarderSeat] = createSignal(initialDiscarder);
+  const [hanText, setHanText] = createSignal(
+    untrack(() =>
+      storedDetail !== undefined && hasFuHan(storedDetail)
+        ? String(storedDetail.han)
+        : '3',
+    ),
+  );
+  const [fuText, setFuText] = createSignal(
+    untrack(() =>
+      storedDetail !== undefined && hasFuHan(storedDetail)
+        ? String(storedDetail.fu)
+        : '30',
+    ),
+  );
+  const [honbaText, setHonbaText] = createSignal(initialHonba);
+  const [sticksText, setSticksText] = createSignal(initialSticks);
+  const [roundText, setRoundText] = createSignal(
+    untrack(() =>
+      storedDetail?.source === 'quick'
+        ? storedDetail.roundText
+        : storedDetail?.source === 'calculator'
+          ? ''
+          : roundLabelText(props.session),
+    ),
+  );
+  const [payments, setPayments] = createSignal<string[]>(initialPayments);
   const [error, setError] = createSignal('');
 
   const methodOptions = createMemo<readonly SegmentedOption<WinMethod>[]>(
@@ -92,13 +183,34 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       { label: t().directPointsMode, value: 'manual' },
     ],
   );
-
   const seatOptions = (excludeSeat?: number): SegmentedOption<string>[] =>
     props.session.players.map((player, seat) => ({
       disabled: seat === excludeSeat,
       label: player.name,
       value: String(seat),
     }));
+  const dealerOptions = (): SegmentedOption<string>[] =>
+    props.session.players.map((player, seat) => ({
+      label: player.name,
+      value: String(seat),
+    }));
+
+  const effectiveMode = (): PaymentMode => (calculatorEdit ? 'hanFu' : mode());
+  const effectiveMethod = (): WinMethod =>
+    storedDetail?.source === 'calculator' ? storedDetail.winMethod : method();
+  const currentHonba = (): string =>
+    editing && !calculatorEdit
+      ? honbaText()
+      : String(storedDetail?.honba ?? props.session.honba);
+  const currentRound = (): string => {
+    if (storedDetail?.source === 'calculator') {
+      return '';
+    }
+    if (editing) {
+      return roundText();
+    }
+    return roundLabelText(props.session);
+  };
 
   const chooseWinner = (value: string) => {
     const seat = Number(value);
@@ -118,17 +230,73 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
     try {
       const winner = winnerSeat();
       const dealer = dealerSeat();
+      const players = props.session.players;
+      const winnerPlayer = players[winner];
+      const dealerPlayer = players[dealer];
+      if (winnerPlayer === undefined || dealerPlayer === undefined) {
+        throw new Error(t().gamePlayerMissing);
+      }
+      const winMethod = effectiveMethod();
+      const honbaValue = requireInteger(currentHonba(), t().honbaField, t());
       const sticks = requireInteger(sticksText(), t().riichiSticks, t());
-      assertPotCovers(sticks, sessionPot(props.session));
+      const availablePot = sessionPot(props.session) - (stored?.potDelta ?? 0);
+      assertPotCovers(sticks, availablePot);
       const potDelta = 0 - sticks * RIICHI_STICK_VALUE;
+      const discarderPlayer = players[discarderSeat()];
+      if (winMethod === 'ron' && discarderPlayer === undefined) {
+        throw new Error(t().gamePlayerMissing);
+      }
       const labelInput = {
+        dealerPlayerId: dealerPlayer.id,
         dealerSeat: dealer,
-        honba: 0,
-        round: round(),
-        winMethod: method(),
+        honba: honbaValue,
+        riichiSticks: sticks,
+        round: currentRound(),
+        winMethod,
+        winnerPlayerId: winnerPlayer.id,
         winnerSeat: winner,
+        ...(winMethod === 'ron' && discarderPlayer !== undefined
+          ? { discarderPlayerId: discarderPlayer.id }
+          : {}),
       };
-      if (mode() === 'manual') {
+
+      if (storedDetail?.source === 'calculator') {
+        const fu = storedDetail.fu;
+        const han = storedDetail.han;
+        const common = {
+          dealerSeat: dealer,
+          fu,
+          han,
+          honba: honbaValue,
+          riichiSticks: sticks,
+          rule: props.session.rule,
+          winnerSeat: winner,
+        };
+        const deltas =
+          winMethod === 'ron'
+            ? hanFuDeltas({
+                ...common,
+                discarderSeat: discarderSeat(),
+                winMethod: 'ron',
+              })
+            : hanFuDeltas({ ...common, winMethod: 'tsumo' });
+        const detail: CalculatorHandDetail = {
+          ...storedDetail,
+          dealerPlayerId: dealerPlayer.id,
+          points: deltas[winner] ?? 0,
+          riichiSticks: sticks,
+          winnerPlayerId: winnerPlayer.id,
+          ...(winMethod === 'ron' && discarderPlayer !== undefined
+            ? { discarderPlayerId: discarderPlayer.id }
+            : {}),
+        };
+        if (winMethod !== 'ron') {
+          delete detail.discarderPlayerId;
+        }
+        return { deltas, detail, potDelta };
+      }
+
+      if (effectiveMode() === 'manual') {
         const entered = props.session.players.map((player, seat) =>
           seat === winner
             ? 0
@@ -152,7 +320,6 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
 
       const han = requireInteger(hanText(), t().hanField, t());
       const fu = requireInteger(fuText(), t().fuField, t());
-      const honba = requireInteger(honbaText(), t().honbaField, t());
       const expectedPlayers = seatCount(props.session.rule);
       if (props.session.players.length !== expectedPlayers) {
         throw new Error(
@@ -165,20 +332,20 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       if (fu < 20 || fu > 110) {
         throw new Error(t().quickFuRange);
       }
-      if (honba < 0) {
+      if (honbaValue < 0) {
         throw new Error(t().quickHonbaNegative);
       }
       const common = {
         dealerSeat: dealer,
         fu,
         han,
-        honba,
+        honba: honbaValue,
         riichiSticks: sticks,
         rule: props.session.rule,
         winnerSeat: winner,
       };
       const deltas =
-        method() === 'ron'
+        winMethod === 'ron'
           ? hanFuDeltas({
               ...common,
               discarderSeat: discarderSeat(),
@@ -187,7 +354,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           : hanFuDeltas({ ...common, winMethod: 'tsumo' });
       return {
         deltas,
-        detail: handDetail({ ...labelInput, fu, han, honba }),
+        detail: handDetail({ ...labelInput, fu, han }),
         potDelta,
       };
     } catch (caught) {
@@ -253,15 +420,23 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
             {t().cancel}
           </Button>
           <Button disabled={previewData() === undefined} onClick={submit}>
-            {t().recordHandButton}
+            {editing ? t().save : t().recordHandButton}
           </Button>
         </>
       }
       onClose={props.onClose}
       open
-      title={t().quickHandTitle}
+      title={editing ? t().editEntryTitle : t().quickHandTitle}
     >
       <div class="game-form">
+        <Show when={!editing}>
+          <p class="game-form-hint">
+            {roundLabelText(props.session)} · {String(props.session.honba)}
+            {t().honba} · {t().shareDealer}{' '}
+            {props.session.players[dealerSeatIndex(props.session)]?.name ?? ''}
+          </p>
+        </Show>
+
         <div class="game-field">
           <span class="game-field-label">{t().winnerField}</span>
           <SegmentedControl
@@ -271,36 +446,53 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
             value={String(winnerSeat())}
           />
         </div>
-        <div class="game-field">
-          <span class="game-field-label">{t().methodField}</span>
-          <SegmentedControl
-            label={t().winMethodField}
-            onChange={setMethod}
-            options={methodOptions()}
-            value={method()}
-          />
-        </div>
-        <div class="game-field">
-          <span class="game-field-label">{t().entryModeField}</span>
-          <SegmentedControl
-            label={t().entryModeField}
-            onChange={setMode}
-            options={modeOptions()}
-            value={mode()}
-          />
-        </div>
-        <div class="game-field">
-          <span class="game-field-label">{t().shareDealer}</span>
-          <SegmentedControl
-            label={t().shareDealer}
-            onChange={value => {
-              setDealerSeat(Number(value));
-            }}
-            options={seatOptions()}
-            value={String(dealerSeat())}
-          />
-        </div>
-        <Show when={method() === 'ron'}>
+
+        <Show
+          fallback={
+            <div class="game-field">
+              <span class="game-field-label">{t().methodField}</span>
+              <SegmentedControl
+                label={t().methodField}
+                onChange={setMethod}
+                options={methodOptions()}
+                value={method()}
+              />
+            </div>
+          }
+          when={!calculatorEdit}
+        >
+          <p class="game-form-hint">
+            {winMethodLabel(effectiveMethod(), locale())}
+          </p>
+        </Show>
+
+        <Show when={!calculatorEdit}>
+          <div class="game-field">
+            <span class="game-field-label">{t().entryModeField}</span>
+            <SegmentedControl
+              label={t().entryModeField}
+              onChange={setMode}
+              options={modeOptions()}
+              value={mode()}
+            />
+          </div>
+        </Show>
+
+        <Show when={editing}>
+          <div class="game-field">
+            <span class="game-field-label">{t().shareDealer}</span>
+            <SegmentedControl
+              label={t().shareDealer}
+              onChange={value => {
+                setDealerSeat(Number(value));
+              }}
+              options={dealerOptions()}
+              value={String(dealerSeat())}
+            />
+          </div>
+        </Show>
+
+        <Show when={effectiveMethod() === 'ron'}>
           <div class="game-field">
             <span class="game-field-label">{t().quickDiscarderField}</span>
             <SegmentedControl
@@ -312,6 +504,10 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
               value={String(discarderSeat())}
             />
           </div>
+        </Show>
+
+        <Show when={storedDetail?.source === 'calculator'}>
+          <p class="game-form-hint">{t().handEditFixedHint}</p>
         </Show>
 
         <Show
@@ -332,41 +528,58 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
               </For>
             </div>
           }
-          when={mode() === 'hanFu'}
+          when={effectiveMode() === 'hanFu'}
         >
-          <div class="game-field-row">
-            <PointsField
-              label={t().hanField}
-              onChange={setHanText}
-              value={hanText()}
-            />
-            <PointsField
-              label={t().fuField}
-              onChange={setFuText}
-              value={fuText()}
-            />
-            <PointsField
-              label={t().honbaField}
-              onChange={setHonbaText}
-              value={honbaText()}
-            />
-          </div>
-          <p class="game-form-hint">{t().quickYakumanHint}</p>
+          <Show
+            fallback={
+              <p class="game-form-hint">
+                {storedDetail?.source === 'calculator'
+                  ? `${t().fuHan(storedDetail.fu, storedDetail.han)} ${String(storedDetail.honba)}${t().quickHonba}`
+                  : ''}
+              </p>
+            }
+            when={!calculatorEdit}
+          >
+            <div class="game-field-row">
+              <PointsField
+                label={t().hanField}
+                onChange={setHanText}
+                value={hanText()}
+              />
+              <PointsField
+                label={t().fuField}
+                onChange={setFuText}
+                value={fuText()}
+              />
+              <Show when={editing}>
+                <PointsField
+                  label={t().honbaField}
+                  onChange={setHonbaText}
+                  value={honbaText()}
+                />
+              </Show>
+            </div>
+            <p class="game-form-hint">{t().quickYakumanHint}</p>
+          </Show>
         </Show>
 
-        <div class="game-field-row">
-          <TextField
-            label={t().roundField}
-            onChange={setRound}
-            placeholder="東1局"
-            value={round()}
-          />
-          <PointsField
-            label={t().riichiSticksField}
-            onChange={setSticksText}
-            value={sticksText()}
-          />
-        </div>
+        <Show when={!calculatorEdit}>
+          <div class="game-field-row">
+            <Show when={editing}>
+              <TextField
+                label={t().roundField}
+                onChange={setRoundText}
+                placeholder="東1局"
+                value={roundText()}
+              />
+            </Show>
+            <PointsField
+              label={t().riichiSticksField}
+              onChange={setSticksText}
+              value={sticksText()}
+            />
+          </div>
+        </Show>
 
         <div class="flex flex-col gap-1.5 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5">
           <Show
@@ -428,6 +641,20 @@ function requireInteger(text: string, name: string, t: Messages): number {
     throw new Error(t.mustBeInteger(name));
   }
   return value;
+}
+
+function seatIndexById(
+  session: Session,
+  playerId: string | undefined,
+  fallback: number,
+): number {
+  if (playerId !== undefined) {
+    const index = session.players.findIndex(player => player.id === playerId);
+    if (index !== -1) {
+      return index;
+    }
+  }
+  return fallback;
 }
 
 export default QuickHandDialog;

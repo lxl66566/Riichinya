@@ -1,4 +1,5 @@
 import {
+  For,
   Index,
   Show,
   createEffect,
@@ -53,6 +54,9 @@ function TableSettingsDialog(props: TableSettingsDialogProps): JSX.Element {
   const [umaTexts, setUmaTexts] = createSignal(
     stored.uma.map(value => String(value)),
   );
+  const [order, setOrder] = createSignal(
+    stored.players.map(player => player.id),
+  );
   const [error, setError] = createSignal('');
 
   const playerCount = () => RULE_PLAYER_COUNT[rule()];
@@ -83,6 +87,25 @@ function TableSettingsDialog(props: TableSettingsDialogProps): JSX.Element {
     setStartScore(preset.startScore);
     setReturnScore(preset.returnScore);
     setUmaTexts(preset.uma);
+    setOrder(previous => previous.slice(0, RULE_PLAYER_COUNT[next]));
+  };
+
+  const playerName = (playerId: string): string =>
+    props.session.players.find(player => player.id === playerId)?.name ??
+    playerId;
+
+  const movePlayer = (from: number, delta: number) => {
+    setOrder(previous => {
+      const to = from + delta;
+      const moved = previous[from];
+      if (moved === undefined || to < 0 || to >= previous.length) {
+        return previous;
+      }
+      const next = [...previous];
+      next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   const updateUma = (rank: number, value: string) => {
@@ -112,6 +135,7 @@ function TableSettingsDialog(props: TableSettingsDialogProps): JSX.Element {
       uma.push(value);
     }
     const failure = props.onSubmit({
+      playerOrder: order(),
       returnScore: returnScoreValue,
       rule: rule(),
       startScore: startScoreValue,
@@ -185,6 +209,43 @@ function TableSettingsDialog(props: TableSettingsDialogProps): JSX.Element {
             {t().tableSettlementEditWarning(signedPoints(drift()))}
           </p>
         </Show>
+        <div class="game-field">
+          <span class="game-field-label">{t().tableSeatsLabel}</span>
+          <div class="flex flex-col gap-1">
+            <For each={order()}>
+              {(playerId, index) => (
+                <div class="flex items-center gap-2">
+                  <span class="min-w-0 flex-1 text-sm wrap-anywhere">
+                    {playerName(playerId)}
+                  </span>
+                  <Button
+                    ariaLabel={`${t().moveUp} ${playerName(playerId)}`}
+                    disabled={index() === 0}
+                    onClick={() => {
+                      movePlayer(index(), -1);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    ariaLabel={`${t().moveDown} ${playerName(playerId)}`}
+                    disabled={index() === order().length - 1}
+                    onClick={() => {
+                      movePlayer(index(), 1);
+                    }}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    ↓
+                  </Button>
+                </div>
+              )}
+            </For>
+          </div>
+          <p class="game-form-hint">{t().tableSeatsHint}</p>
+        </div>
         <p class="game-form-hint">{t().tableSettingsHint}</p>
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>

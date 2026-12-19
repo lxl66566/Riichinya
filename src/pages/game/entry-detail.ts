@@ -60,3 +60,18 @@ export function handDetailLabel(
   }
   return parts.filter(part => part !== '').join(' ');
 }
+
+/** True when a hand record stores enough roles to be re-calculated in place. */
+export function hasHandRoles(entry: SessionEntry): boolean {
+  const detail = entry.detail;
+  if (detail === undefined) {
+    return false;
+  }
+  if (
+    detail.dealerPlayerId === undefined ||
+    detail.winnerPlayerId === undefined
+  ) {
+    return false;
+  }
+  return detail.winMethod !== 'ron' || detail.discarderPlayerId !== undefined;
+}

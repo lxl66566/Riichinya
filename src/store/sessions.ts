@@ -14,6 +14,7 @@ import type { YakuName } from 'riichi-score';
 import * as v from 'valibot';
 
 import { RIICHI_STICK_VALUE } from '../core/payments';
+import { seatsFor } from '../core/rules';
 import type { Direction, LimitId, RuleKind, WinMethod } from '../core/types';
 import {
   copyStoredRaw,
@@ -35,7 +36,7 @@ export { RIICHI_STICK_VALUE };
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
-export interface CalculatorHandDetail {
+export interface CalculatorHandDetail extends HandRoleFields {
   fu: number;
   han: number;
   honba: number;
@@ -56,7 +57,15 @@ export type EntryKind = 'adjust' | 'draw' | 'hand' | 'riichi';
 /** Structured record of a hand entry; lets the log re-render in the UI locale. */
 export type HandEntryDetail = CalculatorHandDetail | QuickHandDetail;
 
-export interface QuickHandDetail {
+export interface HandRoleFields {
+  /** Dealer at the moment the hand was recorded, so the entry can be re-mapped. */
+  dealerPlayerId?: string;
+  discarderPlayerId?: string;
+  riichiSticks?: number;
+  winnerPlayerId?: string;
+}
+
+export interface QuickHandDetail extends HandRoleFields {
   fu?: number;
   han?: number;
   honba: number;
@@ -76,11 +85,17 @@ export interface RulePreset {
 
 export interface Session {
   createdAt: number;
+  /** Player sitting as dealer this hand; stays attached across seat reorders. */
+  dealerPlayerId: string;
   entries: SessionEntry[];
+  /** Current honba of the next hand to record. */
+  honba: number;
   id: string;
   name: string;
   players: SessionPlayer[];
   returnScore: number;
+  roundNumber: number;
+  roundWind: Direction;
   rule: RuleKind;
   startScore: number;
   /** Uma in 1000-point units, indexed by rank - 1. */
@@ -183,8 +198,16 @@ export const DETAIL_YAKU_IDS = [
   'tsuuiisou',
 ] as const satisfies readonly YakuName[];
 
+const roleFields = {
+  dealerPlayerId: v.optional(v.string()),
+  discarderPlayerId: v.optional(v.string()),
+  riichiSticks: v.optional(integerSchema),
+  winnerPlayerId: v.optional(v.string()),
+};
+
 const handDetailSchema = v.variant('source', [
   v.object({
+    ...roleFields,
     fu: integerSchema,
     han: integerSchema,
     honba: integerSchema,
@@ -197,6 +220,7 @@ const handDetailSchema = v.variant('source', [
   }),
   v.pipe(
     v.object({
+      ...roleFields,
       fu: v.optional(integerSchema),
       han: v.optional(integerSchema),
       honba: integerSchema,
@@ -226,17 +250,34 @@ const entrySchema = v.object({
   potDelta: v.optional(integerSchema, 0),
 });
 
-const sessionSchema = v.object({
+// Round state arrived after the first stored sessions; missing fields default
+// to the first player dealing in the east round, which matches the old mapping.
+const sessionShapeSchema = v.object({
   createdAt: integerSchema,
+  dealerPlayerId: v.optional(v.string()),
   entries: v.array(entrySchema),
+  honba: v.optional(integerSchema),
   id: v.string(),
   name: v.string(),
   players: v.array(playerSchema),
   returnScore: integerSchema,
+  roundNumber: v.optional(integerSchema),
+  roundWind: v.optional(v.picklist(['east', 'north', 'south', 'west'])),
   rule: v.picklist(['sanma', 'yonma']),
   startScore: integerSchema,
   uma: v.array(integerSchema),
 });
+
+const sessionSchema = v.pipe(
+  sessionShapeSchema,
+  v.transform((raw): Session => ({
+    ...raw,
+    dealerPlayerId: raw.dealerPlayerId ?? raw.players[0]?.id ?? '',
+    honba: raw.honba ?? 0,
+    roundNumber: raw.roundNumber ?? 1,
+    roundWind: raw.roundWind ?? 'east',
+  })),
+);
 
 export const sessionsSchema = v.array(sessionSchema);
 
@@ -269,16 +310,27 @@ export interface RankedTotal {
   total: number;
 }
 
+export interface SeatedPlayer {
+  direction: Direction;
+  index: number;
+  player: SessionPlayer;
+}
+
 /** Rejection reason of a store edit; the codes are stable, the message is for logs. */
 export type SessionFailure =
   | { amount: number; code: 'potUnderflow'; entryId: string; pot: number }
+  | { code: 'dealerNotFound'; playerId: string }
   | { code: 'duplicateEntryId'; entryId: string }
   | { code: 'duplicateSessionId'; sessionId: string }
   | { code: 'entryNotFound'; entryId: string }
+  | { code: 'honbaInvalid'; count: number }
   | { code: 'invalidSession'; issues: string[] }
   | { code: 'nonZeroSum'; entryId: string; sum: number }
   | { code: 'playerCount'; count: number }
   | { code: 'playerNotFound'; playerId: string }
+  | { code: 'playerOrderInvalid' }
+  | { code: 'roundNumberInvalid'; count: number }
+  | { code: 'roundWindInvalid' }
   | { code: 'ruleSeats'; count: number; expected: number }
   | { code: 'sessionNotFound'; sessionId: string }
   | { code: 'umaCount'; count: number; expected: number }
@@ -295,11 +347,22 @@ export interface SessionsStore extends PersistentSignal<Session[]> {
   /** Replaces the whole list; the import flow calls this after validation. */
   replaceSessions(sessions: readonly Session[]): void;
   updateEntry(sessionId: string, entryId: string, patch: EntryPatch): void;
+  updateSessionState(sessionId: string, patch: SessionStatePatch): void;
   updateSessionTable(sessionId: string, patch: SessionTablePatch): void;
+}
+
+/** Current round values a table can correct; omitted fields stay as stored. */
+export interface SessionStatePatch {
+  dealerPlayerId?: string;
+  honba?: number;
+  roundNumber?: number;
+  roundWind?: Direction;
 }
 
 /** Table values a created session can still correct; omitted fields stay as stored. */
 export interface SessionTablePatch {
+  /** Turn order of the seats; a permutation of the stored player ids. */
+  playerOrder?: readonly string[];
   returnScore?: number;
   /** Only a table whose seats and log fit the new rule may switch. */
   rule?: RuleKind;
@@ -372,13 +435,19 @@ export function createSession(input: CreateSessionInput): Session {
     throw new SessionError([{ code: 'playerCount', count }]);
   }
   const preset = RULE_PRESETS[input.rule];
+  const players = input.playerNames.map(name => ({ id: newId(), name }));
   return {
     createdAt: input.createdAt ?? Date.now(),
+    // A fresh table deals east from the first listed player.
+    dealerPlayerId: players[0]?.id ?? '',
     entries: [],
+    honba: 0,
     id: newId(),
     name: input.name,
-    players: input.playerNames.map(name => ({ id: newId(), name })),
+    players,
     returnScore: preset.returnScore,
+    roundNumber: 1,
+    roundWind: 'east',
     rule: input.rule,
     startScore: preset.startScore,
     uma: [...preset.uma],
@@ -464,10 +533,21 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     updateEntry: (sessionId, entryId, patch) => {
       update(sessionId, session => updateEntry(session, entryId, patch));
     },
+    updateSessionState: (sessionId, patch) => {
+      update(sessionId, session => updateSessionState(session, patch));
+    },
     updateSessionTable: (sessionId, patch) => {
       update(sessionId, session => updateSessionTable(session, patch));
     },
   };
+}
+
+/** Index of the dealer in `players`; validation keeps it inside the roster. */
+export function dealerSeatIndex(session: Session): number {
+  const index = session.players.findIndex(
+    player => player.id === session.dealerPlayerId,
+  );
+  return index === -1 ? 0 : index;
 }
 
 export function deleteEntry(session: Session, entryId: string): Session {
@@ -552,6 +632,15 @@ export function renameSession(session: Session, name: string): Session {
   return { ...session, name };
 }
 
+/** Direction of one player index, rotating so the dealer sits east. */
+export function seatDirectionOf(session: Session, index: number): Direction {
+  const seats = seatsFor(session.rule);
+  const offset = index - dealerSeatIndex(session);
+  return (
+    seats[((offset % seats.length) + seats.length) % seats.length] ?? 'east'
+  );
+}
+
 /** Problem list for a whole session; empty when consistent. */
 export function sessionIssues(session: Session): string[] {
   const issues: string[] = [];
@@ -559,6 +648,24 @@ export function sessionIssues(session: Session): string[] {
   const expected = RULE_PLAYER_COUNT[session.rule];
   if (count < MIN_PLAYERS || count > expected) {
     issues.push(`session ${session.id} has ${String(count)} players`);
+  }
+  if (!session.players.some(player => player.id === session.dealerPlayerId)) {
+    issues.push(
+      `session ${session.id} has dealer ${session.dealerPlayerId} outside its players`,
+    );
+  }
+  if (!seatsFor(session.rule).includes(session.roundWind)) {
+    issues.push(
+      `session ${session.id} has round wind ${session.roundWind} outside its rule`,
+    );
+  }
+  if (!Number.isInteger(session.roundNumber) || session.roundNumber < 1) {
+    issues.push(
+      `session ${session.id} has round number ${String(session.roundNumber)}`,
+    );
+  }
+  if (!Number.isInteger(session.honba) || session.honba < 0) {
+    issues.push(`session ${session.id} has honba ${String(session.honba)}`);
   }
   const ids = new Set<string>();
   for (const player of session.players) {
@@ -587,6 +694,15 @@ export function sessionIssues(session: Session): string[] {
 /** Points in the riichi-stick pot; validation keeps it non-negative. */
 export function sessionPot(session: Session): number {
   return session.entries.reduce((total, entry) => total + entry.potDelta, 0);
+}
+
+/** Every seated player with the direction derived from the current dealer. */
+export function sessionSeatList(session: Session): SeatedPlayer[] {
+  return session.players.map((player, index) => ({
+    direction: seatDirectionOf(session, index),
+    index,
+    player,
+  }));
 }
 
 /** Problem list for a stored session list, including repeated session ids. */
@@ -635,6 +751,41 @@ export function updateEntry(
  * every seat and delta still fits the new rule; an empty table drops the seats
  * the new rule does not deal in, because no entry references them.
  */
+export function updateSessionState(
+  session: Session,
+  patch: SessionStatePatch,
+): Session {
+  const dealerPlayerId = patch.dealerPlayerId ?? session.dealerPlayerId;
+  const honba = patch.honba ?? session.honba;
+  const roundNumber = patch.roundNumber ?? session.roundNumber;
+  const roundWind = patch.roundWind ?? session.roundWind;
+  const failures: SessionFailure[] = [];
+  if (!session.players.some(player => player.id === dealerPlayerId)) {
+    failures.push({ code: 'dealerNotFound', playerId: dealerPlayerId });
+  }
+  if (!Number.isInteger(honba) || honba < 0) {
+    failures.push({ code: 'honbaInvalid', count: honba });
+  }
+  if (!Number.isInteger(roundNumber) || roundNumber < 1) {
+    failures.push({ code: 'roundNumberInvalid', count: roundNumber });
+  }
+  if (!seatsFor(session.rule).includes(roundWind)) {
+    failures.push({ code: 'roundWindInvalid' });
+  }
+  if (failures.length > 0) {
+    throw new SessionError(failures);
+  }
+  const next: Session = {
+    ...session,
+    dealerPlayerId,
+    honba,
+    roundNumber,
+    roundWind,
+  };
+  assertSessionsSchema([next]);
+  return next;
+}
+
 export function updateSessionTable(
   session: Session,
   patch: SessionTablePatch,
@@ -663,8 +814,30 @@ export function updateSessionTable(
       players = players.slice(0, expected);
     }
   }
+  if (patch.playerOrder !== undefined) {
+    const byId = new Map(players.map(player => [player.id, player] as const));
+    const order = patch.playerOrder;
+    const permutation =
+      order.length === players.length &&
+      new Set(order).size === players.length &&
+      order.every(playerId => byId.has(playerId));
+    if (!permutation) {
+      throw new SessionError([{ code: 'playerOrderInvalid' }]);
+    }
+    const ordered: SessionPlayer[] = [];
+    for (const playerId of order) {
+      const player = byId.get(playerId);
+      if (player) {
+        ordered.push(player);
+      }
+    }
+    players = ordered;
+  }
   const next: Session = {
     ...session,
+    dealerPlayerId: players.some(player => player.id === session.dealerPlayerId)
+      ? session.dealerPlayerId
+      : (players[0]?.id ?? session.dealerPlayerId),
     players,
     returnScore: patch.returnScore ?? session.returnScore,
     rule,
@@ -835,12 +1008,16 @@ function entryFailuresAgainst(
 /** English log text of one failure; user-facing copy lives in the game page. */
 function failureMessage(failure: SessionFailure): string {
   switch (failure.code) {
+    case 'dealerNotFound':
+      return `dealer not found: ${failure.playerId}`;
     case 'duplicateEntryId':
       return `repeated entry id: ${failure.entryId}`;
     case 'duplicateSessionId':
       return `session id already stored: ${failure.sessionId}`;
     case 'entryNotFound':
       return `entry not found: ${failure.entryId}`;
+    case 'honbaInvalid':
+      return `honba must be a non-negative integer, got ${String(failure.count)}`;
     case 'invalidSession':
       return `session rejected by validation: ${failure.issues.join('; ')}`;
     case 'nonZeroSum':
@@ -849,8 +1026,14 @@ function failureMessage(failure: SessionFailure): string {
       return `session needs ${String(MIN_PLAYERS)}-${String(MAX_PLAYERS)} players, got ${String(failure.count)}`;
     case 'playerNotFound':
       return `player not found: ${failure.playerId}`;
+    case 'playerOrderInvalid':
+      return 'player order must be a permutation of the stored players';
     case 'potUnderflow':
       return `entry ${failure.entryId} takes ${String(failure.amount)} from a pot of ${String(failure.pot)}`;
+    case 'roundNumberInvalid':
+      return `round number must be a positive integer, got ${String(failure.count)}`;
+    case 'roundWindInvalid':
+      return 'round wind is not part of the rule';
     case 'ruleSeats':
       return `rule switch needs ${String(failure.expected)} seats, the log covers ${String(failure.count)}`;
     case 'sessionNotFound':

@@ -9,6 +9,7 @@ import {
   computeStandings,
   createSession,
   createSessionsStore,
+  dealerSeatIndex,
   deleteEntry,
   DETAIL_YAKU_IDS,
   DROPPED_SESSIONS_STORAGE_NAME,
@@ -25,9 +26,11 @@ import {
   SessionError,
   sessionIssues,
   sessionPot,
+  sessionSeatList,
   sessionsSchema,
   SESSIONS_STORAGE_NAME,
   updateEntry,
+  updateSessionState,
   updateSessionTable,
 } from './sessions';
 
@@ -900,5 +903,127 @@ describe('stored sessions', () => {
     expect(fallbackSecond).toMatch(/^[0-9a-f]{32}$/);
     expect(fallbackFirst).not.toBe(fallbackSecond);
     expect(newId()).not.toBe(newId());
+  });
+});
+
+describe('round state', () => {
+  it('defaults a fresh table to the first player dealing east 1', () => {
+    const session = yonmaSession();
+
+    expect(session.dealerPlayerId).toBe(session.players[0]?.id);
+    expect(session.roundWind).toBe('east');
+    expect(session.roundNumber).toBe(1);
+    expect(session.honba).toBe(0);
+    expect(dealerSeatIndex(session)).toBe(0);
+  });
+
+  it('rotates seat winds so the dealer is always east', () => {
+    const session = yonmaSession();
+    const dealer = session.players[2];
+    if (!dealer) throw new Error('missing player');
+    const rotated = updateSessionState(session, { dealerPlayerId: dealer.id });
+
+    expect(
+      sessionSeatList(rotated).map(item => [item.player.name, item.direction]),
+    ).toEqual([
+      ['甲', 'west'],
+      ['乙', 'north'],
+      ['丙', 'east'],
+      ['丁', 'south'],
+    ]);
+  });
+
+  it('rejects an unknown dealer and out-of-range round values', () => {
+    const session = yonmaSession();
+
+    expect(
+      rejection(() => updateSessionState(session, { dealerPlayerId: 'x' })),
+    ).toEqual([{ code: 'dealerNotFound', playerId: 'x' }]);
+    expect(rejection(() => updateSessionState(session, { honba: -1 }))).toEqual(
+      [{ code: 'honbaInvalid', count: -1 }],
+    );
+    expect(
+      rejection(() => updateSessionState(session, { roundNumber: 0 })),
+    ).toEqual([{ code: 'roundNumberInvalid', count: 0 }]);
+    const sanma = createSession({
+      createdAt: CREATED_AT,
+      name: '三麻',
+      playerNames: ['甲', '乙', '丙'],
+      rule: 'sanma',
+    });
+    expect(
+      rejection(() => updateSessionState(sanma, { roundWind: 'north' })),
+    ).toEqual([{ code: 'roundWindInvalid' }]);
+  });
+
+  it('fills round defaults when loading a session stored before round state', () => {
+    const legacy = {
+      createdAt: CREATED_AT,
+      entries: [],
+      id: 'legacy',
+      name: '旧对局',
+      players: [
+        { id: 'p0', name: '甲' },
+        { id: 'p1', name: '乙' },
+        { id: 'p2', name: '丙' },
+        { id: 'p3', name: '丁' },
+      ],
+      returnScore: 25000,
+      rule: 'yonma',
+      startScore: 25000,
+      uma: [15, 5, -5, -15],
+    };
+    const parsed = v.safeParse(sessionsSchema, [legacy]);
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) {
+      throw new Error('legacy session should load');
+    }
+    expect(parsed.output[0]).toMatchObject({
+      dealerPlayerId: 'p0',
+      honba: 0,
+      roundNumber: 1,
+      roundWind: 'east',
+    });
+  });
+
+  it('reorders seats while keeping the dealer attached to the player', () => {
+    const session = yonmaSession();
+    const dealer = session.players[0];
+    if (!dealer) throw new Error('missing player');
+    const order = session.players.map(player => player.id).toReversed();
+    const reordered = updateSessionTable(session, { playerOrder: order });
+
+    expect(reordered.players.map(player => player.name)).toEqual([
+      '丁',
+      '丙',
+      '乙',
+      '甲',
+    ]);
+    expect(reordered.dealerPlayerId).toBe(dealer.id);
+    expect(dealerSeatIndex(reordered)).toBe(3);
+    expect(
+      rejection(() =>
+        updateSessionTable(session, {
+          playerOrder: session.players.slice(1).map(player => player.id),
+        }),
+      ),
+    ).toEqual([{ code: 'playerOrderInvalid' }]);
+  });
+
+  it('moves the dealer to a remaining seat when a rule switch drops seats', () => {
+    const session = yonmaSession();
+    const last = session.players[3];
+    if (!last) throw new Error('missing player');
+    const switched = updateSessionTable(
+      updateSessionState(session, { dealerPlayerId: last.id }),
+      { rule: 'sanma', uma: [15, 0, -15] },
+    );
+
+    expect(switched.players).toHaveLength(3);
+    expect(switched.players.some(p => p.id === switched.dealerPlayerId)).toBe(
+      true,
+    );
+    expect(sessionIssues(switched)).toEqual([]);
   });
 });

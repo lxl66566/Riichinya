@@ -13,15 +13,21 @@ export const ja: Messages = {
   actionColumn: '操作',
   applyBlockDiscarderMissing: seat => `放銃者 ${seat} はこの対局にいません。`,
   applyBlockedTag: ' · 記録不可',
+  applyBlockHonba: (sessionHonba, handHonba) =>
+    `対局の本場は ${String(sessionHonba)}、計算は ${String(handHonba)} です。`,
   applyBlockNeedsDiscarder: '先に放銃者を選んでください。',
   applyBlockPlayerCount: (found, expected) =>
     `この対局は ${String(found)} 人、${String(expected)} 人必要です。`,
 
   applyBlockPotShort: (need, pot) =>
     `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。`,
+  applyBlockRoundWind: (sessionWind, handWind) =>
+    `対局の場風は${sessionWind}、計算は${handWind}です。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
     `この対局は${sessionRule}、計算は${handRule}です。`,
 
+  applyBlockSeatWind: (winnerSeat, handSeat) =>
+    `和了者の自風は${winnerSeat}、計算は${handSeat}です。`,
   applyBlockSelectSession: '対局を選択してください。',
   applyBlockWinnerIsDiscarder: '和了者と放銃者が同じです。',
   applyBlockWinnerMissing: seat => `和了者 ${seat} はこの対局にいません。`,
@@ -152,6 +158,8 @@ export const ja: Messages = {
   handActionsRed: '赤5を切り替え',
   handActionsRemove: '削除',
   handClearWinning: '和了牌の指定を解除',
+  handEditFixedHint:
+    '計算機の記録は和了者・放銃者・親家のみ修正できます。符翻・役・供託は変わりません。',
   handInputRegion: '手牌入力',
   handMeldHintLimit: '副露は 4 組まで',
   handMeldHintSanmaNoChi: '三麻にチーはありません',
@@ -210,6 +218,8 @@ export const ja: Messages = {
   meldCalledFrom: '鳴牌元',
   meldChiFromKamicha: '上家（固定）',
   methodField: '方法',
+  moveDown: '下へ',
+  moveUp: '上へ',
   mustBeInteger: name => `${name}は整数で入力してください`,
   nav: route =>
     ({
@@ -332,6 +342,14 @@ export const ja: Messages = {
   riichiSticks: '供託',
   riichiSticksField: '供託（立直棒）',
   roundField: '局（空欄可）',
+  roundNumberField: '局数',
+  roundStateAdjust: '局況を調整',
+  roundStateHint:
+    '局況の変更はこれからの記分だけに影響し、既存の記録はプレイヤー単位で残ります。',
+  roundStateRenchan: '連荘',
+  roundStateRotate: '輪荘',
+  roundStateSeats: '座席',
+  roundStateTitle: '局況',
   roundWind: '場風',
   rule: 'ルール',
   ruleName: rule => (rule === 'sanma' ? '三麻' : '四麻'),
@@ -414,24 +432,32 @@ export const ja: Messages = {
   storageWriteFailed:
     'ユーザーデータをローカルストレージに保存できませんでした。ページを再読み込みすると最近の変更が失われます。',
   // --- session store errors ---
+  storeDealerNotFound: '親家が見つかりません。対局を開き直してください。',
   storeDuplicateEntryId:
     '同じ ID の記録が既に存在します。入力し直してください。',
   storeDuplicateSessionId:
     '同じ ID の対局が既に存在します。対局リストを開き直してください。',
   storeEntryNotFound: 'この記録は既に存在しません。対局を開き直してください。',
+  storeHonbaInvalid: count => `本場は 0 以上の整数です。現在 ${String(count)}`,
   storeInvalidSession: issues => `対局データの検証に失敗しました：${issues}。`,
   storeNonZeroSum: sum =>
     `点数の合計は 0 である必要があります。現在は ${sum} です。`,
   storePlayerCount: (count, min, max) =>
     `対局には ${String(min)}～${String(max)} 名のプレイヤーが必要です。現在は ${String(count)} 名です。`,
   storePlayerNotFound: 'プレイヤーが見つかりません。対局を開き直してください。',
+  storePlayerOrderInvalid: '座席順は現在の全プレイヤーを含む必要があります。',
   storePotUnderflow: (amount, pot) =>
     `供託不足：この記録は ${amount} 点を引き取りますが、当時の供託は ${pot} 点です。先に供託を引き取った和了記録を削除してください。`,
+  storeRoundNumberInvalid: count => `局数は正の整数です。現在 ${String(count)}`,
+  storeRoundWindInvalid: '場風がこのルールにありません。',
   storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
   storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
   storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
   tableRuleSwitchBlocked: (count, expected) =>
     `この対局には ${String(count)} 名のプレイヤーがいますが、ルールの切り替えには ${String(expected)} 名が必要です。先に記録をすべて削除してください。`,
+  tableSeatsHint:
+    '座席順はこれからの記分だけに影響し、既存の記録はプレイヤー単位で残ります。',
+  tableSeatsLabel: '座席順',
   tableSettingsHint:
     'ルール、持ち点、返点、ウマを変更します。既存の記録は残ります。',
   tableSettingsTitle: '対局設定',

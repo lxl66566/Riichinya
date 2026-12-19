@@ -29,13 +29,17 @@ import { RIICHI_STICK_VALUE, type QuickHandDetail } from '../../store/sessions';
 export const MAX_QUICK_HAN = YAKUMAN_HAN * 2;
 
 export interface HandLabelInput {
+  dealerPlayerId?: string;
   dealerSeat: number;
+  discarderPlayerId?: string;
   fu?: number;
   han?: number;
   honba: number;
+  riichiSticks?: number;
   /** Round marker such as 東1局; omitted when blank. */
   round?: string;
   winMethod: WinMethod;
+  winnerPlayerId?: string;
   winnerSeat: number;
 }
 
@@ -102,6 +106,18 @@ export function handDetail(input: HandLabelInput): QuickHandDetail {
     source: 'quick',
     winMethod: input.winMethod,
     winnerIsDealer: input.winnerSeat === input.dealerSeat,
+    ...(input.dealerPlayerId === undefined
+      ? {}
+      : { dealerPlayerId: input.dealerPlayerId }),
+    ...(input.discarderPlayerId === undefined
+      ? {}
+      : { discarderPlayerId: input.discarderPlayerId }),
+    ...(input.riichiSticks === undefined
+      ? {}
+      : { riichiSticks: input.riichiSticks }),
+    ...(input.winnerPlayerId === undefined
+      ? {}
+      : { winnerPlayerId: input.winnerPlayerId }),
     ...(input.fu !== undefined && input.han !== undefined
       ? { fu: input.fu, han: input.han }
       : {}),

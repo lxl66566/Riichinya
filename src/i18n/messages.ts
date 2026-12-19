@@ -22,11 +22,14 @@ export interface Messages {
   // --- apply to session dialog ---
   applyBlockDiscarderMissing: (seat: string) => string;
   applyBlockedTag: string;
+  applyBlockHonba: (sessionHonba: number, handHonba: number) => string;
   applyBlockNeedsDiscarder: string;
   applyBlockPlayerCount: (found: number, expected: number) => string;
-
   applyBlockPotShort: (need: number, pot: number) => string;
+  applyBlockRoundWind: (sessionWind: string, handWind: string) => string;
+
   applyBlockRuleMismatch: (sessionRule: string, handRule: string) => string;
+  applyBlockSeatWind: (winnerSeat: string, handSeat: string) => string;
 
   applyBlockSelectSession: string;
   applyBlockWinnerIsDiscarder: string;
@@ -144,6 +147,7 @@ export interface Messages {
   handActionsRed: string;
   handActionsRemove: string;
   handClearWinning: string;
+  handEditFixedHint: string;
   handInputRegion: string;
   handMeldHintLimit: string;
   handMeldHintSanmaNoChi: string;
@@ -194,6 +198,8 @@ export interface Messages {
   meldCalledFrom: string;
   meldChiFromKamicha: string;
   methodField: string;
+  moveDown: string;
+  moveUp: string;
   mustBeInteger: (name: string) => string;
 
   nav: (route: RouteId) => string;
@@ -304,6 +310,13 @@ export interface Messages {
   riichiSticks: string;
   riichiSticksField: string;
   roundField: string;
+  roundNumberField: string;
+  roundStateAdjust: string;
+  roundStateHint: string;
+  roundStateRenchan: string;
+  roundStateRotate: string;
+  roundStateSeats: string;
+  roundStateTitle: string;
   roundWind: string;
   rule: string;
   ruleName: (rule: 'sanma' | 'yonma') => string;
@@ -382,19 +395,26 @@ export interface Messages {
   /** Storage banner shown while a sessions or settings write was rejected. */
   storageWriteFailed: string;
   // --- session store errors ---
+  storeDealerNotFound: string;
   storeDuplicateEntryId: string;
   storeDuplicateSessionId: string;
   storeEntryNotFound: string;
+  storeHonbaInvalid: (count: number) => string;
   storeInvalidSession: (issues: string) => string;
   storeNonZeroSum: (sum: string) => string;
   storePlayerCount: (count: number, min: number, max: number) => string;
   storePlayerNotFound: string;
+  storePlayerOrderInvalid: string;
   storePotUnderflow: (amount: string, pot: string) => string;
+  storeRoundNumberInvalid: (count: number) => string;
+  storeRoundWindInvalid: string;
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;
   // --- table settings dialog ---
   tableRuleSwitchBlocked: (count: number, expected: number) => string;
+  tableSeatsHint: string;
+  tableSeatsLabel: string;
   tableSettingsHint: string;
   /** Dialog title and accessible name of the session card's settings icon. */
   tableSettingsTitle: string;

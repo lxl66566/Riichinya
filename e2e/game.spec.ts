@@ -97,12 +97,16 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
   await expectBoardRows(page, freshRows(PLAYERS, '25,000', YONMA_UMA));
 
   // 玩家甲 wins as 子 by 荣和 off 玩家丙 with 亲家 玩家乙: 30符3翻 pays 3900.
-  await page.getByRole('button', { name: '快速和了' }).click();
-  const hand = page.getByRole('dialog', { name: '快速和了' });
-  await hand
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
     .getByRole('group', { name: '亲家' })
     .getByRole('button', { name: '玩家乙' })
     .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
   await hand
     .getByRole('group', { name: '放铳者' })
     .getByRole('button', { name: '玩家丙' })
@@ -193,6 +197,127 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
     '+5,000',
     '+15,000',
     '+20,000',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
+test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '局况牌局', playerNames: PLAYERS });
+
+  await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
+
+  // 轮庄 moves east to the next player and advances the hand number.
+  await page.getByRole('button', { name: '轮庄' }).click();
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
+  // 连庄 keeps the dealer and adds one honba.
+  await page.getByRole('button', { name: '连庄' }).click();
+  await expect(page.getByText('東2局 · 1本场 · 亲家 玩家乙')).toBeVisible();
+
+  // The dialog can correct every field back to the opening hand.
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家甲' })
+    .click();
+  await roundDialog
+    .getByRole('group', { name: '局数' })
+    .getByRole('button', { name: '局数 减少' })
+    .click();
+  await roundDialog
+    .getByRole('group', { name: '本场' })
+    .getByRole('button', { name: '本场 减少' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+  await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
+
+  // 玩家乙 wins as 子 by 荣和 off 玩家丙 with 玩家甲 dealing: 30符3翻 pays 3900.
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  await hand
+    .getByRole('group', { name: '和了者' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await hand
+    .getByRole('group', { name: '放铳者' })
+    .getByRole('button', { name: '玩家丙' })
+    .click();
+  await fillField(hand.getByLabel('番数'), '3');
+  await fillField(hand.getByLabel('符数'), '30');
+  await hand.getByRole('button', { name: '记录和了' }).click();
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '28,900',
+    '+3,900',
+    '+15,000',
+    '+18,900',
+  ]);
+  await expectBoardRow(page, '玩家丙', [
+    '4位',
+    '玩家丙',
+    '21,100',
+    '-3,900',
+    '-15,000',
+    '-18,900',
+  ]);
+
+  // Correcting the table dealer later leaves the stored entry untouched.
+  await page.getByRole('button', { name: '调整局况' }).click();
+  await roundDialog
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '28,900',
+    '+3,900',
+    '+15,000',
+    '+18,900',
+  ]);
+
+  // Editing the hand re-maps the same fu/han to the corrected dealer: the
+  // dealer ron now pays 5800 instead of the child 3900, without manual math.
+  await log
+    .getByRole('listitem')
+    .filter({ hasText: '和了' })
+    .getByRole('button', { name: '编辑' })
+    .click();
+  const edit = page.getByRole('dialog', { name: '编辑记录' });
+  await edit
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await expect(edit).toContainText('+5,800');
+  await expect(edit).toContainText('-5,800');
+  await edit.getByRole('button', { name: '保存' }).click();
+  await expect(edit).toBeHidden();
+  await expect(log.getByRole('listitem')).toHaveCount(1);
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '30,800',
+    '+5,800',
+    '+15,000',
+    '+20,800',
+  ]);
+  await expectBoardRow(page, '玩家丙', [
+    '4位',
+    '玩家丙',
+    '19,200',
+    '-5,800',
+    '-15,000',
+    '-20,800',
   ]);
 
   expectNoPageErrors(errors);
@@ -750,6 +875,25 @@ test('the undo window expires on its own', async ({ page }) => {
   // One level only: the deletion stays restorable for the window, then closes.
   await expect(undo).toBeHidden({ timeout: 15_000 });
   await expect(log).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('reorders seats for later records only', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '座位牌局', playerNames: PLAYERS });
+
+  await page.getByRole('button', { name: '牌局设置' }).click();
+  const dialog = page.getByRole('dialog', { name: '牌局设置' });
+  await dialog.getByRole('button', { name: '上移 玩家乙' }).click();
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  // 玩家甲 stays the dealer, so the next dealer follows the new seat order.
+  await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
+  await page.getByRole('button', { name: '轮庄' }).click();
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家丙')).toBeVisible();
 
   expectNoPageErrors(errors);
 });
