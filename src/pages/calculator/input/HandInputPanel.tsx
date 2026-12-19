@@ -3,13 +3,13 @@ import { createMemo, createSignal, Show, type JSX } from 'solid-js';
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import type { HandInput, RuleKind, Tile } from '../../../core/types';
+import type { HandInput, RuleKind } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
 import DoraSection from './DoraSection';
 import {
-  appendTile,
   appendTiles,
+  appendTilesTracked,
   markWinningTile,
   removeClosedTiles,
   removeLastTile,
@@ -32,14 +32,18 @@ import {
   type SituationPatch,
 } from './situation';
 import SituationPanel from './SituationPanel';
-import { flyAppendedTile } from './tile-flight';
-import TilePalette from './TilePalette';
+import { flyAppendedTiles } from './tile-flight';
+import TilePalette, { type PalettePick } from './TilePalette';
 import { useHandShortcuts } from './useHandShortcuts';
 import { validateHandInput, type HandIssue } from './validate';
 
 export interface HandInputPanelProps {
+  canRedo: boolean;
+  canUndo: boolean;
   disabled?: boolean;
   onChange: (next: HandInput) => void;
+  onRedo: () => void;
+  onUndo: () => void;
   value: HandInput;
 }
 
@@ -58,7 +62,11 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   const locale = () => settings.value().locale;
   const state = (): HandState => asHandState(props.value);
   const update = (mutate: (input: HandState) => HandState): void => {
-    props.onChange(mutate(state()));
+    const current = state();
+    const next = mutate(current);
+    if (next !== current) {
+      props.onChange(next);
+    }
   };
   const issues = createMemo(() => validateHandInput(props.value, locale()));
   const visibleIssues = createMemo(() =>
@@ -88,8 +96,14 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     onClear: () => {
       update(clearHandInput);
     },
+    onRedo: () => {
+      props.onRedo();
+    },
     onRemoveLast: () => {
       update(removeLastTile);
+    },
+    onUndo: () => {
+      props.onUndo();
     },
   });
 
@@ -117,15 +131,29 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     update(input => applySituationPatch(input, patch));
   };
 
-  /** Adds a palette face and sends its ghost to the tray slot it landed in. */
-  const pickTile = (tile: Tile, origin: HTMLElement): void => {
+  /** Adds one palette gesture as one transaction and flies each landed face. */
+  const pickTiles = (picks: readonly PalettePick[]): void => {
     const before = state();
-    const after = appendTile(before, tile);
-    if (after === before) {
+    const { landings, next } = appendTilesTracked(
+      before,
+      picks.map(pick => pick.tile),
+    );
+    if (next === before) {
       return;
     }
-    props.onChange(after);
-    flyAppendedTile({ after, before, origin, tile });
+    props.onChange(next);
+    const origins = [...picks];
+    const flights = landings.flatMap(landing => {
+      const match = origins.findIndex(pick => pick.tile === landing.tile);
+      if (match < 0) {
+        return [];
+      }
+      const [pick] = origins.splice(match, 1);
+      return pick === undefined
+        ? []
+        : [{ origin: pick.origin, slot: landing.slot }];
+    });
+    flyAppendedTiles(flights);
   };
 
   return (
@@ -179,6 +207,26 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             </span>
             <Button
               class="ml-auto"
+              disabled={props.disabled === true || !props.canUndo}
+              onClick={() => {
+                props.onUndo();
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {t().undoAction}
+            </Button>
+            <Button
+              disabled={props.disabled === true || !props.canRedo}
+              onClick={() => {
+                props.onRedo();
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {t().redoAction}
+            </Button>
+            <Button
               disabled={props.disabled}
               onClick={() => {
                 update(clearHandInput);
@@ -221,7 +269,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
           <TilePalette
             buffer={shortcuts.buffer()}
             disabled={props.disabled}
-            onPick={pickTile}
+            onPick={pickTiles}
             rule={props.value.rule}
           />
         </div>

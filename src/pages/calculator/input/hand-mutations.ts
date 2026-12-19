@@ -13,6 +13,15 @@ import {
 import { canAddTile } from './tile-limits';
 import { isTileLegal, sortHandTiles } from './tiles';
 
+export type LandingSlot =
+  | { index: number; kind: 'closed' }
+  | { kind: 'winning' };
+
+export interface TileLanding {
+  slot: LandingSlot;
+  tile: Tile;
+}
+
 /**
  * Appends one tile. The fourteenth tile becomes the winning tile, so typing a
  * full hand does not need a second pick; further tiles move the previous
@@ -52,6 +61,44 @@ export function appendTiles(
   tiles: readonly Tile[],
 ): HandState {
   return tiles.reduce((current, tile) => appendTile(current, tile), input);
+}
+
+/**
+ * Appends a palette gesture as one transaction and reports where every
+ * accepted tile landed in the final hand, so each flight can target its tray
+ * slot. Rejected faces (rule, copy limits) drop out without a landing.
+ */
+export function appendTilesTracked(
+  input: HandState,
+  tiles: readonly Tile[],
+): { landings: TileLanding[]; next: HandState } {
+  let current = input;
+  const accepted: { tile: Tile; winning: boolean }[] = [];
+  for (const tile of tiles) {
+    const next = appendTile(current, tile);
+    if (next === current) {
+      continue;
+    }
+    accepted.push({
+      tile,
+      winning: current.closedTiles.length >= closedCapacity(current),
+    });
+    current = next;
+  }
+  const last = accepted.length - 1;
+  const landings = accepted.flatMap((entry, position): TileLanding[] => {
+    if (entry.winning && position === last) {
+      return [{ slot: { kind: 'winning' }, tile: entry.tile }];
+    }
+    const occurrence = input.closedTiles.filter(
+      tile => tile === entry.tile,
+    ).length;
+    const index = occurrenceIndex(current.closedTiles, entry.tile, occurrence);
+    return index === undefined
+      ? []
+      : [{ slot: { index, kind: 'closed' }, tile: entry.tile }];
+  });
+  return { landings, next: current };
 }
 
 /** Moves a concealed tile into the winning slot; the marker never duplicates. */
@@ -100,4 +147,22 @@ export function removeTile(input: HandState, ref: TileRef): HandState {
     ...input,
     closedTiles: input.closedTiles.filter((_, index) => index !== ref.index),
   };
+}
+
+function occurrenceIndex(
+  tiles: readonly Tile[],
+  tile: Tile,
+  occurrence: number,
+): number | undefined {
+  let seen = 0;
+  for (const [index, current] of tiles.entries()) {
+    if (current !== tile) {
+      continue;
+    }
+    if (seen === occurrence) {
+      return index;
+    }
+    seen += 1;
+  }
+  return undefined;
 }

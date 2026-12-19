@@ -830,6 +830,81 @@ test('appends a run by swiping the palette', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('ignores a vertical drag across the palette', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  const from = await palette
+    .getByRole('button', { exact: true, name: '一万' })
+    .boundingBox();
+  const to = await palette
+    .getByRole('button', { exact: true, name: '一筒' })
+    .boundingBox();
+  if (from === null || to === null) {
+    throw new Error('the palette is not laid out');
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+
+  // The gesture turns into a vertical drag, so no face reaches the tray.
+  await expect(tray(page).getByRole('button')).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
+test('undoes a palette swipe as one step and redoes it', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+
+  const input = page.getByRole('region', { name: '手牌输入' });
+  const undo = input.getByRole('button', { exact: true, name: '撤销' });
+  const redo = input.getByRole('button', { exact: true, name: '重做' });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  const from = await palette
+    .getByRole('button', { exact: true, name: '一万' })
+    .boundingBox();
+  const to = await palette
+    .getByRole('button', { exact: true, name: '三万' })
+    .boundingBox();
+  if (from === null || to === null) {
+    throw new Error('the palette is not laid out');
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(tray(page).getByRole('button')).toHaveCount(3);
+
+  // The whole run is one history entry.
+  await undo.click();
+  await expect(tray(page).getByRole('button')).toHaveCount(0);
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+
+  await redo.click();
+  await expect(tray(page).getByRole('button')).toHaveCount(3);
+
+  // Ctrl+Z walks the same stack.
+  await page.keyboard.press('Control+z');
+  await expect(tray(page).getByRole('button')).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
 test('flips a five to red with the corner chip and keeps it', async ({
   page,
 }) => {

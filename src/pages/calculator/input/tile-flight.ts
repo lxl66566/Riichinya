@@ -1,30 +1,36 @@
 /**
- * Palette feedback: a ghost of the picked face flies from the palette into the
- * tray slot the appended tile landed in, and that slot reveals on arrival. Only
- * the fixed-position ghost and the slot animate, so appends never reflow.
+ * Palette feedback: a ghost of each picked face flies from the palette into
+ * the tray slot the appended tile landed in, and that slot reveals on arrival.
+ * Only the fixed-position ghost and the slot animate, so appends never reflow.
  */
-import type { HandInput, Tile } from '../../../core/types';
-import { closedCapacity } from './hand-state';
+import type { LandingSlot } from './hand-mutations';
 
 /** Ghost journey length. */
 const FLIGHT_MS = 280;
 /** Slot reveal; runs with the flight so the face appears as the ghost lands. */
 const REVEAL_MS = 180;
+/** Gap between the faces of one multi-tile gesture. */
+const STAGGER_MS = 30;
 
-export interface AppendedFlight {
-  /** Hand after the append; locates the landing slot together with `before`. */
-  after: HandInput;
-  before: HandInput;
+export interface TileFlight {
   /** Palette face the ghost starts from. */
   origin: HTMLElement;
-  tile: Tile;
+  /** Tray slot the appended tile landed in. */
+  slot: LandingSlot;
 }
 
-export function flyAppendedTile(flight: AppendedFlight): void {
+/** Flies every face of one palette gesture, staggered in pick order. */
+export function flyAppendedTiles(flights: readonly TileFlight[]): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return;
   }
-  const slot = landingSlot(flight);
+  for (const [index, flight] of flights.entries()) {
+    flyOne(flight, index * STAGGER_MS);
+  }
+}
+
+function flyOne(flight: TileFlight, delay: number): void {
+  const slot = slotElement(flight.slot);
   const ghostFace = tileFace(flight.origin);
   const slotFace = slot === undefined ? undefined : tileFace(slot);
   if (slot === undefined || slotFace === undefined || ghostFace === undefined) {
@@ -65,7 +71,12 @@ export function flyAppendedTile(flight: AppendedFlight): void {
         transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(scale)})`,
       },
     ],
-    { duration: FLIGHT_MS, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' },
+    {
+      delay,
+      duration: FLIGHT_MS,
+      easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+      fill: 'backwards',
+    },
   );
   const dropGhost = (): void => {
     ghost.remove();
@@ -79,30 +90,28 @@ export function flyAppendedTile(flight: AppendedFlight): void {
       { offset: 0.6, opacity: 0, transform: 'scale(0.72)' },
       { offset: 1, opacity: 1, transform: 'scale(1)' },
     ],
-    { duration: FLIGHT_MS + REVEAL_MS, easing: 'ease-out' },
+    {
+      delay,
+      duration: FLIGHT_MS + REVEAL_MS,
+      easing: 'ease-out',
+      fill: 'backwards',
+    },
   );
 }
 
-/**
- * Tray element the appended tile landed in. `appendTile` fills the concealed
- * hand while it has room and the winning slot otherwise, so the room left in
- * `before` picks the slot kind; the sorted hand makes the tile's index stable.
- */
-function landingSlot(flight: AppendedFlight): HTMLElement | undefined {
+/** Tray element of the slot an appended tile landed in. */
+function slotElement(slot: LandingSlot): HTMLElement | undefined {
   const tray = document.querySelector<HTMLElement>('.calc-tray');
   if (tray === null) {
     return undefined;
   }
-  if (flight.before.closedTiles.length >= closedCapacity(flight.before)) {
+  if (slot.kind === 'winning') {
     return tray.querySelector<HTMLElement>('.calc-tile--winning') ?? undefined;
   }
-  const index = flight.after.closedTiles.lastIndexOf(flight.tile);
-  if (index < 0) {
-    return undefined;
-  }
   return (
-    tray.querySelector<HTMLElement>(`[data-tray-index="${String(index)}"]`) ??
-    undefined
+    tray.querySelector<HTMLElement>(
+      `[data-tray-index="${String(slot.index)}"]`,
+    ) ?? undefined
   );
 }
 

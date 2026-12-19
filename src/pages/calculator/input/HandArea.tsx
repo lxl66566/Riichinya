@@ -4,6 +4,8 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
+  onMount,
   type JSX,
 } from 'solid-js';
 
@@ -40,30 +42,44 @@ interface SelectableTileProps {
   disabled?: boolean;
   index: number;
   locale: 'ja' | 'zh';
-  onDragEnd: () => void;
-  onDragStart: (index: number) => void;
   onTap: (index: number) => void;
+  pressed: boolean;
   selected: boolean;
   tile: Tile;
 }
 
+interface TrayGesture {
+  /** Vertical intent was detected; the gesture no longer picks. */
+  aborted: boolean;
+  anchor: number;
+  /** Selection before the press, restored when a drag is aborted. */
+  before: readonly number[];
+  dragging: boolean;
+  pointerId: number;
+  startX: number;
+  startY: number;
+}
+
+/** Pointer travel before a press counts as a drag. */
+const DRAG_SLOP_PX = 8;
+
 /**
  * All entered tiles in one tray: the concealed hand, the winning tile and the
- * melds built from it. Tiles are picked by tapping or by dragging over a range;
- * the floating action bar turns the pick into a meld or the winning tile, flips
- * red fives or removes the tiles. The tray itself caps nothing; the result rail
- * reports a hand that does not add up. The status line under the tray keeps a
- * single row: draft problems replace the drag hint there, so appending tiles
- * never moves the palette.
+ * melds built from it. Tiles are toggled by tapping or picked as a range by
+ * dragging horizontally; the floating action bar turns the pick into a meld or
+ * the winning tile, flips red fives or removes the tiles. A tap commits on
+ * release, so a small finger drift no longer loses it to a suppressed click,
+ * and a drag starts only after the pointer crosses the slop into another tile.
+ * The tray itself caps nothing; the result rail reports a hand that does not
+ * add up. The status line under the tray keeps a single row: draft problems
+ * replace the drag hint there, so appending tiles never moves the palette.
  */
 function HandArea(props: HandAreaProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
   const [selection, setSelection] = createSignal<readonly number[]>([]);
-  const [anchor, setAnchor] = createSignal<number>();
-  // Set once a press has grown into a range pick, so the trailing click is
-  // swallowed instead of collapsing the range to one tile.
-  let dragged = false;
+  const [pressedIndex, setPressedIndex] = createSignal<number>();
+  let gesture: TrayGesture | undefined;
   let trayWrap: HTMLDivElement | undefined;
 
   // Keyboard shortcuts mutate the tray without going through the pick
@@ -87,27 +103,123 @@ function HandArea(props: HandAreaProps): JSX.Element {
     }
     return selection().length === 0 ? t().handTrayHint : undefined;
   };
-  /** Ends the range press. */
-  const endDrag = (): void => {
-    setAnchor(undefined);
+  const toggleTile = (index: number): void => {
+    setSelection(toggle(selection(), index));
+  };
+  const abortGesture = (active: TrayGesture): void => {
+    active.aborted = true;
+    setPressedIndex(undefined);
+    if (active.dragging) {
+      setSelection(active.before);
+    }
+  };
+  const startGesture = (event: PointerEvent): void => {
+    if (
+      event.button !== 0 ||
+      props.disabled === true ||
+      gesture !== undefined
+    ) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const tile = target.closest<HTMLElement>('[data-tray-index]');
+    const index = tile?.dataset.trayIndex;
+    if (index === undefined) {
+      return;
+    }
+    gesture = {
+      aborted: false,
+      anchor: Number(index),
+      before: selection(),
+      dragging: false,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    setPressedIndex(Number(index));
   };
   /**
-   * Extends the pick from the pressed tile. Touch pointers keep implicit
-   * capture, so per-tile pointerenter never fires while dragging; the tray
-   * hit-tests the moved pointer instead.
+   * Extends the pick once the pointer crosses the slop into another tile.
+   * Touch pointers keep implicit capture, so per-tile pointerenter never fires
+   * while dragging; the tray hit-tests the moved pointer instead.
    */
-  const extendDrag = (event: PointerEvent): void => {
-    const start = anchor();
-    if (start === undefined) {
+  const moveGesture = (event: PointerEvent): void => {
+    const active = gesture;
+    if (
+      active === undefined ||
+      active.aborted ||
+      event.pointerId !== active.pointerId
+    ) {
+      return;
+    }
+    const dx = event.clientX - active.startX;
+    const dy = event.clientY - active.startY;
+    if (Math.hypot(dx, dy) < DRAG_SLOP_PX) {
+      return;
+    }
+    if (Math.abs(dy) >= Math.abs(dx)) {
+      // Vertical travel belongs to page scrolling.
+      abortGesture(active);
       return;
     }
     const target = tileIndexAt(event);
     if (target === undefined) {
       return;
     }
-    dragged = target !== start;
-    setSelection(range(start, target));
+    if (!active.dragging) {
+      if (target === active.anchor) {
+        return;
+      }
+      active.dragging = true;
+      setPressedIndex(undefined);
+    }
+    setSelection(range(active.anchor, target));
   };
+  const finishGesture = (event: PointerEvent): void => {
+    const active = gesture;
+    if (active === undefined || event.pointerId !== active.pointerId) {
+      return;
+    }
+    gesture = undefined;
+    setPressedIndex(undefined);
+    if (active.aborted || active.dragging) {
+      return;
+    }
+    // Taps commit on release, independent of the browser click slop.
+    toggleTile(active.anchor);
+  };
+  const cancelGesture = (event: PointerEvent): void => {
+    const active = gesture;
+    if (active === undefined || event.pointerId !== active.pointerId) {
+      return;
+    }
+    gesture = undefined;
+    abortGesture(active);
+  };
+  const dropGesture = (): void => {
+    const active = gesture;
+    if (active === undefined) {
+      return;
+    }
+    gesture = undefined;
+    abortGesture(active);
+  };
+
+  onMount(() => {
+    window.addEventListener('blur', dropGesture);
+    window.addEventListener('pointercancel', cancelGesture);
+    window.addEventListener('pointermove', moveGesture);
+    window.addEventListener('pointerup', finishGesture);
+  });
+  onCleanup(() => {
+    window.removeEventListener('blur', dropGesture);
+    window.removeEventListener('pointercancel', cancelGesture);
+    window.removeEventListener('pointermove', moveGesture);
+    window.removeEventListener('pointerup', finishGesture);
+  });
 
   return (
     <div class="flex flex-col gap-2">
@@ -119,11 +231,8 @@ function HandArea(props: HandAreaProps): JSX.Element {
       >
         <div
           aria-label={t().hand}
-          class="calc-tray"
-          onPointerCancel={endDrag}
-          onPointerLeave={endDrag}
-          onPointerMove={extendDrag}
-          onPointerUp={endDrag}
+          class="calc-tray [touch-action:pan-y]"
+          onPointerDown={startGesture}
           role="group"
         >
           <For each={props.value.closedTiles}>
@@ -132,19 +241,8 @@ function HandArea(props: HandAreaProps): JSX.Element {
                 disabled={props.disabled}
                 index={index()}
                 locale={locale()}
-                onDragEnd={endDrag}
-                onDragStart={() => {
-                  dragged = false;
-                  setAnchor(index());
-                }}
-                onTap={() => {
-                  setAnchor(undefined);
-                  if (dragged) {
-                    dragged = false;
-                    return;
-                  }
-                  setSelection(toggle(selection(), index()));
-                }}
+                onTap={toggleTile}
+                pressed={pressedIndex() === index()}
                 selected={selection().includes(index())}
                 tile={tile}
               />
@@ -236,7 +334,10 @@ function range(from: number, to: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, offset) => start + offset);
 }
 
-/** One concealed tile; a press starts a range pick, a tap toggles one index. */
+/**
+ * One concealed tile; keyboard activation toggles it, pointer presses run
+ * through the tray gesture.
+ */
 function SelectableTile(props: SelectableTileProps): JSX.Element {
   const t = useMessages();
   return (
@@ -245,19 +346,17 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
       aria-pressed={props.selected}
       class={cx(
         'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+        props.pressed && 'scale-95 opacity-80',
         props.selected &&
           'outline-2 outline-[var(--accent)] outline-offset-2 -translate-y-0.5',
       )}
       data-tray-index={props.index}
       disabled={props.disabled}
-      onClick={() => {
+      onClick={event => {
+        if (event.detail > 0) {
+          return;
+        }
         props.onTap(props.index);
-      }}
-      onPointerDown={() => {
-        props.onDragStart(props.index);
-      }}
-      onPointerUp={() => {
-        props.onDragEnd();
       }}
       type="button"
     >

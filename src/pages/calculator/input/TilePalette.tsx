@@ -1,5 +1,13 @@
-import { For, Show, type JSX } from 'solid-js';
+import {
+  For,
+  Show,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 
+import { cx } from '../../../components/ui/cx';
 import TileView from '../../../components/ui/Tile';
 import type { RuleKind, Tile as TileValue } from '../../../core/types';
 import { suitName, tileName } from '../../../i18n/terms';
@@ -14,13 +22,22 @@ import {
   type Suit,
 } from './tiles';
 
+/** Pointer travel before a press counts as a drag. */
+const DRAG_SLOP_PX = 8;
+
+export interface PalettePick {
+  /** Palette face the pick started from; e.g. the origin of its flight. */
+  origin: HTMLElement;
+  tile: TileValue;
+}
+
 export interface TilePaletteProps {
   /** Renders only the tile rows, e.g. inside a picker dialog. */
   bare?: boolean;
   buffer?: string;
   disabled?: boolean;
-  /** Adds one tile; `origin` is its palette face, e.g. for a fly-in. */
-  onPick: (tile: TileValue, origin: HTMLElement) => void;
+  /** Receives the faces of one finished gesture, in the order they were met. */
+  onPick: (picks: readonly PalettePick[]) => void;
   /** Restricts the tiles that can be picked, e.g. dora indicators. */
   pickable?: (tile: TileValue) => boolean;
   rule: RuleKind;
@@ -34,7 +51,20 @@ interface PaletteHit {
 interface PaletteTileProps {
   blocked: boolean;
   label: string;
+  pressed: boolean;
   tile: TileValue;
+}
+
+interface Swipe {
+  /** Vertical intent was detected; the gesture no longer picks or commits. */
+  aborted: boolean;
+  /** Crossed the horizontal slop; later moves pick faces. */
+  armed: boolean;
+  originRow: Element | null;
+  picks: Map<TileValue, HTMLElement>;
+  pointerId: number;
+  startX: number;
+  startY: number;
 }
 
 /** Palette face under a node or pointer, with the tile it carries. */
@@ -55,7 +85,11 @@ function PaletteTile(props: PaletteTileProps): JSX.Element {
     <button
       aria-disabled={props.blocked}
       aria-label={props.label}
-      class="shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0"
+      class={cx(
+        'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+        props.pressed &&
+          '-translate-y-0.5 outline-2 outline-[var(--accent)] outline-offset-2',
+      )}
       data-palette-tile=""
       data-palette-value={props.tile}
       disabled={props.blocked}
@@ -67,28 +101,48 @@ function PaletteTile(props: PaletteTileProps): JSX.Element {
 }
 
 /**
- * Always-visible palette: three numbered suits plus honors. A press adds its
- * face, and dragging adds every face the pointer crosses, so a run costs one
- * gesture. Faces picked by the current swipe are remembered, as their copies
- * shrink with every add and re-entering one must not add it twice.
+ * Always-visible palette: three numbered suits plus honors. A press picks one
+ * face; a horizontal drag picks every face of the same row the pointer
+ * crosses. Vertical travel aborts the gesture so the page keeps scrolling, and
+ * faces enter the hand only when the pointer is released, so one gesture is
+ * one undo step.
  */
 function TilePalette(props: TilePaletteProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
-  let swipe: Set<TileValue> | undefined;
+  const [pending, setPending] = createSignal<readonly TileValue[]>([]);
+  let swipe: Swipe | undefined;
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const allows = (tile: TileValue): boolean =>
     !props.disabled &&
     isTileLegal(tile, props.rule) &&
     (props.pickable?.(tile) ?? true);
-  const pick = (hit: PaletteHit): void => {
-    if (allows(hit.tile)) {
-      props.onPick(hit.tile, hit.element);
+  const commit = (picks: readonly PalettePick[]): void => {
+    const accepted = picks.filter(pick => allows(pick.tile));
+    if (accepted.length > 0) {
+      props.onPick(accepted);
     }
   };
+  const syncPending = (): void => {
+    setPending(swipe === undefined ? [] : [...swipe.picks.keys()]);
+  };
+  const clearSwipe = (): void => {
+    swipe = undefined;
+    setPending([]);
+  };
+  /** Drops the run but keeps the pointer tracked until it lifts. */
+  const abortSwipe = (): void => {
+    const active = swipe;
+    if (active === undefined) {
+      return;
+    }
+    active.aborted = true;
+    active.picks.clear();
+    syncPending();
+  };
   /**
-   * Pointer picks add on `pointerdown`; their follow-up click carries a click
+   * Pointer picks commit on release; their follow-up click carries a click
    * count. Keyboard and assistive activation only fires that click.
    */
   const activate = (event: MouseEvent): void => {
@@ -97,52 +151,116 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     }
     const hit = paletteHit(event.target);
     if (hit !== undefined) {
-      pick(hit);
+      commit([{ origin: hit.element, tile: hit.tile }]);
     }
   };
   const startSwipe = (event: PointerEvent): void => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || swipe !== undefined) {
       return;
     }
     const hit = paletteHit(event.target);
     if (hit === undefined) {
       return;
     }
-    swipe = new Set([hit.tile]);
-    pick(hit);
+    const picks = new Map<TileValue, HTMLElement>();
+    if (allows(hit.tile)) {
+      picks.set(hit.tile, hit.element);
+    }
+    swipe = {
+      aborted: false,
+      armed: false,
+      originRow: hit.element.parentElement,
+      picks,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    syncPending();
   };
-  /** Touch pointers keep implicit capture, so the palette hit-tests instead. */
+  /**
+   * Extends a horizontal run inside the pressed row. Touch pointers keep
+   * implicit capture, so the palette hit-tests the moved pointer instead.
+   */
   const extendSwipe = (event: PointerEvent): void => {
     const active = swipe;
-    if (active === undefined) {
+    if (
+      active === undefined ||
+      active.aborted ||
+      event.pointerId !== active.pointerId
+    ) {
+      return;
+    }
+    const dx = event.clientX - active.startX;
+    const dy = event.clientY - active.startY;
+    if (!active.armed) {
+      if (Math.hypot(dx, dy) < DRAG_SLOP_PX) {
+        return;
+      }
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        abortSwipe();
+        return;
+      }
+      active.armed = true;
+    } else if (Math.abs(dy) >= Math.abs(dx)) {
+      abortSwipe();
       return;
     }
     const hit = paletteHit(
       document.elementFromPoint(event.clientX, event.clientY),
     );
-    if (hit === undefined || active.has(hit.tile)) {
+    if (
+      hit === undefined ||
+      hit.element.parentElement !== active.originRow ||
+      active.picks.has(hit.tile) ||
+      !allows(hit.tile)
+    ) {
       return;
     }
-    active.add(hit.tile);
-    pick(hit);
+    active.picks.set(hit.tile, hit.element);
+    syncPending();
   };
-  const endSwipe = (): void => {
-    swipe = undefined;
+  const finishSwipe = (event: PointerEvent): void => {
+    const active = swipe;
+    if (active === undefined || event.pointerId !== active.pointerId) {
+      return;
+    }
+    clearSwipe();
+    if (active.aborted) {
+      return;
+    }
+    commit(
+      [...active.picks.entries()].map(([tile, origin]) => ({ origin, tile })),
+    );
+  };
+  const cancelSwipe = (event: PointerEvent): void => {
+    const active = swipe;
+    if (active === undefined || event.pointerId !== active.pointerId) {
+      return;
+    }
+    clearSwipe();
   };
   /** Tiles the current rule never uses are hidden rather than disabled. */
   const suitTiles = (suit: Suit): readonly TileValue[] =>
     SUIT_TILES[suit].filter(tile => isTileLegal(tile, props.rule));
+
+  onMount(() => {
+    window.addEventListener('blur', clearSwipe);
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointercancel', cancelSwipe);
+  });
+  onCleanup(() => {
+    window.removeEventListener('blur', clearSwipe);
+    window.removeEventListener('pointerup', finishSwipe);
+    window.removeEventListener('pointercancel', cancelSwipe);
+  });
 
   const rows = (): JSX.Element => (
     <div
       // Vertical pans still scroll the page; only sideways drags pick faces.
       class="flex [touch-action:pan-y] flex-col gap-1"
       onClick={activate}
-      onPointerCancel={endSwipe}
       onPointerDown={startSwipe}
-      onPointerLeave={endSwipe}
       onPointerMove={extendSwipe}
-      onPointerUp={endSwipe}
     >
       <For each={SUIT_ROWS}>
         {suit => (
@@ -155,6 +273,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
                 <PaletteTile
                   blocked={!allows(tile)}
                   label={tileName(tile, locale())}
+                  pressed={pending().includes(tile)}
                   tile={tile}
                 />
               )}
@@ -172,6 +291,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
             <PaletteTile
               blocked={!allows(tile)}
               label={tileName(tile, locale())}
+              pressed={pending().includes(tile)}
               tile={tile}
             />
           )}

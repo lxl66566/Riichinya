@@ -5,6 +5,7 @@ import type { HandInput, ScoreResult } from '../../core/types';
 import { getSessionsStore } from '../../store/sessions';
 import { getSettingsStore } from '../../store/settings';
 import { activeSessionId, resolveActiveSession } from '../game/active-session';
+import { createHandHistory } from './hand-history';
 import { createHandInputDraft, validateHandInput } from './input-state';
 import type { HandState } from './input/hand-state';
 import HandInputPanel from './input/HandInputPanel';
@@ -23,15 +24,21 @@ function CalculatorPage(): JSX.Element {
     undefined,
     defaults,
   );
+  const history = createHandHistory({
+    initial: draft.value(),
+    onCommit: state => {
+      draft.set(state);
+    },
+  });
   // Pages remount on route change; dropping the draft's persistence listeners
   // keeps each visit from leaking them.
   onCleanup(() => {
     draft.dispose();
   });
 
-  const input = (): HandInput => toHandInput(draft.value());
+  const input = (): HandInput => toHandInput(history.value());
   const issues = createMemo(() =>
-    validateHandInput(draft.value(), settings.value().locale),
+    validateHandInput(history.value(), settings.value().locale),
   );
   const result = createMemo<ScoreResult>(() => {
     try {
@@ -50,10 +57,18 @@ function CalculatorPage(): JSX.Element {
       <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div class="min-w-0">
           <HandInputPanel
+            canRedo={history.canRedo()}
+            canUndo={history.canUndo()}
             onChange={next => {
-              draft.set(next);
+              history.set(next);
             }}
-            value={draft.value()}
+            onRedo={() => {
+              history.redo();
+            }}
+            onUndo={() => {
+              history.undo();
+            }}
+            value={history.value()}
           />
         </div>
         <ResultPanel hand={input()} issues={issues()} result={result()} />

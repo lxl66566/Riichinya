@@ -24,8 +24,14 @@ function DoraSection(props: DoraSectionProps): JSX.Element {
       onClear={(slot: IndicatorSlot, index) => {
         props.onUpdate(input => removeIndicator(input, slot, index));
       }}
-      onSetIndicator={(slot: IndicatorSlot, index, tile) => {
-        props.onUpdate(input => setIndicator(input, slot, index, tile));
+      onSetIndicators={(slot, index, tiles) => {
+        props.onUpdate(input =>
+          tiles.reduce(
+            (current, tile, offset) =>
+              setIndicator(current, slot, index + offset, tile),
+            input,
+          ),
+        );
       }}
       value={props.value}
     />

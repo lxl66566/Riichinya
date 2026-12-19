@@ -14,7 +14,9 @@ export interface HandShortcutsOptions {
   disabled?: () => boolean;
   onAppend: (tiles: readonly Tile[]) => void;
   onClear: () => void;
+  onRedo: () => void;
   onRemoveLast: () => void;
+  onUndo: () => void;
 }
 
 const ARROWS: Record<string, number> = {
@@ -25,10 +27,11 @@ const ARROWS: Record<string, number> = {
 };
 
 /**
- * Desktop keyboard entry: `123m` appends a run, `0p` a red five, Backspace
- * removes the last tile, Delete clears, arrows move focus through the palette.
- * Keys are ignored while a dialog is open or a text field owns focus, so
- * mobile and assistive input keep native behaviour.
+ * Desktop keyboard entry: `123m` appends a run, `0p` a red five, Ctrl+Z undoes,
+ * Ctrl+Shift+Z or Ctrl+Y redoes, Backspace removes the last tile, Delete clears,
+ * arrows move focus through the palette. Keys are ignored while a dialog is
+ * open or a text field owns focus, so mobile and assistive input keep native
+ * behaviour.
  */
 export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   const [buffer, setBuffer] = createSignal('');
@@ -68,10 +71,30 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     if (options.disabled?.() === true || event.defaultPrevented) {
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
+    if (event.isComposing || ownsFocus(event.target) || anyDialogOpen()) {
       return;
     }
-    if (ownsFocus(event.target) || anyDialogOpen()) {
+    if (event.ctrlKey || event.metaKey) {
+      if (!event.altKey) {
+        const modified = event.key.toLowerCase();
+        if (modified === 'z') {
+          event.preventDefault();
+          if (event.shiftKey) {
+            options.onRedo();
+          } else {
+            options.onUndo();
+          }
+          return;
+        }
+        if (modified === 'y' && event.ctrlKey) {
+          event.preventDefault();
+          options.onRedo();
+          return;
+        }
+      }
+      return;
+    }
+    if (event.altKey) {
       return;
     }
     const key = event.key;

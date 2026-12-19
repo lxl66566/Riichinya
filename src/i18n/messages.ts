@@ -185,8 +185,10 @@ export interface Messages {
   keyboardFootnote: string;
   keyboardHelp: string;
   keyboardRed: string;
+  keyboardRedo: string;
   keyboardRemoveLast: string;
   keyboardTitle: string;
+  keyboardUndo: string;
   kindAdjust: string;
   kindDraw: string;
   kindHand: string;
@@ -252,6 +254,7 @@ export interface Messages {
   recordHonba: string;
   /** Wind suffix of calculator record rounds: 场 / 場. */
   recordRoundSuffix: string;
+  redoAction: string;
   refColumnHan: string;
   refColumnName: string;
 

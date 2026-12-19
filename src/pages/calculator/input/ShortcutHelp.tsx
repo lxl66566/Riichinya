@@ -17,6 +17,8 @@ function ShortcutHelp(props: ShortcutHelpProps): JSX.Element {
     { description: t().keyboardRed, keys: '0 + m/p/s' },
     { description: t().keyboardRemoveLast, keys: 'Backspace' },
     { description: t().keyboardClear, keys: 'Delete' },
+    { description: t().keyboardUndo, keys: 'Ctrl + Z' },
+    { description: t().keyboardRedo, keys: 'Ctrl + Shift + Z' },
     { description: t().keyboardFocus, keys: '← ↑ → ↓' },
     { description: t().keyboardHelp, keys: '? /' },
   ];

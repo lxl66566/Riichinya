@@ -4,6 +4,7 @@ import { defaultRuleOptions } from '../input-state';
 import { COMPLETE_HAND, sampleHand } from './hand-fixtures';
 import {
   appendTile,
+  appendTilesTracked,
   markWinningTile,
   removeClosedTiles,
   removeLastTile,
@@ -80,6 +81,53 @@ describe('appendTile', () => {
       0,
     );
     expect(isTileLegal('0m', 'sanma')).toBe(false);
+  });
+});
+
+describe('appendTilesTracked', () => {
+  it('reports the sorted slot each face of a run lands in', () => {
+    const { landings, next } = appendTilesTracked(
+      createHandState('yonma', RULES),
+      ['3m', '2m', '1m'],
+    );
+
+    expect(next.closedTiles).toEqual(['1m', '2m', '3m']);
+    expect(landings).toEqual([
+      { slot: { index: 2, kind: 'closed' }, tile: '3m' },
+      { slot: { index: 1, kind: 'closed' }, tile: '2m' },
+      { slot: { index: 0, kind: 'closed' }, tile: '1m' },
+    ]);
+  });
+
+  it('lands a copy after the copies already held', () => {
+    const { landings } = appendTilesTracked(sampleHand(['1m']), ['1m', '9m']);
+
+    expect(landings).toEqual([
+      { slot: { index: 1, kind: 'closed' }, tile: '1m' },
+      { slot: { index: 2, kind: 'closed' }, tile: '9m' },
+    ]);
+  });
+
+  it('sends the last face past capacity to the winning slot', () => {
+    const input = sampleHand(COMPLETE_HAND);
+    const { landings, next } = appendTilesTracked(input, ['9s', '1z']);
+
+    expect(next.winningTile).toBe('1z');
+    expect(landings.at(-1)).toEqual({
+      slot: { kind: 'winning' },
+      tile: '1z',
+    });
+    expect(landings[0]?.slot.kind).toBe('closed');
+  });
+
+  it('drops rejected faces without spending a landing', () => {
+    const four = sampleHand(['5s', '5s', '5s', '5s']);
+    const { landings, next } = appendTilesTracked(four, ['5s', '9s']);
+
+    expect(next.closedTiles).toEqual(['5s', '5s', '5s', '5s', '9s']);
+    expect(landings).toEqual([
+      { slot: { index: 4, kind: 'closed' }, tile: '9s' },
+    ]);
   });
 });
 

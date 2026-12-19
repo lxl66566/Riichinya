@@ -236,6 +236,66 @@ test.describe('touch drag', () => {
     expectNoPageErrors(errors);
   });
 
+  test('calculator toggles one tile on a drifting touch tap', async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.type('123p');
+
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    const start = await tray
+      .getByRole('button', { name: '一筒' })
+      .boundingBox();
+    if (start === null) {
+      throw new Error('the tray tile is not laid out');
+    }
+    // Drift inside the tile far enough to suppress the browser click.
+    const x0 = start.x + start.width / 2;
+    const y0 = start.y + start.height / 2;
+    const x1 = start.x + start.width - 2;
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x: x0, y: y0 }],
+      type: 'touchStart',
+    });
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x: (x0 + x1) / 2, y: y0 }],
+      type: 'touchMove',
+    });
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x: x1, y: y0 }],
+      type: 'touchMove',
+    });
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [],
+      type: 'touchEnd',
+    });
+    await client.detach();
+
+    await expect(tray.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByRole('group', { name: /^已选/ })).toContainText(
+      '已选 1 张',
+    );
+
+    // A stationary tap toggles the same tile back off.
+    const client2 = await page.context().newCDPSession(page);
+    await client2.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x: x0, y: y0 }],
+      type: 'touchStart',
+    });
+    await client2.send('Input.dispatchTouchEvent', {
+      touchPoints: [],
+      type: 'touchEnd',
+    });
+    await client2.detach();
+    await expect(tray.locator('[aria-pressed="true"]')).toHaveCount(0);
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
+
   test('calculator appends a run by palette touch drag', async ({ page }) => {
     const errors = watchPageErrors(page);
     await page.goto('./#/calculator');
@@ -251,6 +311,59 @@ test.describe('touch drag', () => {
 
     const tray = page.getByRole('group', { exact: true, name: '手牌' });
     await expect(tray.getByRole('button')).toHaveCount(3);
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
+
+  test('calculator scrolls the page on a vertical palette touch drag', async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.press('Delete');
+
+    const palette = page.getByRole('region', { name: '牌选择器' });
+    const start = await palette
+      .getByRole('button', { exact: true, name: '一万' })
+      .boundingBox();
+    if (start === null) {
+      throw new Error('the palette is not laid out');
+    }
+    const x = start.x + start.width / 2;
+    const y = start.y + start.height / 2;
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x, y }],
+      type: 'touchStart',
+    });
+    const moves = Array.from({ length: 10 }, (_, offset) => ({
+      x,
+      y: y - (offset + 1) * 18,
+    }));
+    await moves.reduce<Promise<unknown>>(
+      (previous, point) =>
+        previous.then(() =>
+          client.send('Input.dispatchTouchEvent', {
+            touchPoints: [point],
+            type: 'touchMove',
+          }),
+        ),
+      Promise.resolve(),
+    );
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [],
+      type: 'touchEnd',
+    });
+    await client.detach();
+
+    // The vertical gesture belongs to the browser's scroll handling.
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    await expect(tray.getByRole('button')).toHaveCount(0);
 
     await expectNoHorizontalOverflow(page);
     expectNoPageErrors(errors);

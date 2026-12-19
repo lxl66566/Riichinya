@@ -18,12 +18,16 @@ import {
   canSetIndicator,
   indicatorSlotTiles,
 } from './tile-limits';
-import TilePalette from './TilePalette';
+import TilePalette, { type PalettePick } from './TilePalette';
 
 export interface DoraPanelProps {
   disabled?: boolean;
   onClear: (slot: IndicatorSlot, index: number) => void;
-  onSetIndicator: (slot: IndicatorSlot, index: number, tile: TileValue) => void;
+  onSetIndicators: (
+    slot: IndicatorSlot,
+    index: number,
+    tiles: readonly TileValue[],
+  ) => void;
   value: HandInput;
 }
 
@@ -69,17 +73,26 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       canSetIndicator(props.value, request.slot, request.index, tile)
     );
   };
-  const handlePick = (tile: TileValue): void => {
+  const handlePick = (picks: readonly PalettePick[]): void => {
     const request = pick();
     if (request === null) {
       return;
     }
-    props.onSetIndicator(request.slot, request.index, tile);
+    const tiles = picks.map(entry => entry.tile);
     if (!request.append) {
+      const tile = tiles[0];
+      if (tile !== undefined) {
+        props.onSetIndicators(request.slot, request.index, [tile]);
+      }
       return;
     }
-    // Advance to the next slot so the picker can add several in one session.
-    const next = request.index + 1;
+    // One gesture fills the following slots so a run costs one pick.
+    const accepted = tiles.slice(0, MAX_DORA_INDICATORS - request.index);
+    if (accepted.length === 0) {
+      return;
+    }
+    props.onSetIndicators(request.slot, request.index, accepted);
+    const next = request.index + accepted.length;
     if (next >= MAX_DORA_INDICATORS) {
       setPick(null);
       return;
