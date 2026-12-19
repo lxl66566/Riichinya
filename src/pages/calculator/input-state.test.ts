@@ -10,6 +10,7 @@ import {
 import { appendTiles } from './input/hand-mutations';
 import { createHandState } from './input/hand-state';
 import { akaDoraCount, toggleRedFive } from './input/red-fives';
+import { applySituationPatch } from './input/situation';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -94,6 +95,43 @@ describe('createHandInputDraft', () => {
     const yonma = createHandInputDraft('yonma', storage);
     expect(yonma.value().rule).toBe('yonma');
     expect(yonma.value().closedTiles).toEqual([]);
+  });
+
+  it('applies session defaults over the stored situation', () => {
+    const storage = new FakeStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    draft.set(
+      applySituationPatch(
+        appendTiles(createHandState('yonma', defaultRuleOptions()), ['1m']),
+        { honba: 1, riichiSticks: 2, roundWind: 'west' },
+      ),
+    );
+    draft.flush();
+
+    const seeded = createHandInputDraft('yonma', storage, {
+      honba: 3,
+      riichiSticks: 1,
+      roundWind: 'south',
+    });
+    expect(seeded.value().closedTiles).toEqual(['1m']);
+    expect(seeded.value().honba).toBe(3);
+    expect(seeded.value().riichiSticks).toBe(1);
+    expect(seeded.value().roundWind).toBe('south');
+  });
+
+  it('keeps a tenhou hand at zero honba when defaults set honba', () => {
+    const storage = new FakeStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    draft.set(
+      applySituationPatch(createHandState('yonma', defaultRuleOptions()), {
+        tenhou: true,
+      }),
+    );
+    draft.flush();
+
+    const seeded = createHandInputDraft('yonma', storage, { honba: 2 });
+    expect(seeded.value().tenhou).toBe(true);
+    expect(seeded.value().honba).toBe(0);
   });
 
   it('restores a draft written before the payload version was dropped', () => {

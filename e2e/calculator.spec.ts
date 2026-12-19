@@ -332,6 +332,66 @@ test('records the scored hand into a session', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('calculator prefills the active session tab state as defaults', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '第一桌', playerNames: PLAYERS });
+
+  // First table: South round, two honba, one stick in the pot.
+  await page.getByRole('button', { name: '连庄' }).click();
+  await page.getByRole('button', { name: '连庄' }).click();
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '场风' })
+    .getByRole('button', { name: '南' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+  await expect(page.getByText('南1局 · 2本场')).toBeVisible();
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+
+  // A second table becomes active on creation; switching back selects the first.
+  await createSession(page, { name: '第二桌', playerNames: PLAYERS });
+  await expect(page.getByText('東1局 · 0本场')).toBeVisible();
+  await page
+    .getByRole('group', { name: '对局列表' })
+    .getByRole('button', { name: '第一桌' })
+    .click();
+  await expect(page.getByText('南1局 · 2本场')).toBeVisible();
+
+  // Same-document navigation keeps the selected tab as the current table.
+  await page.locator('header').getByRole('link', { name: '点数计算' }).click();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  const situation = situationPanel(page);
+  await expect(
+    situation
+      .getByRole('group', { name: '场风' })
+      .getByRole('button', { name: '南' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    situation.getByRole('group', { name: '本场' }).locator('.ui-stepper-value'),
+  ).toHaveText('2');
+  await expect(
+    situation.getByRole('group', { name: '供托' }).locator('.ui-stepper-value'),
+  ).toHaveText('1');
+
+  // Defaults stay editable in the calculator.
+  await choose(page, '场风', '东');
+  await expect(
+    situation
+      .getByRole('group', { name: '场风' })
+      .getByRole('button', { name: '东' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  expectNoPageErrors(errors);
+});
+
 test('records a hand to the rotated dealer seat', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
@@ -435,8 +495,16 @@ test('blocks a hand whose round wind differs from the table', async ({
   await expect(roundDialog).toBeHidden();
 
   await enterHand(page, RIICHI_KEYS);
+  // The active table's round wind arrives as the calculator default.
+  await expect(
+    situationPanel(page)
+      .getByRole('group', { name: '场风' })
+      .getByRole('button', { name: '南' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await choose(page, '自风', '南');
   await choose(page, '立直', '立直');
+  // Overriding the default by hand still hits the mismatch guard.
+  await choose(page, '场风', '东');
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
 
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
@@ -464,7 +532,17 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await choose(page, '立直', '立直');
   await situationPanel(page).getByLabel('放铳').selectOption('east');
 
-  // Leaving the calculator pot at 0 would carry the stick to the next hand.
+  // The headline adds the stick the winner would lift out of the pot, which
+  // the calculator already filled from the table's pot.
+  await expect(resultPanel(page)).toContainText('2,300点');
+  await expect(resultPanel(page)).toContainText('供托1 +1000');
+
+  // Editing the default back to 0 still trips the leftover guard.
+  await situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 减少' })
+    .click();
+  await expect(resultPanel(page)).toContainText('1,300点');
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const blocked = page.getByRole('dialog', { name: '记入牌局' });
   await expect(blocked.getByRole('alert')).toContainText(
@@ -476,14 +554,11 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await blocked.getByRole('button', { name: '取消' }).click();
   await expect(blocked).toBeHidden();
 
-  // One declared stick is what the winner collects on top of the hand.
   await situationPanel(page)
     .getByRole('group', { name: '供托' })
     .getByRole('button', { name: '供托 增加' })
     .click();
-  // The headline adds the stick the winner would lift out of the pot.
   await expect(resultPanel(page)).toContainText('2,300点');
-  await expect(resultPanel(page)).toContainText('供托1 +1000');
 
   // The session pot now covers the stick the winner takes out.
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();

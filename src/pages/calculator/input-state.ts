@@ -14,6 +14,7 @@ import {
   type StorageLike,
 } from '../../store/persistence';
 import { createHandState, type HandState } from './input/hand-state';
+import { applySituationPatch, type SituationPatch } from './input/situation';
 import { ALL_TILES } from './input/tiles';
 
 export { validateHandInput } from './input/validate';
@@ -101,6 +102,7 @@ export interface HandInputDraft {
 export function createHandInputDraft(
   rule: RuleKind,
   storage?: StorageLike,
+  defaults?: SituationPatch,
 ): HandInputDraft {
   const fallback = createHandState(rule, defaultRuleOptions());
   const persisted = createPersistentSignal(
@@ -109,8 +111,12 @@ export function createHandInputDraft(
     { hand: fallback },
     { migrate: migrateHandDraft, storage },
   );
-  if (persisted.value().hand.rule !== rule) {
-    persisted.set({ hand: fallback });
+  const stored = persisted.value().hand;
+  const restored = stored.rule === rule ? stored : fallback;
+  const hand =
+    defaults === undefined ? restored : applySituationPatch(restored, defaults);
+  if (hand !== stored) {
+    persisted.set({ hand });
   }
   return {
     dispose: () => {

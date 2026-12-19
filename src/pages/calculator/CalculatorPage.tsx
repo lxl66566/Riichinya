@@ -2,15 +2,27 @@ import { createMemo, onCleanup, untrack, type JSX } from 'solid-js';
 
 import { scoreHand } from '../../core/scoring';
 import type { HandInput, ScoreResult } from '../../core/types';
+import { getSessionsStore } from '../../store/sessions';
 import { getSettingsStore } from '../../store/settings';
+import { activeSessionId, resolveActiveSession } from '../game/active-session';
 import { createHandInputDraft, validateHandInput } from './input-state';
 import type { HandState } from './input/hand-state';
 import HandInputPanel from './input/HandInputPanel';
+import { sessionSituationPatch } from './input/session-defaults';
 import ResultPanel from './result/ResultPanel';
 
 function CalculatorPage(): JSX.Element {
   const settings = getSettingsStore();
-  const draft = createHandInputDraft(untrack(() => settings.value().rule));
+  const sessions = getSessionsStore();
+  const defaults = untrack(() => {
+    const session = resolveActiveSession(sessions.value(), activeSessionId());
+    return session === undefined ? undefined : sessionSituationPatch(session);
+  });
+  const draft = createHandInputDraft(
+    untrack(() => settings.value().rule),
+    undefined,
+    defaults,
+  );
   // Pages remount on route change; dropping the draft's persistence listeners
   // keeps each visit from leaking them.
   onCleanup(() => {

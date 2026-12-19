@@ -23,6 +23,11 @@ import {
   type SessionTablePatch,
   sessionPot,
 } from '../../store/sessions';
+import {
+  activeSessionId,
+  resolveActiveSession,
+  setActiveSessionId,
+} from './active-session';
 import ConfirmDialog from './ConfirmDialog';
 import CorrectScoreDialog from './CorrectScoreDialog';
 import {
@@ -72,7 +77,8 @@ function GamePage(): JSX.Element {
   const sessions = store.value;
   const t = useMessages();
   const locale = useLocale();
-  const [activeId, setActiveId] = createSignal<string | undefined>(undefined);
+  const activeId = activeSessionId;
+  const setActiveId = setActiveSessionId;
   const [dialog, setDialog] = createSignal<DialogState | undefined>(undefined);
   const [pageError, setPageError] = createSignal('');
   const [deleted, setDeleted] = createSignal<DeletedEntry | undefined>(
@@ -92,10 +98,9 @@ function GamePage(): JSX.Element {
     });
   });
 
-  const activeSession = createMemo<Session | undefined>(() => {
-    const list = sessions();
-    return list.find(session => session.id === activeId()) ?? list.at(-1);
-  });
+  const activeSession = createMemo<Session | undefined>(() =>
+    resolveActiveSession(sessions(), activeId()),
+  );
 
   // A page error belongs to the session it happened on; it clears when the
   // active session changes or a store write lands.

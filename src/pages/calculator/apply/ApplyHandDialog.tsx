@@ -30,6 +30,7 @@ import {
   newId,
 } from '../../../store/sessions';
 import { getSettingsStore } from '../../../store/settings';
+import { activeSessionId } from '../../game/active-session';
 import { formatPoints, signedPoints } from '../../game/deltas';
 import { handDetailLabel } from '../../game/entry-detail';
 import { describeStoreError } from '../../game/store-errors';
@@ -62,7 +63,14 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const sessions = store.value;
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const [sessionId, setSessionId] = createSignal(
-    untrack(() => defaultSessionId(sessions(), props.hand.rule, locale())),
+    untrack(() =>
+      defaultSessionId(
+        sessions(),
+        props.hand.rule,
+        locale(),
+        activeSessionId(),
+      ),
+    ),
   );
   const [winnerSeat, setWinnerSeat] = createSignal<Direction>(
     untrack(() => props.hand.seatWind),
@@ -517,7 +525,12 @@ function defaultSessionId(
   sessions: readonly Session[],
   rule: RuleKind,
   locale: 'ja' | 'zh',
+  activeId: string | undefined,
 ): string {
+  const active = sessions.find(session => session.id === activeId);
+  if (active && sessionBlockReason(active, rule, locale) === undefined) {
+    return active.id;
+  }
   return (
     (
       sessions.find(
