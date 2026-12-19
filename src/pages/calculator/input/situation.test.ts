@@ -8,7 +8,6 @@ import {
   situationOptionStates,
   switchRule,
 } from './situation';
-import { validateHandInput } from './validate';
 
 const RULES = defaultRuleOptions();
 
@@ -44,21 +43,41 @@ describe('situation consistency', () => {
     expect(chankan.winMethod).toBe('ron');
   });
 
-  it('keeps double riichi implying riichi and blocks ippatsu without it', () => {
+  it('keeps double riichi implying riichi and clears ippatsu without riichi', () => {
     const input = applySituationPatch(sampleHand(COMPLETE_HAND), {
       ippatsu: true,
       riichiMode: 'double',
     });
     expect(input.riichi).toBe(true);
     expect(input.doubleRiichi).toBe(true);
+    expect(input.ippatsu).toBe(true);
+
+    const cleared = applySituationPatch(input, { riichiMode: 'none' });
+    expect(cleared.riichi).toBe(false);
+    expect(cleared.ippatsu).toBe(false);
 
     const ippatsuOnly = applySituationPatch(sampleHand(COMPLETE_HAND), {
       ippatsu: true,
       riichiMode: 'none',
     });
-    expect(
-      validateHandInput(ippatsuOnly, 'zh').map(issue => issue.code),
-    ).toContain('ippatsu-needs-riichi');
+    expect(ippatsuOnly.ippatsu).toBe(false);
+  });
+
+  it('blocks ippatsu without riichi and hints only the tenhou conflict', () => {
+    const plain = situationOptionStates(createHandState('yonma', RULES));
+    expect(plain.ippatsu.disabled).toBe(true);
+    expect(plain.ippatsu.hint).toBeUndefined();
+
+    const riichi = applySituationPatch(createHandState('yonma', RULES), {
+      riichiMode: 'riichi',
+    });
+    expect(situationOptionStates(riichi).ippatsu.disabled).toBe(false);
+
+    const tenhou = applySituationPatch(riichi, { tenhou: true });
+    expect(situationOptionStates(tenhou).ippatsu).toEqual({
+      disabled: true,
+      hint: 'ippatsu-tenhou',
+    });
   });
 
   it('disables options that cannot combine with the current flags', () => {

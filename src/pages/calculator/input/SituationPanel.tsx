@@ -197,15 +197,17 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           }))}
           value={riichiMode(props.value)}
         />
-        <ToggleChip
-          active={props.value.ippatsu}
-          disabled={blocked('ippatsu', props.value.ippatsu)}
-          hint={specialHint('ippatsu')}
-          label={t().ippatsu}
-          onToggle={() => {
-            patch({ ippatsu: !props.value.ippatsu });
-          }}
-        />
+        <Show when={riichiMode(props.value) !== 'none'}>
+          <ToggleChip
+            active={props.value.ippatsu}
+            disabled={blocked('ippatsu', props.value.ippatsu)}
+            hint={specialHint('ippatsu')}
+            label={t().ippatsu}
+            onToggle={() => {
+              patch({ ippatsu: !props.value.ippatsu });
+            }}
+          />
+        </Show>
       </Field>
 
       <div class="flex flex-wrap items-center gap-2">

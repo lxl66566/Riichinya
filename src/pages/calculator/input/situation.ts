@@ -157,6 +157,9 @@ export function reconcile(input: HandState): HandState {
   if (next.doubleRiichi) {
     next.riichi = true;
   }
+  if (!next.riichi) {
+    next.ippatsu = false;
+  }
   next.honba = clamp(next.honba, 0, MAX_HONBA);
   next.riichiSticks = clamp(next.riichiSticks, 0, MAX_RIICHI_STICKS);
   next.kita = next.rule === 'sanma' ? clamp(next.kita, 0, MAX_KITA) : 0;
@@ -212,7 +215,7 @@ export function situationOptionStates(
       hint: input.haitei ? 'haitei-houtei' : undefined,
     },
     ippatsu: {
-      disabled: tenhou,
+      disabled: tenhou || !input.riichi,
       hint: tenhou ? 'ippatsu-tenhou' : undefined,
     },
     riichi: {

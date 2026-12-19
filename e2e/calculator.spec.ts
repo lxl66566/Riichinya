@@ -148,7 +148,14 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   const errors = watchPageErrors(page);
   await enterHand(page, RIICHI_KEYS);
   await choose(page, '自风', '南');
+
+  // Ippatsu only shows once a riichi declaration is selected.
+  const ippatsuChip = situationPanel(page).getByRole('button', {
+    name: '一发',
+  });
+  await expect(ippatsuChip).toBeHidden();
   await choose(page, '立直', '立直');
+  await expect(ippatsuChip).toBeVisible();
 
   const result = resultPanel(page);
   await expect(result).toContainText('1300点');
@@ -168,13 +175,19 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   );
 
   // 一发 adds one han: 40符2翻 pays 2600.
-  await situationPanel(page).getByRole('button', { name: '一发' }).click();
-  await expect(
-    situationPanel(page).getByRole('button', { name: '一发' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await ippatsuChip.click();
+  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
   await expect(result).toContainText('2600点');
   await expect(yaku).toContainText('役 2 翻 · 合计 2 翻');
   await expect(yaku).toContainText('一发');
+
+  // Dropping riichi clears ippatsu and hides the chip again.
+  await choose(page, '立直', '无');
+  await expect(ippatsuChip).toBeHidden();
+  await expect(result).toContainText('手牌没有役');
+
+  await choose(page, '立直', '立直');
+  await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'false');
 
   expectNoPageErrors(errors);
 });
