@@ -73,7 +73,7 @@ function ScorePanel(props: ScorePanelProps): JSX.Element {
       </p>
       <div class="ref-filters flex flex-wrap items-center gap-2 py-2">
         <SegmentedControl
-          label={t().shareDealer}
+          label={t().refDealerGroup}
           onChange={value => {
             setDealer(value === 'dealer');
           }}

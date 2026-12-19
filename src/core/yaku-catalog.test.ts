@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseTiles } from './tiles';
-import {
-  YAKU_GROUPS,
-  YAKU_GROUP_LABELS,
-  YAKU_META,
-  YAKU_ROWS,
-  yakuMeta,
-} from './yaku-catalog';
+import { YAKU_GROUPS, YAKU_META, YAKU_ROWS, yakuMeta } from './yaku-catalog';
 
 const keyedRows = YAKU_ROWS.filter(row => 'key' in row);
 const yakumanRows = YAKU_ROWS.filter(row => row.group === 'yakuman');
@@ -38,12 +32,6 @@ describe('YAKU_ROWS', () => {
       const meta = yakuMeta(row);
       expect(meta.ja).not.toBe('');
       expect(row.stacking).not.toBe('');
-    }
-  });
-
-  it('labels every group', () => {
-    for (const group of YAKU_GROUPS) {
-      expect(YAKU_GROUP_LABELS[group]).not.toBe('');
     }
   });
 

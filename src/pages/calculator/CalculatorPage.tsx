@@ -7,7 +7,6 @@ import { getSettingsStore } from '../../store/settings';
 import { activeSessionId, resolveActiveSession } from '../game/active-session';
 import { createHandHistory } from './hand-history';
 import { createHandInputDraft, validateHandInput } from './input-state';
-import type { HandState } from './input/hand-state';
 import HandInputPanel from './input/HandInputPanel';
 import { sessionSituationPatch } from './input/session-defaults';
 import ResultPanel from './result/ResultPanel';
@@ -36,9 +35,9 @@ function CalculatorPage(): JSX.Element {
     draft.dispose();
   });
 
-  const input = (): HandInput => toHandInput(history.value());
+  const input = (): HandInput => history.value();
   const issues = createMemo(() =>
-    validateHandInput(history.value(), settings.value().locale),
+    validateHandInput(input(), settings.value().locale),
   );
   const result = createMemo<ScoreResult>(() => {
     try {
@@ -75,12 +74,6 @@ function CalculatorPage(): JSX.Element {
       </div>
     </div>
   );
-}
-
-/** The draft marker is not part of the scoring contract. */
-function toHandInput(hand: HandState): HandInput {
-  const { winningTileSet: _winningTileSet, ...input } = hand;
-  return input;
 }
 
 export default CalculatorPage;

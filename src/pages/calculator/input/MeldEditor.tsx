@@ -23,6 +23,8 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
   const t = useMessages();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   const label = (): string => meldLabel(props.meld.kind, locale());
+  const callerSeats = (): readonly Direction[] =>
+    seatsFor(props.value.rule).filter(seat => seat !== props.value.seatWind);
 
   return (
     <div
@@ -50,7 +52,7 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
             class="ui-field max-w-24 text-[11px]"
             disabled={props.disabled ?? false}
             onChange={event => {
-              const from = seatsFor(props.value.rule).find(
+              const from = callerSeats().find(
                 seat => seat === event.currentTarget.value,
               );
               if (from !== undefined) {
@@ -59,7 +61,7 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
             }}
             value={props.meld.from}
           >
-            <For each={seatsFor(props.value.rule)}>
+            <For each={callerSeats()}>
               {seat => (
                 <option value={seat}>
                   {seatRelationLabel(

@@ -179,7 +179,7 @@ export const zh: Messages = {
   hintRiichiTenhou: '天和/地和不能立直',
   hintRinshanKan: '岭上开花需要杠，或三麻的拔北',
   hintTenhouDealer: '天和仅庄家',
-  hintTenhouHonba: '天和/地和仅本场 0',
+  hintTenhouKita: '天和/地和不能有拔北',
   hintTenhouMeld: '天和/地和不能有副露',
   honba: '本场',
   honbaField: '本场数',
@@ -255,9 +255,9 @@ export const zh: Messages = {
   quickDiscarderField: '放铳者',
   quickFuRange: '符数需在 20–110 之间',
   quickHandTitle: '快速和了',
-  quickHanFuMode: '番/符 早見',
+  quickHanFuMode: '番/符 早见',
   quickHanRange: max => `番数需在 1–${String(max)} 之间`,
-  quickHonba: '本場',
+  quickHonba: '本场',
   quickHonbaNegative: '本场数不能为负',
   quickNeedsPlayers: (expected, found) =>
     `番/符早见需要 ${String(expected)} 名玩家，当前对局有 ${String(found)} 名`,
@@ -278,6 +278,7 @@ export const zh: Messages = {
   refColumnHan: '翻数',
   refColumnName: '名称',
   refColumnPoints: '点数',
+  refDealerGroup: '庄闲',
   refFuCountColumn: '符数',
   refFuNote: (fu, note) => `* ${String(fu)}符：${note}`,
   refFuNoteColumn: '备注',
@@ -297,7 +298,7 @@ export const zh: Messages = {
     { term: '拔北', value: '计宝牌，本身无役' },
     { term: '自摸', value: '两家支付（亲2:子1 每份）' },
     { term: '本场', value: '荣和 +200' },
-    { term: '三槓子', value: '2番' },
+    { term: '三杠子', value: '2翻' },
     { term: '双倍役满', value: '国士・四暗刻・大四喜・纯正九莲' },
   ],
   refSearchAria: '筛选役种',
@@ -371,7 +372,7 @@ export const zh: Messages = {
   settingsBackupFileAria: '选择备份文件',
   settingsClearAll: '清空所有数据',
   settingsClearBody: (sessions, entries, rule) =>
-    `将删除 ${String(sessions)} 个对局 / ${String(entries)} 条记录，清空点数计算器的草稿，并把默认规则恢复为${rule}。`,
+    `将删除 ${String(sessions)} 个对局 / ${String(entries)} 条记录，清空点数计算器的草稿，把默认规则恢复为${rule}，并将界面语言恢复为中文。`,
   settingsCleared: (sessions, entries) =>
     `已清空 ${String(sessions)} 个对局 / ${String(entries)} 条记录`,
   settingsCounts: (sessions, entries) =>
@@ -389,7 +390,6 @@ export const zh: Messages = {
   settingsImported: (sessions, entries) =>
     `已导入 ${String(sessions)} 个对局 / ${String(entries)} 条记录`,
   settingsImportHint: '选择导出的 .json 备份文件，或直接粘贴文件内容。',
-  settingsLanguageHint: '界面与术语跟随所选语言。',
   settingsReplaceBody: (
     currentSessions,
     currentEntries,

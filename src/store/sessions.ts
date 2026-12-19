@@ -273,6 +273,7 @@ const sessionSchema = v.pipe(
   v.transform((raw): Session => ({
     ...raw,
     dealerPlayerId: raw.dealerPlayerId ?? raw.players[0]?.id ?? '',
+    entries: sortEntries(raw.entries),
     honba: raw.honba ?? 0,
     roundNumber: raw.roundNumber ?? 1,
     roundWind: raw.roundWind ?? 'east',
@@ -503,17 +504,18 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     },
     addSession: session => {
       assertSessionsSchema([session]);
-      const issues = sessionIssues(session);
+      const normalized = { ...session, entries: sortEntries(session.entries) };
+      const issues = sessionIssues(normalized);
       if (issues.length > 0) {
         throw new SessionError([{ code: 'invalidSession', issues }]);
       }
       persisted.set(previous => {
-        if (previous.some(existing => existing.id === session.id)) {
+        if (previous.some(existing => existing.id === normalized.id)) {
           throw new SessionError([
-            { code: 'duplicateSessionId', sessionId: session.id },
+            { code: 'duplicateSessionId', sessionId: normalized.id },
           ]);
         }
-        return [...previous, session];
+        return [...previous, normalized];
       });
     },
     deleteEntry: (sessionId, entryId) => {
@@ -536,11 +538,15 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     },
     replaceSessions: sessions => {
       assertSessionsSchema(sessions);
-      const issues = sessionsIssues(sessions);
+      const normalized = sessions.map(session => ({
+        ...session,
+        entries: sortEntries(session.entries),
+      }));
+      const issues = sessionsIssues(normalized);
       if (issues.length > 0) {
         throw new SessionError([{ code: 'invalidSession', issues }]);
       }
-      persisted.set([...sessions]);
+      persisted.set(normalized);
     },
     updateEntry: (sessionId, entryId, patch) => {
       update(sessionId, session => updateEntry(session, entryId, patch));
@@ -591,6 +597,15 @@ export function newId(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Timestamp for a new entry, strictly after every entry already in the log. */
+export function nextEntryCreatedAt(session: Session): number {
+  const latest = session.entries.reduce(
+    (max, entry) => Math.max(max, entry.createdAt),
+    0,
+  );
+  return Math.max(Date.now(), latest + 1);
 }
 
 /** Running totals per player id, starting from `startScore`. */

@@ -182,7 +182,7 @@ const YAKU_TEXT: Record<YakuName, ReferenceYakuText> = {
   },
   junchan: {
     description: '全ての面子と雀頭に幺九牌を含む',
-    stacking: '清一色・混一色と重なる。混全帯幺九とは排他',
+    stacking: '清一色と重なる。混全帯幺九とは排他',
   },
   'kokushi-musou': {
     description: '幺九牌13種を一枚ずつと、そのうち一種を対子',
@@ -202,7 +202,7 @@ const YAKU_TEXT: Record<YakuName, ReferenceYakuText> = {
   },
   'rinshan-kaihou': {
     description: '槓か抜き北の後、嶺上牌でツモ和了する',
-    stacking: '海底・一発と重なる',
+    stacking: '一発と重なる',
   },
   'round-wind': {
     description: '場風牌の刻子・槓子。一副ごとに1飜',

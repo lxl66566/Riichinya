@@ -102,6 +102,30 @@ export function basicPointsFor(
     : tier.base;
 }
 
+/** Base points of a capped hand, or `undefined` for an ordinary hand. */
+export function limitBase(limit: LimitId | undefined): number | undefined {
+  switch (limit) {
+    case 'baiman':
+      return BAIMAN_BASE;
+    case 'double-yakuman':
+      return YAKUMAN_BASE * 2;
+    case 'haneman':
+      return HANEMAN_BASE;
+    case 'mangan':
+      return MANGAN_BASE;
+    case 'quadruple-yakuman':
+      return YAKUMAN_BASE * 4;
+    case 'sanbaiman':
+      return SANBAIMAN_BASE;
+    case 'triple-yakuman':
+      return YAKUMAN_BASE * 3;
+    case undefined:
+      return undefined;
+    case 'yakuman':
+      return YAKUMAN_BASE;
+  }
+}
+
 /** Tier a hand is capped at, or `undefined` when the raw formula applies. */
 export function limitFor(
   han: number,
@@ -114,7 +138,7 @@ export function limitFor(
 }
 
 /** Payout multiplier of a limit; zero for an ordinary hand. */
-export function limitMultiplier(limit: Limit | undefined): number {
+export function limitMultiplier(limit: LimitId | undefined): number {
   return YAKUMAN_TIERS.find(tier => tier.limit === limit)?.multiplier ?? 0;
 }
 

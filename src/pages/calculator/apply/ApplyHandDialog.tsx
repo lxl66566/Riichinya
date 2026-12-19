@@ -23,11 +23,12 @@ import { seatLabel } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import {
   getSessionsStore,
+  newId,
+  nextEntryCreatedAt,
   RIICHI_STICK_VALUE,
   type Session,
   type SessionEntry,
   sessionPot,
-  newId,
 } from '../../../store/sessions';
 import { getSettingsStore } from '../../../store/settings';
 import { activeSessionId } from '../../game/active-session';
@@ -246,11 +247,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     }
     const discarderItem = discarder();
     // Riichi records sort before the hand that collects them from the pot.
-    const latest = session.entries.reduce(
-      (max, entry) => Math.max(max, entry.createdAt),
-      0,
-    );
-    const base = Math.max(Date.now(), latest + 1);
+    const base = nextEntryCreatedAt(session);
     const declarations: SessionEntry[] = [];
     for (const [offset, seat] of outcome.settlement.added.entries()) {
       const item = seats().find(entry => entry.seat === seat);

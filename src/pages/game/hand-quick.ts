@@ -12,6 +12,7 @@ import {
 } from '../../core/payments';
 import {
   basicPointsFor,
+  limitBase,
   ruleOptionsFor,
   seatCount,
   seatsFor,
@@ -19,6 +20,7 @@ import {
 } from '../../core/rules';
 import type {
   Direction,
+  LimitId,
   RuleKind,
   ScoreInterpretation,
   WinMethod,
@@ -74,9 +76,18 @@ export interface RonPaymentInput extends HanFuBase {
   winMethod: 'ron';
 }
 
+/** Stored calculator hand edited in the quick dialog; keeps its original tier. */
+export type StoredHanFuInput = HanFuBase &
+  ({ discarderSeat: number; winMethod: 'ron' } | { winMethod: 'tsumo' }) & {
+    limit?: LimitId;
+  };
+
 export interface TsumoPaymentInput extends HanFuBase {
   winMethod: 'tsumo';
 }
+
+type PaymentSeats = HanFuBase &
+  ({ discarderSeat: number; winMethod: 'ron' } | { winMethod: 'tsumo' });
 
 /** Carries a typed `issue` so the dialog can render localized copy. */
 export class QuickHandError extends Error {
@@ -127,42 +138,14 @@ export function handDetail(input: HandLabelInput): QuickHandDetail {
 /** Deltas from the han/fu table, including honba and the riichi stick pot. */
 export function hanFuDeltas(input: HanFuPaymentInput): number[] {
   assertHanFuInput(input);
-  const winnerSeat = directionForSeat(
-    input.rule,
-    input.dealerSeat,
-    input.winnerSeat,
-  );
-  const common = {
-    basicPoints: basicPointsFor(
+  return paymentDeltas(
+    input,
+    basicPointsFor(
       input.han,
       input.fu,
       yakumanMultiplierFor(input.han),
       ruleOptionsFor(input.rule),
     ),
-    honba: input.honba,
-    riichiSticks: input.riichiSticks,
-    rule: input.rule,
-    winnerSeat,
-  };
-  const payment =
-    input.winMethod === 'ron'
-      ? computeRonPayment({
-          ...common,
-          from: directionForSeat(
-            input.rule,
-            input.dealerSeat,
-            input.discarderSeat,
-          ),
-        })
-      : computeTsumoPayment(common);
-  const engineDeltas = applyPayment(
-    paymentOnly(payment),
-    winnerSeat,
-    input.rule,
-  );
-  return seatsFor(input.rule).map(
-    (_, seat) =>
-      engineDeltas[directionForSeat(input.rule, input.dealerSeat, seat)],
   );
 }
 
@@ -181,6 +164,19 @@ export function manualDeltas(input: ManualPaymentInput): number[] {
   }
   deltas[input.winnerSeat] = received + input.riichiSticks * RIICHI_STICK_VALUE;
   return deltas;
+}
+
+/**
+ * Deltas for a stored calculator hand edited in the quick dialog. The stored
+ * limit tier and unchanged fu/han decide base points, so the han-only cap and
+ * quick table bounds do not apply.
+ */
+export function storedHandDeltas(input: StoredHanFuInput): number[] {
+  assertStoredHanFuInput(input);
+  const basicPoints =
+    limitBase(input.limit) ??
+    basicPointsFor(input.han, input.fu, 0, ruleOptionsFor(input.rule));
+  return paymentDeltas(input, basicPoints);
 }
 
 /** Maps seat-indexed deltas onto player ids; every player gets a key. */
@@ -207,9 +203,7 @@ function assertCount(value: number, name: string): void {
 }
 
 function assertHanFuInput(input: HanFuPaymentInput): void {
-  const count = seatCount(input.rule);
-  assertSeats(count, input.winnerSeat, 'winner');
-  assertSeats(count, input.dealerSeat, 'dealer');
+  assertPaymentSeats(input);
   if (!Number.isInteger(input.fu) || input.fu < 20 || input.fu > 110) {
     throw new RangeError(`fu out of range: ${String(input.fu)}`);
   }
@@ -219,14 +213,6 @@ function assertHanFuInput(input: HanFuPaymentInput): void {
     input.han > MAX_QUICK_HAN
   ) {
     throw new RangeError(`han out of range: ${String(input.han)}`);
-  }
-  assertCount(input.honba, 'honba');
-  assertCount(input.riichiSticks, 'riichiSticks');
-  if (input.winMethod === 'ron') {
-    assertSeats(count, input.discarderSeat, 'discarder');
-    if (input.discarderSeat === input.winnerSeat) {
-      throw new RangeError('the winner cannot discard the winning tile');
-    }
   }
 }
 
@@ -256,9 +242,33 @@ function assertManualInput(input: ManualPaymentInput): void {
   }
 }
 
+function assertPaymentSeats(input: PaymentSeats): void {
+  const count = seatCount(input.rule);
+  assertSeats(count, input.winnerSeat, 'winner');
+  assertSeats(count, input.dealerSeat, 'dealer');
+  assertCount(input.honba, 'honba');
+  assertCount(input.riichiSticks, 'riichiSticks');
+  if (input.winMethod === 'ron') {
+    assertSeats(count, input.discarderSeat, 'discarder');
+    if (input.discarderSeat === input.winnerSeat) {
+      throw new RangeError('the winner cannot discard the winning tile');
+    }
+  }
+}
+
 function assertSeats(playerCount: number, seat: number, name: string): void {
   if (!Number.isInteger(seat) || seat < 0 || seat >= playerCount) {
     throw new RangeError(`${name} seat out of range: ${String(seat)}`);
+  }
+}
+
+function assertStoredHanFuInput(input: StoredHanFuInput): void {
+  assertPaymentSeats(input);
+  if (!Number.isInteger(input.fu) || input.fu < 20) {
+    throw new RangeError(`fu out of range: ${String(input.fu)}`);
+  }
+  if (!Number.isInteger(input.han) || input.han < 1) {
+    throw new RangeError(`han out of range: ${String(input.han)}`);
   }
 }
 
@@ -277,6 +287,41 @@ function directionForSeat(
     throw new RangeError(`seat out of range: ${String(seat)}`);
   }
   return direction;
+}
+
+function paymentDeltas(input: PaymentSeats, basicPoints: number): number[] {
+  const winnerSeat = directionForSeat(
+    input.rule,
+    input.dealerSeat,
+    input.winnerSeat,
+  );
+  const common = {
+    basicPoints,
+    honba: input.honba,
+    riichiSticks: input.riichiSticks,
+    rule: input.rule,
+    winnerSeat,
+  };
+  const payment =
+    input.winMethod === 'ron'
+      ? computeRonPayment({
+          ...common,
+          from: directionForSeat(
+            input.rule,
+            input.dealerSeat,
+            input.discarderSeat,
+          ),
+        })
+      : computeTsumoPayment(common);
+  const engineDeltas = applyPayment(
+    paymentOnly(payment),
+    winnerSeat,
+    input.rule,
+  );
+  return seatsFor(input.rule).map(
+    (_, seat) =>
+      engineDeltas[directionForSeat(input.rule, input.dealerSeat, seat)],
+  );
 }
 
 /** `applyPayment` reads only `payment`; the rest is a type-complete stub. */

@@ -104,6 +104,7 @@ export function validateHandInput(input: HandInput): HandValidation {
   const errors: HandValidationIssue[] = [];
   const warnings: HandValidationIssue[] = [];
   const handTiles = handTilesOf(input);
+  const hasWinning = hasWinningTile(input);
   const declaredTiles: string[] = [
     ...handTiles,
     ...input.doraIndicators,
@@ -118,11 +119,19 @@ export function validateHandInput(input: HandInput): HandValidation {
     fail(errors, 'kita-needs-sanma');
   }
   const kitaTiles = kitaInRange ? kitaNorths(input.kita) : [];
-  const physicalTiles = [...declaredTiles.filter(isTile), ...kitaTiles];
+  const physicalTiles = [
+    ...handTiles,
+    ...input.doraIndicators,
+    ...(isRiichiInput(input) ? input.uraIndicators : []),
+    ...kitaTiles,
+  ].filter(isTile);
 
-  // Closed tiles exclude the winning tile, so a kan-free hand holds 14 - 1.
+  // Closed tiles exclude the winning tile, so a kan-free complete hand holds
+  // 14 - 1 closed tiles beside the winning tile.
   const capacity =
-    input.closedTiles.length + 1 + input.melds.length * TILES_PER_MELD;
+    input.closedTiles.length +
+    (hasWinning ? 1 : 0) +
+    input.melds.length * TILES_PER_MELD;
   if (capacity !== TOTAL_HAND_TILES) {
     fail(errors, 'hand-size', { found: capacity, melds: input.melds.length });
   }
@@ -230,9 +239,17 @@ function fail(
 function handTilesOf(input: HandInput): Tile[] {
   return [
     ...input.closedTiles,
-    input.winningTile,
+    ...(hasWinningTile(input) ? [input.winningTile] : []),
     ...input.melds.flatMap(meld => meld.tiles),
   ];
+}
+
+function hasWinningTile(input: HandInput): boolean {
+  return input.winningTileSet !== false;
+}
+
+function isRiichiInput(input: HandInput): boolean {
+  return input.riichi || input.doubleRiichi;
 }
 
 /** Already sorted and normalised, so ranks differ by exactly one within a suit. */
@@ -410,12 +427,9 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   if (input.houtei && input.chankan) {
     fail(errors, 'houtei-chankan-conflict');
   }
-  // Tenhou is the dealer's first draw, chiihou a non-dealer's; neither has honba.
+  // Tenhou is the dealer's first draw, chiihou a non-dealer's.
   if (input.tenhou && input.chiihou) {
     fail(errors, 'tenhou-chiihou-conflict');
-  }
-  if ((input.tenhou || input.chiihou) && input.honba > 0) {
-    fail(errors, 'tenhou-honba-conflict');
   }
   // The first draw happens before any call, so no meld of any kind can exist.
   if ((input.tenhou || input.chiihou) && input.melds.length > 0) {
@@ -424,6 +438,9 @@ function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
   // The first tile comes from the wall, never a kan replacement tile.
   if ((input.tenhou || input.chiihou) && input.rinshan) {
     fail(errors, 'tenhou-rinshan-conflict');
+  }
+  if ((input.tenhou || input.chiihou) && input.kita > 0) {
+    fail(errors, 'tenhou-kita-conflict');
   }
   // The first tile of the wall is never its last.
   if ((input.tenhou || input.chiihou) && input.haitei) {

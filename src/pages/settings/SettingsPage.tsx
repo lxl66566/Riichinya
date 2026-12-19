@@ -187,6 +187,10 @@ function SettingsPage(): JSX.Element {
     setStatus({ text: t().dataDroppedDownloaded, tone: 'success' });
   };
 
+  const droppedRestoreCount = (): number =>
+    planDroppedRestore(dropped()?.sessions ?? [], sessionsStore.value())
+      .accepted.length;
+
   /** Merges the recoverable sessions back; the rejected ones stay quarantined. */
   const restoreDropped = (): void => {
     const slot = dropped();
@@ -200,6 +204,11 @@ function SettingsPage(): JSX.Element {
         ...sessionsStore.value(),
         ...plan.accepted,
       ]);
+      // Keep the quarantined slot until the recovered sessions are stored.
+      if (!sessionsStore.flush()) {
+        setStatus({ text: t().storageWriteFailed, tone: 'danger' });
+        return;
+      }
     }
     rewriteDroppedSessions(plan.rejected);
     setDropped(inspectDroppedSessions());
@@ -216,9 +225,6 @@ function SettingsPage(): JSX.Element {
       <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
         <h2 class="text-[15px] font-bold">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
-        {/* <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
-          {t().settingsLanguageHint}
-        </p> */}
       </section>
 
       <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
@@ -491,7 +497,7 @@ function SettingsPage(): JSX.Element {
         title={t().dataDroppedRestoreTitle}
       >
         <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
-          {t().dataDroppedRestoreBody(dropped()?.sessions.length ?? 0)}
+          {t().dataDroppedRestoreBody(droppedRestoreCount())}
         </p>
       </Dialog>
     </div>

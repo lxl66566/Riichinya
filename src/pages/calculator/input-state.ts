@@ -1,8 +1,9 @@
 /**
  * Persisted calculator draft. The payload keeps the last hand input; a stored
  * draft written under another rule is discarded so a 四麻/三麻 switch never
- * restores illegal tiles. Storage versioning comes from the persistence
- * envelope, so the payload keeps no version of its own.
+ * restores illegal tiles, and restored drafts are reconciled so older payloads
+ * cannot keep impossible situation combinations. Storage versioning comes from
+ * the persistence envelope, so the payload keeps no version of its own.
  */
 import type { Accessor } from 'solid-js';
 import * as v from 'valibot';
@@ -14,7 +15,11 @@ import {
   type StorageLike,
 } from '../../store/persistence';
 import { createHandState, type HandState } from './input/hand-state';
-import { applySituationPatch, type SituationPatch } from './input/situation';
+import {
+  applySituationPatch,
+  reconcile,
+  type SituationPatch,
+} from './input/situation';
 import { ALL_TILES } from './input/tiles';
 
 export { validateHandInput } from './input/validate';
@@ -112,7 +117,7 @@ export function createHandInputDraft(
     { migrate: migrateHandDraft, storage },
   );
   const stored = persisted.value().hand;
-  const restored = stored.rule === rule ? stored : fallback;
+  const restored = stored.rule === rule ? reconcile(stored) : fallback;
   const hand =
     defaults === undefined ? restored : applySituationPatch(restored, defaults);
   if (hand !== stored) {

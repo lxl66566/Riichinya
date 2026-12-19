@@ -55,8 +55,8 @@ export type ValidationCode =
   | 'seat-not-in-rule'
   | 'tenhou-chiihou-conflict'
   | 'tenhou-haitei-conflict'
-  | 'tenhou-honba-conflict'
   | 'tenhou-invalid'
+  | 'tenhou-kita-conflict'
   | 'tenhou-meld-conflict'
   | 'tenhou-riichi-conflict'
   | 'tenhou-rinshan-conflict'
@@ -169,8 +169,8 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'seat-not-in-rule': p => `${rule(p)}没有 ${seat(p)} 家`,
   'tenhou-chiihou-conflict': () => '天和与地和不能同时成立',
   'tenhou-haitei-conflict': () => '天和与地和是第一张自摸牌，不能同时是海底',
-  'tenhou-honba-conflict': () => '天和与地和需要 0 本场',
   'tenhou-invalid': () => '天和是庄家第一巡自摸',
+  'tenhou-kita-conflict': () => '天和与地和是第一巡自摸，之前不能拔北',
   'tenhou-meld-conflict': () =>
     '天和与地和是第一巡自摸，之前不能有任何鸣牌（含暗杠）',
   'tenhou-riichi-conflict': () => '天和与地和不能立直',
@@ -257,8 +257,9 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       'Tenhou and chiihou are mutually exclusive.',
     'tenhou-haitei-conflict': () =>
       'Tenhou and chiihou win the first wall tile, never its last.',
-    'tenhou-honba-conflict': () => 'Tenhou and chiihou need honba 0.',
     'tenhou-invalid': () => 'Tenhou is the dealer winning on the first draw.',
+    'tenhou-kita-conflict': () =>
+      'Tenhou and chiihou win on the first draw, before any 北 is set aside.',
     'tenhou-meld-conflict': () =>
       'Tenhou and chiihou win on the first draw, before any call (an ankan included).',
     'tenhou-riichi-conflict': () => 'Tenhou and chiihou cannot declare riichi.',

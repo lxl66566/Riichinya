@@ -55,9 +55,9 @@ describe('hand detail labels', () => {
     const dealer = handDetail(tsumoInput);
     const child = handDetail({ ...tsumoInput, winnerSeat: 2 });
 
-    expect(handDetailLabel(dealer, 'zh')).toBe('亲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(dealer, 'zh')).toBe('亲家自摸 40符4翻 2本场');
     expect(handDetailLabel(dealer, 'ja')).toBe('親ツモ 40符4飜 2本場');
-    expect(handDetailLabel(child, 'zh')).toBe('闲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(child, 'zh')).toBe('闲家自摸 40符4翻 2本场');
     expect(handDetailLabel(child, 'ja')).toBe('子ツモ 40符4飜 2本場');
   });
 

@@ -6,6 +6,7 @@ import { createHandState, isWinningTileSet } from './hand-state';
 import { makeMeld } from './melds';
 import {
   applySituationPatch,
+  reconcile,
   situationOptionStates,
   switchRule,
 } from './situation';
@@ -13,14 +14,14 @@ import {
 const RULES = defaultRuleOptions();
 
 describe('situation consistency', () => {
-  it('forces tsumo and honba 0 for tenhou/chiihou', () => {
+  it('forces tsumo and keeps honba for tenhou/chiihou', () => {
     const tenhou = applySituationPatch(createHandState('yonma', RULES), {
       honba: 4,
       tenhou: true,
       winMethod: 'ron',
     });
     expect(tenhou.winMethod).toBe('tsumo');
-    expect(tenhou.honba).toBe(0);
+    expect(tenhou.honba).toBe(4);
     expect(tenhou.from).toBeUndefined();
 
     const chiihou = applySituationPatch(createHandState('yonma', RULES), {
@@ -127,6 +128,64 @@ describe('situation consistency', () => {
       [0, 1, 2, 3],
     );
     expect(situationOptionStates(ankan).riichi.disabled).toBe(false);
+  });
+
+  it('clears riichi and rinshan when the hand changes underneath them', () => {
+    const open = makeMeld(sampleHand(COMPLETE_HAND), 'pon', [0, 1, 2]);
+    const riichi = applySituationPatch(sampleHand(COMPLETE_HAND), {
+      ippatsu: true,
+      riichiMode: 'riichi',
+    });
+    const mended = reconcile({ ...riichi, melds: open.melds });
+    expect(mended.riichi).toBe(false);
+    expect(mended.ippatsu).toBe(false);
+
+    const kan = makeMeld(
+      sampleHand(['1m', '1m', '1m', '1m']),
+      'ankan',
+      [0, 1, 2, 3],
+    );
+    const rinshan = applySituationPatch(kan, { rinshan: true });
+    expect(rinshan.rinshan).toBe(true);
+    expect(reconcile({ ...rinshan, melds: [] }).rinshan).toBe(false);
+  });
+
+  it('keeps a chi caller on its owner kamicha when the seat changes', () => {
+    const chi = makeMeld(sampleHand(['3m', '4m', '5m']), 'chi', [0, 1, 2]);
+    expect(chi.melds[0]?.from).toBe('north');
+    const turned = applySituationPatch(chi, { seatWind: 'south' });
+    expect(turned.melds[0]?.from).toBe('east');
+  });
+
+  it('re-points a called meld that points at the winner seat', () => {
+    const pon = makeMeld(sampleHand(COMPLETE_HAND), 'pon', [0, 1, 2]);
+    const ownCall = {
+      ...pon,
+      melds: pon.melds.map(meld => ({ ...meld, from: 'east' as const })),
+    };
+    expect(reconcile(ownCall).melds[0]?.from).toBe('north');
+  });
+
+  it('caps kita by the north tiles still in the hand', () => {
+    const threeNorths = sampleHand(['4z', '4z', '4z', '1m'], 'sanma');
+    expect(applySituationPatch(threeNorths, { kita: 2 }).kita).toBe(1);
+
+    const fourNorths = sampleHand(['4z', '4z', '4z', '4z', '1m'], 'sanma');
+    expect(applySituationPatch(fourNorths, { kita: 1 }).kita).toBe(0);
+  });
+
+  it('locks tenhou and chiihou when a 北 was set aside', () => {
+    const north = sampleHand(['4z', '1m'], 'sanma');
+    const nuki = applySituationPatch(north, { kita: 1 });
+    expect(situationOptionStates(nuki).tenhou).toEqual({
+      disabled: true,
+      hint: 'tenhou-kita',
+    });
+    const south = applySituationPatch(nuki, { seatWind: 'south' });
+    expect(situationOptionStates(south).chiihou).toEqual({
+      disabled: true,
+      hint: 'tenhou-kita',
+    });
   });
 
   it('keeps ippatsu selectable beside nuki kita and gates rinshan on a kan', () => {

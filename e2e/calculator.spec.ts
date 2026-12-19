@@ -240,6 +240,16 @@ test('keeps ippatsu selectable after nuki kita', async ({ page }) => {
   await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
   await expect(yakuPanel(page)).toContainText('一发');
 
+  // Switching the calculator rule persists with the draft across reloads.
+  await page.reload();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await expect(
+    situationPanel(page).getByRole('group', { name: '拔北' }),
+  ).toBeVisible();
+  await expect(
+    situationPanel(page).getByRole('button', { name: '一发' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
   expectNoPageErrors(errors);
 });
 
@@ -828,7 +838,7 @@ test('keeps the palette in place while appending tiles', async ({ page }) => {
   // The first tile turns the empty draft into a hand that does not add up; the
   // problem replaces the tray hint in the same row instead of adding one.
   await palette.getByRole('button', { exact: true, name: '一万' }).click();
-  await expect(input).toContainText('和了需要 14 张牌，当前 2 张');
+  await expect(input).toContainText('和了需要 14 张牌，当前 1 张');
   await palette.getByRole('button', { exact: true, name: '二万' }).click();
 
   const after = await palette.boundingBox();
@@ -1088,6 +1098,7 @@ test('copies the plain-text result and opens the shortcut help', async ({
       '荣和 1300点',
       '受取 1300点',
       '役: 立直 1翻',
+      '40符 1翻',
       '符: 40符 (原始 34符)',
       '  副底 +20',
       '  役牌雀头 +2',

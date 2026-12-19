@@ -44,6 +44,7 @@ export function copyText(input: CopyTextInput): string {
     .map(hit => `${yakuName(hit.name, locale)} ${yakuBadge(hit, locale).han}`)
     .join(' / ');
   lines.push(`${t.copyYaku}: ${yaku === '' ? t.copyNoYaku : yaku}`);
+  lines.push(t.fuHan(interpretation.fu, interpretation.han));
   lines.push(t.copyFu(interpretation.fu, interpretation.rawFu));
   for (const entry of fuEntryText(interpretation, locale)) {
     lines.push(`  ${entry.label} ${entry.value}`);

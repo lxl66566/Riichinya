@@ -67,15 +67,6 @@ export const YAKU_GROUPS: readonly YakuGroup[] = [
   'special',
 ];
 
-export const YAKU_GROUP_LABELS: Record<YakuGroup, string> = {
-  '1han': '1翻',
-  '2han': '2翻',
-  '3han': '3翻',
-  '6han': '6翻',
-  special: '特殊',
-  yakuman: '役满',
-};
-
 export const YAKU_META: Record<YakuName, YakuMeta> = {
   chankan: {
     description: '抢他家加杠的那张牌和了',
@@ -501,7 +492,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     hanClosed: 1,
     hanOpen: 1,
     key: 'rinshan-kaihou',
-    stacking: '与海底、一发叠加',
+    stacking: '与一发叠加',
     yakumanMultiplier: 0,
   },
   {
@@ -693,7 +684,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     hanClosed: 3,
     hanOpen: 2,
     key: 'junchan',
-    stacking: '与清一色、混一色叠加；与混全带互斥',
+    stacking: '与清一色叠加；与混全带互斥',
     yakumanMultiplier: 0,
   },
   {

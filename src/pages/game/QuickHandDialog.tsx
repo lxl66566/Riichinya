@@ -44,6 +44,7 @@ import {
   MAX_QUICK_HAN,
   manualDeltas,
   QuickHandError,
+  storedHandDeltas,
   toPlayerDeltas,
 } from './hand-quick';
 import { roundLabelText } from './round-state';
@@ -261,6 +262,15 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       };
 
       if (storedDetail?.source === 'calculator') {
+        const expectedPlayers = seatCount(props.session.rule);
+        if (props.session.players.length !== expectedPlayers) {
+          throw new Error(
+            t().quickNeedsPlayers(
+              expectedPlayers,
+              props.session.players.length,
+            ),
+          );
+        }
         const fu = storedDetail.fu;
         const han = storedDetail.han;
         const common = {
@@ -274,12 +284,17 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
         };
         const deltas =
           winMethod === 'ron'
-            ? hanFuDeltas({
+            ? storedHandDeltas({
                 ...common,
                 discarderSeat: discarderSeat(),
+                limit: storedDetail.limit,
                 winMethod: 'ron',
               })
-            : hanFuDeltas({ ...common, winMethod: 'tsumo' });
+            : storedHandDeltas({
+                ...common,
+                limit: storedDetail.limit,
+                winMethod: 'tsumo',
+              });
         const detail: CalculatorHandDetail = {
           ...storedDetail,
           dealerPlayerId: dealerPlayer.id,

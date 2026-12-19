@@ -53,6 +53,8 @@ export interface HandInput {
   uraIndicators: Tile[];
   winMethod: WinMethod;
   winningTile: Tile;
+  /** False while the calculator has no winning tile picked yet. */
+  winningTileSet?: boolean;
 }
 
 export type LimitId =

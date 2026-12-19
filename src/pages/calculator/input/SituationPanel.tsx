@@ -14,12 +14,12 @@ import { getSettingsStore } from '../../../store/settings';
 import { discarderSeats, kamichaOf, seatRelation, seatsFor } from './seats';
 import {
   MAX_HONBA,
-  MAX_KITA,
   MAX_RIICHI_STICKS,
   type RiichiMode,
   type SituationHint,
   type SituationOption,
   type SituationPatch,
+  maxKitaFor,
   riichiMode,
   situationOptionStates,
 } from './situation';
@@ -74,6 +74,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
       'riichi-tenhou': t().hintRiichiTenhou,
       'rinshan-kan': t().hintRinshanKan,
       'tenhou-dealer': t().hintTenhouDealer,
+      'tenhou-kita': t().hintTenhouKita,
       'tenhou-meld': t().hintTenhouMeld,
     })[hint];
   const hints = (): string[] =>
@@ -91,7 +92,8 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
     discarderSeats(props.value.seatWind, props.value.rule);
   const discarderValue = (): Direction =>
     props.value.from ?? kamichaOf(props.value.seatWind, props.value.rule);
-  const lockedHonba = (): boolean => props.value.tenhou || props.value.chiihou;
+  const lockedKita = (): boolean => props.value.tenhou || props.value.chiihou;
+  const kitaMax = (): number => maxKitaFor(props.value);
   /** Hint shown next to a toggle that cannot combine with the current state. */
   const specialHint = (key: SituationOption): string | undefined => {
     const hint = optionState(key).hint;
@@ -218,7 +220,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         <Field label={t().honba}>
           <NumberStepper
             decreaseLabel={t().stepperDecrease}
-            disabled={(props.disabled ?? false) || lockedHonba()}
+            disabled={props.disabled ?? false}
             increaseLabel={t().stepperIncrease}
             label={t().honba}
             max={MAX_HONBA}
@@ -247,10 +249,10 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           <Field label={t().kita}>
             <NumberStepper
               decreaseLabel={t().stepperDecrease}
-              disabled={props.disabled ?? false}
+              disabled={(props.disabled ?? false) || lockedKita()}
               increaseLabel={t().stepperIncrease}
               label={t().kita}
-              max={MAX_KITA}
+              max={kitaMax()}
               min={0}
               onChange={kita => {
                 patch({ kita });
@@ -260,12 +262,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           </Field>
         </Show>
       </div>
-
-      <Show when={lockedHonba()}>
-        <p class="m-0 text-xs text-[var(--text-muted)]">
-          {t().hintTenhouHonba}
-        </p>
-      </Show>
 
       <details>
         <summary class="cursor-pointer text-xs font-semibold text-[var(--text-muted)]">

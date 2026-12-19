@@ -35,10 +35,13 @@ export function seatRelation(
   if (offset === 1) {
     return 'shimocha';
   }
+  if (offset === seats.length - 1) {
+    return 'kamicha';
+  }
   if (offset === 2) {
     return 'opposite';
   }
-  return offset === seats.length - 1 ? 'kamicha' : 'self';
+  return 'self';
 }
 
 /** Seats in turn order for the rule. */

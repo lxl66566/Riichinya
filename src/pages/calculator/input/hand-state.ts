@@ -3,9 +3,9 @@
  * Components only render the values produced here.
  *
  * The hand keeps `closedTiles` without the winning tile and marks the winning
- * tile separately. `winningTileSet` is a draft-only marker: it stays false
- * until the fourteenth tile is appended or the winning tile is picked, so the
- * UI can show the winning slot as empty instead of guessing from tile counts.
+ * tile separately. `winningTileSet` stays false until the fourteenth tile is
+ * appended or the winning tile is picked, so both the UI and the scoring
+ * validation count the hand without its default placeholder tile.
  */
 import type {
   HandInput,
@@ -80,14 +80,19 @@ export function handTileCount(input: HandInput): number {
   return input.closedTiles.length + (isWinningTileSet(input) ? 1 : 0);
 }
 
-/** All tiles physically controlled by the player, dora indicators included. */
+/** All tiles physically controlled by the player, indicators and kita included. */
 export function inputTiles(input: HandInput): Tile[] {
+  const kitaCount =
+    input.rule === 'sanma'
+      ? Math.max(0, Math.min(4, Math.trunc(input.kita)))
+      : 0;
   return [
     ...input.closedTiles,
     ...(isWinningTileSet(input) ? [input.winningTile] : []),
     ...meldTiles(input.melds),
     ...input.doraIndicators,
-    ...input.uraIndicators,
+    ...(input.riichi || input.doubleRiichi ? input.uraIndicators : []),
+    ...Array.from<Tile>({ length: kitaCount }).fill('4z'),
   ];
 }
 

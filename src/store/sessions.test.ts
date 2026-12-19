@@ -17,6 +17,7 @@ import {
   type EntryKind,
   entryFailures,
   newId,
+  nextEntryCreatedAt,
   playerTotals,
   rankPlayers,
   renamePlayer,
@@ -261,6 +262,39 @@ describe('entry guards', () => {
       later.id,
     ]);
     expect(sessionIssues(withEntries)).toEqual([]);
+  });
+
+  it('normalizes imported entries into replay order', () => {
+    const session = yonmaSession();
+    const later = seatEntry(
+      session,
+      'draw',
+      [1500, -1500, 0, 0],
+      CREATED_AT + 20,
+    );
+    const earlier = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 10,
+    );
+    const store = createSessionsStore(new FakeStorage());
+
+    store.replaceSessions([{ ...session, entries: [later, earlier] }]);
+    expect(store.value()[0]?.entries.map(entry => entry.id)).toEqual([
+      earlier.id,
+      later.id,
+    ]);
+  });
+
+  it('timestamps new entries strictly after existing ones', () => {
+    const session = yonmaSession();
+    const future = Date.now() + 10_000;
+    const entry = seatEntry(session, 'draw', [1000, -1000, 0, 0], future);
+
+    expect(nextEntryCreatedAt({ ...session, entries: [entry] })).toBe(
+      future + 1,
+    );
   });
 });
 

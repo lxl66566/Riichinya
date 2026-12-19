@@ -73,6 +73,29 @@ describe('appendTile', () => {
     ).toBe(false);
   });
 
+  it('rejects a fifth copy when the appended tile replaces the winning tile', () => {
+    const input = sampleHand([
+      '5p',
+      '5p',
+      '5p',
+      '1m',
+      '2m',
+      '3m',
+      '4m',
+      '5m',
+      '6m',
+      '7m',
+      '8m',
+      '9m',
+      '1s',
+      '5p',
+    ]);
+    expect(input.winningTile).toBe('5p');
+    const next = appendTile(input, '5p');
+    expect(next).toBe(input);
+    expect(next.closedTiles).toHaveLength(13);
+  });
+
   it('rejects tiles that the rule does not use', () => {
     expect(isTileLegal('2m', 'sanma')).toBe(false);
     expect(isTileLegal('1m', 'sanma')).toBe(true);

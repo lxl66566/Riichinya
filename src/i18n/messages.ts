@@ -177,7 +177,7 @@ export interface Messages {
   hintRiichiTenhou: string;
   hintRinshanKan: string;
   hintTenhouDealer: string;
-  hintTenhouHonba: string;
+  hintTenhouKita: string;
   hintTenhouMeld: string;
   honba: string;
   honbaField: string;
@@ -263,6 +263,7 @@ export interface Messages {
   refColumnName: string;
 
   refColumnPoints: string;
+  refDealerGroup: string;
   refFuCountColumn: string;
   refFuNote: (fu: number, note: string) => string;
   refFuNoteColumn: string;
@@ -369,7 +370,6 @@ export interface Messages {
   settingsImportConfirmTitle: string;
   settingsImported: (sessions: number, entries: number) => string;
   settingsImportHint: string;
-  settingsLanguageHint: string;
   settingsReplaceBody: (
     currentSessions: number,
     currentEntries: number,

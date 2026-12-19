@@ -28,6 +28,7 @@ import RuleSwitchConfirm from './RuleSwitchConfirm';
 import ShortcutHelp from './ShortcutHelp';
 import {
   applySituationPatch,
+  reconcile,
   switchRule,
   type SituationPatch,
 } from './situation';
@@ -63,10 +64,11 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   const state = (): HandState => asHandState(props.value);
   const update = (mutate: (input: HandState) => HandState): void => {
     const current = state();
-    const next = mutate(current);
-    if (next !== current) {
-      props.onChange(next);
+    const mutated = mutate(current);
+    if (mutated === current) {
+      return;
     }
+    props.onChange(reconcile(mutated));
   };
   const issues = createMemo(() => validateHandInput(props.value, locale()));
   const visibleIssues = createMemo(() =>
@@ -107,12 +109,19 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     },
   });
 
+  const applyRule = (rule: RuleKind): void => {
+    // The persisted draft is restored against the settings rule, so both move
+    // together when the calculator switches rules.
+    settings.setRule(rule);
+    update(input => switchRule(input, rule));
+  };
+
   const selectRule = (rule: RuleKind): void => {
     if (props.disabled === true || rule === props.value.rule) {
       return;
     }
     if (isInputEmpty(props.value)) {
-      update(input => switchRule(input, rule));
+      applyRule(rule);
       return;
     }
     setConfirmRule(rule);
@@ -124,7 +133,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     if (rule === null) {
       return;
     }
-    update(input => switchRule(input, rule));
+    applyRule(rule);
   };
 
   const patchSituation = (patch: SituationPatch): void => {
@@ -141,7 +150,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     if (next === before) {
       return;
     }
-    props.onChange(next);
+    props.onChange(reconcile(next));
     const origins = [...picks];
     const flights = landings.flatMap(landing => {
       const match = origins.findIndex(pick => pick.tile === landing.tile);

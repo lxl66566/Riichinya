@@ -324,6 +324,20 @@ describe('yakuman', () => {
     });
     expect(dealer.payment.fromPlayers).toBe(48000);
 
+    const honba = bestOf(
+      handInput('234m456m678p34s55p5s', '5s', {
+        honba: 2,
+        seatWind: 'east',
+        tenhou: true,
+        winMethod: 'tsumo',
+      }),
+    );
+    expect(honba.payment.tsumo).toEqual({
+      fromDealer: 0,
+      fromEachNonDealer: 16200,
+    });
+    expect(honba.payment.fromPlayers).toBe(48600);
+
     const child = bestOf(
       handInput('234m456m678p34s55p5s', '5s', {
         chiihou: true,
@@ -942,14 +956,6 @@ describe('validation', () => {
     ).toContain('tenhou-chiihou-conflict');
     expect(
       errorsOf({
-        honba: 1,
-        seatWind: 'east',
-        tenhou: true,
-        winMethod: 'tsumo',
-      }),
-    ).toContain('tenhou-honba-conflict');
-    expect(
-      errorsOf({
         riichi: true,
         seatWind: 'east',
         tenhou: true,
@@ -1004,6 +1010,39 @@ describe('validation', () => {
     });
     expect(codesOf(input)).toEqual([]);
     expect(yakuNames(bestOf(input))).toContain('ippatsu');
+  });
+
+  it('rejects tenhou and chiihou beside a 北 set aside', () => {
+    expect(
+      codesOf(
+        handInput('234p456p789p234s5p5p', '5p', {
+          chiihou: true,
+          kita: 1,
+          rule: 'sanma',
+          seatWind: 'south',
+          winMethod: 'tsumo',
+        }),
+      ),
+    ).toContain('tenhou-kita-conflict');
+  });
+
+  it('ignores ura indicator copies when riichi is off', () => {
+    const input = handInput('234p345p555p678s22s', '2s', {
+      doraIndicators: ['1m'],
+      uraIndicators: ['5p'],
+    });
+    expect(codesOf(input)).toEqual([]);
+    expect(validateHandInput(input).warnings.map(issue => issue.code)).toEqual([
+      'ura-needs-riichi',
+    ]);
+  });
+
+  it('does not score a hand whose winning tile is not set yet', () => {
+    const input = handInput('123m456m789p123s11p', '1p', {
+      winningTileSet: false,
+    });
+    expect(codesOf(input)).toContain('hand-size');
+    expect(scoreHand(input).valid).toBe(false);
   });
 
   it('keeps ippatsu beside an own ankan', () => {

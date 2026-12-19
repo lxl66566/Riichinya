@@ -14,6 +14,7 @@ import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   getSessionsStore,
   newId,
+  nextEntryCreatedAt,
   playerTotals,
   RIICHI_STICK_VALUE,
   RULE_PLAYER_COUNT,
@@ -192,7 +193,7 @@ function GamePage(): JSX.Element {
     try {
       store.addEntry(session.id, {
         ...draft,
-        createdAt: Date.now(),
+        createdAt: nextEntryCreatedAt(session),
         id: newId(),
       });
       return undefined;
@@ -294,7 +295,7 @@ function GamePage(): JSX.Element {
     }
     try {
       store.addEntry(session.id, {
-        createdAt: Date.now(),
+        createdAt: nextEntryCreatedAt(session),
         deltas: { [playerId]: -RIICHI_STICK_VALUE },
         id: newId(),
         kind: 'riichi',
@@ -322,7 +323,7 @@ function GamePage(): JSX.Element {
     }
     try {
       store.addEntry(session.id, {
-        createdAt: Date.now(),
+        createdAt: nextEntryCreatedAt(session),
         deltas: { [playerId]: delta },
         id: newId(),
         kind: 'adjust',

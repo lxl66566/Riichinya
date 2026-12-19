@@ -30,22 +30,21 @@ export interface TileLanding {
  * availability test.
  */
 export function appendTile(input: HandState, tile: Tile): HandState {
+  // The replaced winning tile moves into the concealed hand, so the full input
+  // owns the copy budget.
+  if (!isTileLegal(tile, input.rule) || !canAddTile(input, tile)) {
+    return input;
+  }
   const replacesWinning =
     isWinningTileSet(input) &&
     input.closedTiles.length >= closedCapacity(input);
-  const base: HandState = replacesWinning
-    ? { ...input, winningTileSet: false }
-    : input;
-  if (!isTileLegal(tile, input.rule) || !canAddTile(base, tile)) {
-    return input;
-  }
   if (input.closedTiles.length < closedCapacity(input)) {
     return {
       ...input,
       closedTiles: sortHandTiles([...input.closedTiles, tile]),
     };
   }
-  const closed = isWinningTileSet(input)
+  const closed = replacesWinning
     ? sortHandTiles([...input.closedTiles, input.winningTile])
     : input.closedTiles;
   return {

@@ -119,7 +119,7 @@ describe('createHandInputDraft', () => {
     expect(seeded.value().roundWind).toBe('south');
   });
 
-  it('keeps a tenhou hand at zero honba when defaults set honba', () => {
+  it('keeps honba on a tenhou hand when defaults set it', () => {
     const storage = new FakeStorage();
     const draft = createHandInputDraft('yonma', storage);
     draft.set(
@@ -131,7 +131,7 @@ describe('createHandInputDraft', () => {
 
     const seeded = createHandInputDraft('yonma', storage, { honba: 2 });
     expect(seeded.value().tenhou).toBe(true);
-    expect(seeded.value().honba).toBe(0);
+    expect(seeded.value().honba).toBe(2);
   });
 
   it('restores a draft written before the payload version was dropped', () => {

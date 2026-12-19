@@ -8,12 +8,12 @@ import type {
   RuleKind,
   WinMethod,
 } from '../../../core/types';
-import { type HandState, clearHandInput } from './hand-state';
+import { type HandState, clearHandInput, inputTiles } from './hand-state';
 import { kamichaOf, seatsFor } from './seats';
 
-export const MAX_HONBA = 10;
+export const MAX_HONBA = 99;
 export const MAX_KITA = 4;
-export const MAX_RIICHI_STICKS = 10;
+export const MAX_RIICHI_STICKS = 99;
 
 export type RiichiMode = 'double' | 'none' | 'riichi';
 
@@ -27,6 +27,7 @@ export type SituationHint =
   | 'riichi-tenhou'
   | 'rinshan-kan'
   | 'tenhou-dealer'
+  | 'tenhou-kita'
   | 'tenhou-meld';
 
 export type SituationOption =
@@ -107,7 +108,7 @@ export function applySituationPatch(
     next.ippatsu = ippatsu;
   }
   if (kita !== undefined) {
-    next.kita = input.rule === 'sanma' ? clamp(kita, 0, MAX_KITA) : 0;
+    next.kita = input.rule === 'sanma' ? clamp(kita, 0, maxKitaFor(input)) : 0;
   }
   if (mode !== undefined) {
     next.doubleRiichi = mode === 'double';
@@ -134,6 +135,17 @@ export function applySituationPatch(
   return reconcile(next);
 }
 
+/** Kita count the current hand can still declare without a fifth 北. */
+export function maxKitaFor(input: HandInput): number {
+  if (input.rule !== 'sanma') {
+    return 0;
+  }
+  const held = inputTiles({ ...input, kita: 0 }).filter(
+    tile => tile === '4z',
+  ).length;
+  return Math.max(0, MAX_KITA - held);
+}
+
 /** Resolves the consistency rules that every situation change must satisfy. */
 export function reconcile(input: HandState): HandState {
   const next: HandState = { ...input };
@@ -144,17 +156,55 @@ export function reconcile(input: HandState): HandState {
   if (!seats.includes(next.roundWind)) {
     next.roundWind = 'east';
   }
+  const kamicha = kamichaOf(next.seatWind, next.rule);
+  next.melds = next.melds.map(meld => {
+    if (meld.kind === 'ankan') {
+      return meld;
+    }
+    const from =
+      meld.kind === 'chi' ||
+      meld.from === undefined ||
+      meld.from === next.seatWind ||
+      !seats.includes(meld.from)
+        ? kamicha
+        : meld.from;
+    return from === meld.from ? meld : { ...meld, from };
+  });
+  const openHand = next.melds.some(meld => meld.kind !== 'ankan');
+  const melded = next.melds.length > 0;
   if (next.tenhou) {
     next.chiihou = false;
   }
   if (next.tenhou || next.chiihou) {
-    next.honba = 0;
     next.riichi = false;
     next.doubleRiichi = false;
+    next.ippatsu = false;
     next.rinshan = false;
     next.chankan = false;
     next.haitei = false;
     next.houtei = false;
+    next.kita = 0;
+  }
+  if (melded) {
+    next.tenhou = false;
+    next.chiihou = false;
+  }
+  if (openHand) {
+    next.riichi = false;
+    next.doubleRiichi = false;
+    next.ippatsu = false;
+  }
+  if (next.doubleRiichi) {
+    next.riichi = true;
+  }
+  if (!next.riichi) {
+    next.ippatsu = false;
+  }
+  next.honba = clamp(next.honba, 0, MAX_HONBA);
+  next.riichiSticks = clamp(next.riichiSticks, 0, MAX_RIICHI_STICKS);
+  next.kita = next.rule === 'sanma' ? clamp(next.kita, 0, maxKitaFor(next)) : 0;
+  if (next.rinshan && !canRinshan(next)) {
+    next.rinshan = false;
   }
   if (next.rinshan) {
     next.chankan = false;
@@ -167,15 +217,6 @@ export function reconcile(input: HandState): HandState {
   if (next.houtei) {
     next.chankan = false;
   }
-  if (next.doubleRiichi) {
-    next.riichi = true;
-  }
-  if (!next.riichi) {
-    next.ippatsu = false;
-  }
-  next.honba = clamp(next.honba, 0, MAX_HONBA);
-  next.riichiSticks = clamp(next.riichiSticks, 0, MAX_RIICHI_STICKS);
-  next.kita = next.rule === 'sanma' ? clamp(next.kita, 0, MAX_KITA) : 0;
   const forcedTsumo =
     next.tenhou || next.chiihou || next.rinshan || next.haitei;
   const forcedRon = next.houtei || next.chankan;
@@ -192,7 +233,7 @@ export function reconcile(input: HandState): HandState {
       seats.includes(next.from) &&
       next.from !== next.seatWind
         ? next.from
-        : kamichaOf(next.seatWind, next.rule);
+        : kamicha;
   }
   return next;
 }
@@ -212,14 +253,8 @@ export function situationOptionStates(
   const tenhou = input.tenhou || input.chiihou;
   const openHand = input.melds.some(meld => meld.kind !== 'ankan');
   const melded = input.melds.length > 0;
-  const canRinshan =
-    input.melds.some(
-      meld =>
-        meld.kind === 'daiminkan' ||
-        meld.kind === 'ankan' ||
-        meld.kind === 'shouminkan',
-    ) ||
-    (input.rule === 'sanma' && input.kita > 0);
+  const nuki = input.rule === 'sanma' && input.kita > 0;
+  const lastCall = nuki ? 'tenhou-kita' : 'tenhou-meld';
   return {
     chankan: {
       disabled: input.rinshan || input.haitei || input.houtei || tenhou,
@@ -230,8 +265,8 @@ export function situationOptionStates(
           : undefined,
     },
     chiihou: {
-      disabled: isDealer || melded,
-      hint: isDealer ? 'chiihou-dealer' : melded ? 'tenhou-meld' : undefined,
+      disabled: isDealer || melded || nuki,
+      hint: isDealer ? 'chiihou-dealer' : melded || nuki ? lastCall : undefined,
     },
     haitei: {
       disabled: input.houtei || input.chankan || input.rinshan || tenhou,
@@ -263,16 +298,20 @@ export function situationOptionStates(
     },
     rinshan: {
       disabled:
-        input.chankan || input.houtei || input.haitei || tenhou || !canRinshan,
+        input.chankan ||
+        input.houtei ||
+        input.haitei ||
+        tenhou ||
+        !canRinshan(input),
       hint: input.chankan
         ? 'chankan-rinshan'
-        : canRinshan
+        : canRinshan(input)
           ? undefined
           : 'rinshan-kan',
     },
     tenhou: {
-      disabled: !isDealer || melded,
-      hint: !isDealer ? 'tenhou-dealer' : melded ? 'tenhou-meld' : undefined,
+      disabled: !isDealer || melded || nuki,
+      hint: !isDealer ? 'tenhou-dealer' : melded || nuki ? lastCall : undefined,
     },
   };
 }
@@ -288,6 +327,18 @@ export function switchRule(input: HandState, rule: RuleKind): HandState {
     seatWind: seats.includes(input.seatWind) ? input.seatWind : 'east',
     winningTileSet: false,
   });
+}
+
+function canRinshan(input: HandInput): boolean {
+  return (
+    input.melds.some(
+      meld =>
+        meld.kind === 'daiminkan' ||
+        meld.kind === 'ankan' ||
+        meld.kind === 'shouminkan',
+    ) ||
+    (input.rule === 'sanma' && input.kita > 0)
+  );
 }
 
 function clamp(value: number, min: number, max: number): number {

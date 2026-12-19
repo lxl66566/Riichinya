@@ -9,6 +9,7 @@ import {
   MAX_QUICK_HAN,
   QuickHandError,
   type QuickHandIssue,
+  storedHandDeltas,
   toPlayerDeltas,
 } from './hand-quick';
 
@@ -80,6 +81,30 @@ describe('han/fu payments', () => {
 
     expect(single).toEqual([0, 32000, 0, -32000]);
     expect(double).toEqual([0, 64000, 0, -64000]);
+  });
+
+  it('keeps the stored limit tier when a calculator record is edited', () => {
+    const common = {
+      dealerSeat: 0,
+      discarderSeat: 3,
+      fu: 30,
+      honba: 0,
+      riichiSticks: 0,
+      rule: 'yonma' as const,
+      winMethod: 'ron' as const,
+      winnerSeat: 1,
+    };
+    // Kazoe yakuman stores 13 han per tier, so 26 han is still a single yakuman.
+    expect(storedHandDeltas({ ...common, han: 26, limit: 'yakuman' })).toEqual([
+      0, 32000, 0, -32000,
+    ]);
+    // Stacked yakuman and kan-heavy fu exceed the quick table bounds.
+    expect(
+      storedHandDeltas({ ...common, han: 39, limit: 'triple-yakuman' }),
+    ).toEqual([0, 96000, 0, -96000]);
+    expect(
+      storedHandDeltas({ ...common, fu: 140, han: 3, limit: 'mangan' }),
+    ).toEqual([0, 8000, 0, -8000]);
   });
 
   it('splits a child tsumo between the dealer and the other players', () => {
@@ -317,7 +342,7 @@ describe('hand details', () => {
       winnerSeat: 2,
     });
 
-    expect(handDetailLabel(detail, 'zh')).toBe('亲家自摸 40符4翻 2本場');
+    expect(handDetailLabel(detail, 'zh')).toBe('亲家自摸 40符4翻 2本场');
     expect(handDetailLabel(detail, 'ja')).toBe('親ツモ 40符4飜 2本場');
   });
 

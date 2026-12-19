@@ -102,8 +102,9 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'tenhou-chiihou-conflict': () => '天和と地和は同時に成立しません',
     'tenhou-haitei-conflict': () =>
       '天和・地和は第一巡のツモです。海底摸月と同時には成立しません',
-    'tenhou-honba-conflict': () => '天和・地和は本場 0 が必要です',
     'tenhou-invalid': () => '天和は親の第一巡ツモです',
+    'tenhou-kita-conflict': () =>
+      '天和・地和は第一巡のツモです。それ以前の抜き北はありません',
     'tenhou-meld-conflict': () =>
       '天和・地和は第一巡のツモです。それ以前の鳴牌（暗槓を含む）はありません',
     'tenhou-riichi-conflict': () => '天和・地和では立直できません',

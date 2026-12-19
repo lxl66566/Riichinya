@@ -186,7 +186,7 @@ export const ja: Messages = {
   hintRiichiTenhou: '天和・地和に立直はありません',
   hintRinshanKan: '嶺上開花には槓か三麻の抜き北が必要です',
   hintTenhouDealer: '天和は親だけ',
-  hintTenhouHonba: '天和・地和は本場 0',
+  hintTenhouKita: '天和・地和に抜き北はありません',
   hintTenhouMeld: '天和・地和に副露はありません',
   honba: '本場',
   honbaField: '本場数',
@@ -287,6 +287,7 @@ export const ja: Messages = {
   refColumnHan: '翻数',
   refColumnName: '名称',
   refColumnPoints: '点数',
+  refDealerGroup: '親子',
   refFuCountColumn: '符数',
   refFuNote: (fu, note) => `* ${String(fu)}符：${note}`,
   refFuNoteColumn: '備考',
@@ -386,7 +387,7 @@ export const ja: Messages = {
   settingsBackupFileAria: 'バックアップファイルを選択',
   settingsClearAll: 'すべてのデータを削除',
   settingsClearBody: (sessions, entries, rule) =>
-    `${String(sessions)} 件の対局 / ${String(entries)} 件の記録を削除し、計算機の下書きを消して、デフォルトルールを${rule}に戻します。`,
+    `${String(sessions)} 件の対局 / ${String(entries)} 件の記録を削除し、計算機の下書きを消して、デフォルトルールを${rule}に、表示言語を中国語に戻します。`,
   settingsCleared: (sessions, entries) =>
     `${String(sessions)} 件の対局 / ${String(entries)} 件の記録を削除しました`,
   settingsCounts: (sessions, entries) =>
@@ -408,7 +409,6 @@ export const ja: Messages = {
     `${String(sessions)} 件の対局 / ${String(entries)} 件の記録をインポートしました`,
   settingsImportHint:
     'エクスポートした .json バックアップを選ぶか、内容を貼り付けてください。',
-  settingsLanguageHint: 'UIと用語は選択した言語に従います。',
   settingsReplaceBody: (
     currentSessions,
     currentEntries,
