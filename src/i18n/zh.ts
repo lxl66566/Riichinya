@@ -439,7 +439,8 @@ export const zh: Messages = {
   storeDuplicateEntryId: '已存在编号相同的记录，请重新录入。',
   storeDuplicateSessionId: '已存在编号相同的对局，请重新打开对局列表。',
   storeEntryNotFound: '这条记录已不存在，请重新打开对局。',
-  storeHonbaInvalid: count => `本场数必须是非负整数，当前为 ${String(count)}。`,
+  storeHonbaInvalid: (count, max) =>
+    `本场数必须是 0 到 ${String(max)} 的整数，当前为 ${String(count)}。`,
   storeInvalidSession: issues => `对局数据校验未通过：${issues}。`,
   storeNonZeroSum: sum => `点数合计必须为 0，当前为 ${sum}。`,
   storePlayerCount: (count, min, max) =>

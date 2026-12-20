@@ -417,7 +417,7 @@ export interface Messages {
   storeDuplicateEntryId: string;
   storeDuplicateSessionId: string;
   storeEntryNotFound: string;
-  storeHonbaInvalid: (count: number) => string;
+  storeHonbaInvalid: (count: number, max: number) => string;
   storeInvalidSession: (issues: string) => string;
   storeNonZeroSum: (sum: string) => string;
   storePlayerCount: (count: number, min: number, max: number) => string;

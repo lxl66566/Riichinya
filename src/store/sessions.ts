@@ -36,6 +36,9 @@ export { RIICHI_STICK_VALUE };
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
+/** Upper bound of a session's honba, matching the round dialog stepper. */
+export const MAX_HONBA = 99;
+
 /** Structured record of a score correction; keeps the player resolvable after renames. */
 export interface AdjustEntryDetail {
   playerId?: string;
@@ -296,7 +299,9 @@ const sessionSchema = v.pipe(
     ...raw,
     dealerPlayerId: raw.dealerPlayerId ?? raw.players[0]?.id ?? '',
     entries: sortEntries(raw.entries),
-    honba: raw.honba ?? 0,
+    // Older builds let renchan push honba past the dialog limit; clamping on
+    // load keeps existing sessions usable under the current bound.
+    honba: Math.min(raw.honba ?? 0, MAX_HONBA),
     roundNumber: raw.roundNumber ?? 1,
     roundWind: raw.roundWind ?? 'east',
   })),
@@ -846,8 +851,14 @@ export function sessionIssues(session: Session): string[] {
       `session ${session.id} has round number ${String(session.roundNumber)}`,
     );
   }
-  if (!Number.isInteger(session.honba) || session.honba < 0) {
-    issues.push(`session ${session.id} has honba ${String(session.honba)}`);
+  if (
+    !Number.isInteger(session.honba) ||
+    session.honba < 0 ||
+    session.honba > MAX_HONBA
+  ) {
+    issues.push(
+      `session ${session.id} has honba ${String(session.honba)} outside 0..${String(MAX_HONBA)}`,
+    );
   }
   const ids = new Set<string>();
   for (const player of session.players) {
@@ -945,7 +956,7 @@ export function updateSessionState(
   if (!session.players.some(player => player.id === dealerPlayerId)) {
     failures.push({ code: 'dealerNotFound', playerId: dealerPlayerId });
   }
-  if (!Number.isInteger(honba) || honba < 0) {
+  if (!Number.isInteger(honba) || honba < 0 || honba > MAX_HONBA) {
     failures.push({ code: 'honbaInvalid', count: honba });
   }
   if (!Number.isInteger(roundNumber) || roundNumber < 1) {
@@ -1257,7 +1268,7 @@ function failureMessage(failure: SessionFailure): string {
     case 'entryNotFound':
       return `entry not found: ${failure.entryId}`;
     case 'honbaInvalid':
-      return `honba must be a non-negative integer, got ${String(failure.count)}`;
+      return `honba must be an integer from 0 to ${String(MAX_HONBA)}, got ${String(failure.count)}`;
     case 'invalidSession':
       return `session rejected by validation: ${failure.issues.join('; ')}`;
     case 'nonZeroSum':

@@ -8,6 +8,7 @@ import type { Direction } from '../../core/types';
 import { seatLabel } from '../../i18n/terms';
 import {
   dealerSeatIndex,
+  MAX_HONBA,
   RULE_PLAYER_COUNT,
   type Session,
   type SessionStatePatch,
@@ -21,7 +22,8 @@ export function nextRoundState(
   advance: RoundAdvance,
 ): SessionStatePatch {
   if (advance === 'renchan') {
-    return { honba: session.honba + 1 };
+    // Honba stops at the bound the round dialog and store validation accept.
+    return { honba: Math.min(session.honba + 1, MAX_HONBA) };
   }
   const dealerIndex = dealerSeatIndex(session);
   const nextDealer =

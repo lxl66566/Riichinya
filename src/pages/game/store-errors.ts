@@ -6,6 +6,7 @@
 import type { Locale } from '../../i18n/locale';
 import { messagesFor, type Messages } from '../../i18n/messages';
 import {
+  MAX_HONBA,
   MAX_PLAYERS,
   MIN_PLAYERS,
   SessionError,
@@ -34,7 +35,7 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
     case 'entryNotFound':
       return t.storeEntryNotFound;
     case 'honbaInvalid':
-      return t.storeHonbaInvalid(failure.count);
+      return t.storeHonbaInvalid(failure.count, MAX_HONBA);
     case 'invalidSession':
       return t.storeInvalidSession(failure.issues.join('；'));
     case 'nonZeroSum':

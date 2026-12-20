@@ -11,6 +11,7 @@ import type { Direction } from '../../core/types';
 import { seatLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
+  MAX_HONBA,
   RULE_PLAYER_COUNT,
   type Session,
   type SessionStatePatch,
@@ -23,9 +24,6 @@ export interface RoundStateDialogProps {
   onSubmit: (patch: SessionStatePatch) => string | undefined;
   session: Session;
 }
-
-/** Maximum honba the stepper offers; enough for any realistic renchan run. */
-const MAX_HONBA = 99;
 
 /** Corrects the current dealer, round wind, hand number and honba. */
 function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {

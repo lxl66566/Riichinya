@@ -22,6 +22,7 @@ import {
   type SessionEntry,
   type SessionStatePatch,
   sessionPot,
+  UMA_UNIT,
 } from '../../store/sessions';
 import {
   activeSessionId,
@@ -443,7 +444,7 @@ function GamePage(): JSX.Element {
                   <span>
                     {t().umaLabel}{' '}
                     {session()
-                      .uma.map(value => signedPoints(value * 1000))
+                      .uma.map(value => signedPoints(value * UMA_UNIT))
                       .join(' / ')}
                   </span>
                 </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSession, type Session } from '../../store/sessions';
+import { createSession, MAX_HONBA, type Session } from '../../store/sessions';
 import { nextRoundState, roundLabelText } from './round-state';
 
 const CREATED_AT = 1_700_000_000_000;
@@ -24,6 +24,14 @@ describe('round state progression', () => {
     const session = sessionOf();
 
     expect(nextRoundState(session, 'renchan')).toEqual({ honba: 1 });
+  });
+
+  it('stops renchan honba at the dialog limit', () => {
+    const capped = { ...sessionOf(), honba: MAX_HONBA };
+    expect(nextRoundState(capped, 'renchan')).toEqual({ honba: MAX_HONBA });
+
+    const oversized = { ...sessionOf(), honba: MAX_HONBA + 10 };
+    expect(nextRoundState(oversized, 'renchan')).toEqual({ honba: MAX_HONBA });
   });
 
   it('rotates the dealer to the next seat and clears honba', () => {

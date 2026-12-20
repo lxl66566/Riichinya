@@ -38,6 +38,7 @@ import {
   updateEntry,
   updateSessionState,
   updateSessionTable,
+  MAX_HONBA,
 } from './sessions';
 
 const CREATED_AT = 1_700_000_000_000;
@@ -1051,6 +1052,9 @@ describe('round state', () => {
       [{ code: 'honbaInvalid', count: -1 }],
     );
     expect(
+      rejection(() => updateSessionState(session, { honba: MAX_HONBA + 1 })),
+    ).toEqual([{ code: 'honbaInvalid', count: MAX_HONBA + 1 }]);
+    expect(
       rejection(() => updateSessionState(session, { roundNumber: 0 })),
     ).toEqual([{ code: 'roundNumberInvalid', count: 0 }]);
     const sanma = createSession({
@@ -1093,6 +1097,21 @@ describe('round state', () => {
       roundNumber: 1,
       roundWind: 'east',
     });
+  });
+
+  it('rejects honba above the limit and clamps an oversized stored value', () => {
+    const session = yonmaSession();
+    const oversized = { ...session, honba: MAX_HONBA + 1 };
+
+    expect(sessionIssues(oversized)).toEqual([
+      `session ${session.id} has honba ${String(MAX_HONBA + 1)} outside 0..${String(MAX_HONBA)}`,
+    ]);
+    const parsed = v.safeParse(sessionsSchema, [oversized]);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) {
+      throw new Error('oversized honba should clamp on load');
+    }
+    expect(parsed.output[0]?.honba).toBe(MAX_HONBA);
   });
 
   it('reorders seats while keeping the dealer attached to the player', () => {

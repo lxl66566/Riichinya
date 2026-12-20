@@ -461,7 +461,8 @@ export const ja: Messages = {
   storeDuplicateSessionId:
     '同じ ID の対局が既に存在します。対局リストを開き直してください。',
   storeEntryNotFound: 'この記録は既に存在しません。対局を開き直してください。',
-  storeHonbaInvalid: count => `本場は 0 以上の整数です。現在 ${String(count)}`,
+  storeHonbaInvalid: (count, max) =>
+    `本場は 0～${String(max)} の整数です。現在 ${String(count)}`,
   storeInvalidSession: issues => `対局データの検証に失敗しました：${issues}。`,
   storeNonZeroSum: sum =>
     `点数の合計は 0 である必要があります。現在は ${sum} です。`,
