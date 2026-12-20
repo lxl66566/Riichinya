@@ -10,13 +10,26 @@ import ReferencePage from '../pages/reference/ReferencePage';
 import SettingsPage from '../pages/settings/SettingsPage';
 import { getSessionsStore } from '../store/sessions';
 import { getSettingsStore } from '../store/settings';
-import { createRoute, ROUTES, routeHash } from './router';
+import { createRoute, ROUTES, routeHash, type RouteId } from './router';
 
 function App(): JSX.Element {
   const { route } = createRoute();
   const settings = getSettingsStore();
   const sessions = getSessionsStore();
   const t = useMessages();
+  let mainElement: HTMLElement | undefined;
+  let lastRoute: RouteId | undefined;
+
+  createEffect(() => {
+    const current = route();
+    if (lastRoute !== undefined && lastRoute !== current) {
+      // Hash navigation has no element to scroll to, so the next page would
+      // keep the previous offset; reset the view and hand focus to the page.
+      window.scrollTo(0, 0);
+      mainElement?.focus({ preventScroll: true });
+    }
+    lastRoute = current;
+  });
 
   createEffect(() => {
     // The calculator route is the product entry point and keeps the bare app
@@ -52,7 +65,13 @@ function App(): JSX.Element {
         </div>
       </header>
 
-      <main class="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom))] min-[720px]:pb-0">
+      <main
+        class="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom))] outline-none min-[720px]:pb-0"
+        ref={node => {
+          mainElement = node;
+        }}
+        tabIndex={-1}
+      >
         <div class="mx-auto w-full max-w-[var(--shell-max-w)] p-4 px-3 min-[720px]:px-4 min-[720px]:py-6">
           <UpdateBanner class="mb-3" />
           {/* A failed write outlives the page, so the banner has no dismiss; it

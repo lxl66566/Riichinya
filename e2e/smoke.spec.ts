@@ -67,6 +67,24 @@ test('nav links switch routes and titles', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('route change resets scroll and moves focus to main', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/reference');
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+
+  const nav = page.getByRole('navigation', { name: NAV_LABEL });
+  await nav.getByRole('link', { exact: true, name: '对局记分' }).click();
+  await expect(page).toHaveURL(/#\/game$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator('main')).toBeFocused();
+  expectNoPageErrors(errors);
+});
+
 test('settings links to the repository', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/settings');
