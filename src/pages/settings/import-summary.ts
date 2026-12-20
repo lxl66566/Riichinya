@@ -1,15 +1,14 @@
 /**
- * Dry run of an import for the confirmation step. `importAll` both validates
- * and writes, so it runs against a capture target: a rejected file leaves the
- * stores untouched, an accepted one yields the snapshot to apply on confirm.
+ * Dry run of an import for the confirmation step. `validateImport` returns the
+ * snapshot a rejected file never yields, and the confirm step applies that
+ * snapshot through `applyImport`.
  */
 import {
   type DataSnapshot,
   type DraftOutcome,
-  importAll,
+  validateImport,
 } from '../../store/data-transfer';
 import type { Session } from '../../store/sessions';
-import { defaultSettings } from '../../store/settings';
 
 export interface DataCounts {
   entries: number;
@@ -27,26 +26,15 @@ export type ImportSummary =
   | { error: string; ok: false };
 
 export function summarizeImport(json: string): ImportSummary {
-  const snapshot: DataSnapshot = { sessions: [], settings: defaultSettings };
-  const result = importAll(json, {
-    replaceDraft: draft => {
-      snapshot.draft = draft;
-    },
-    replaceSessions: sessions => {
-      snapshot.sessions = [...sessions];
-    },
-    replaceSettings: settings => {
-      snapshot.settings = settings;
-    },
-  });
+  const result = validateImport(json);
   if (!result.ok) {
     return { error: result.error, ok: false };
   }
   return {
-    counts: summarizeSessions(snapshot.sessions),
+    counts: summarizeSessions(result.snapshot.sessions),
     draft: result.draft,
     ok: true,
-    snapshot,
+    snapshot: result.snapshot,
   };
 }
 

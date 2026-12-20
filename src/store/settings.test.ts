@@ -5,6 +5,8 @@ import { loadStored, storageKey } from './persistence';
 import {
   createSettingsStore,
   defaultSettings,
+  migrateSettings,
+  type Settings,
   settingsSchema,
 } from './settings';
 
@@ -83,6 +85,23 @@ describe('settings store', () => {
     // The upgraded payload replaces the envelope, so the hook runs once.
     expect(storedVersion(storage)).toBe(1);
     store.dispose();
+  });
+
+  it('keeps stored settings across the next storage version', () => {
+    const storage = new FakeStorage();
+    const settings: Settings = { locale: 'ja', rule: 'sanma' };
+    storage.setItem(
+      storageKey('settings'),
+      JSON.stringify({ data: settings, version: 1 }),
+    );
+
+    expect(
+      loadStored('settings', settingsSchema, defaultSettings, {
+        migrate: migrateSettings,
+        storage,
+        version: 2,
+      }),
+    ).toEqual(settings);
   });
 
   it('falls back to the default when the stored payload is stale', () => {

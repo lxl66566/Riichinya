@@ -629,7 +629,7 @@ export function entryFailures(
   session: Session,
   entry: SessionEntry,
 ): SessionFailure[] {
-  return entryFailuresAgainst(session, entry, session.entries);
+  return entryFailuresAt(session, entry, potBefore(session.entries, entry));
 }
 
 /**
@@ -709,6 +709,15 @@ export function mergeSessions(
     }
   }
   return merged;
+}
+
+/**
+ * Upgrades a sessions envelope written by an older storage version. The schema
+ * has not changed since version 1, the first shipped one, so shipped versions
+ * pass through; a schema change adds its conversion branch here.
+ */
+export function migrateSessions(data: unknown, fromVersion: number): unknown {
+  return fromVersion >= 1 ? data : undefined;
 }
 
 /**
@@ -854,12 +863,12 @@ export function sessionIssues(session: Session): string[] {
     );
   }
   const entryIds = new Set<string>();
-  for (const entry of session.entries) {
+  for (const { entry, pot } of entriesWithPotBefore(session.entries)) {
     if (entryIds.has(entry.id)) {
       issues.push(`session ${session.id} repeats entry id ${entry.id}`);
     }
     entryIds.add(entry.id);
-    issues.push(...entryFailures(session, entry).map(failureMessage));
+    issues.push(...entryFailuresAt(session, entry, pot).map(failureMessage));
   }
   return issues;
 }
@@ -1060,14 +1069,17 @@ function assertValidEntries(
     }
     ids.add(entry.id);
   }
+  const replayed = entriesWithPotBefore(entries);
   failures.push(
-    ...entries.flatMap(entry => entryFailuresAgainst(session, entry, entries)),
+    ...replayed.flatMap(({ entry, pot }) =>
+      entryFailuresAt(session, entry, pot),
+    ),
   );
   // Only written entries face the strict kind invariants; stored entries keep
   // loading even when an older build allowed a different shape.
-  for (const entry of entries) {
+  for (const { entry, pot } of replayed) {
     if (strictIds.has(entry.id)) {
-      failures.push(...entryWriteFailures(entry, potBefore(entries, entry)));
+      failures.push(...entryWriteFailures(entry, pot));
     }
   }
   if (failures.length > 0) {
@@ -1148,13 +1160,54 @@ function dropInvalidSessions(
 }
 
 /**
- * Failures of one entry judged against the entries replayed before it. The pot
- * balance depends on the order, so every candidate list is checked as a whole.
+ * Entries in input order with the pot replayed before each; one sorted pass
+ * replaces a full scan per entry. Entries that compare equal or share an id
+ * exclude each other, matching the strict `< 0` comparison of `potBefore`.
  */
-function entryFailuresAgainst(
+function entriesWithPotBefore(
+  entries: readonly SessionEntry[],
+): { entry: SessionEntry; pot: number }[] {
+  const ordered = entries
+    .map((entry, order) => ({ entry, order, pot: 0 }))
+    .toSorted((a, b) => compareEntries(a.entry, b.entry));
+  const earlierPotById = new Map<string, number>();
+  let pot = 0;
+  let group: typeof ordered = [];
+  const flush = (): void => {
+    for (const item of group) {
+      item.pot = pot - (earlierPotById.get(item.entry.id) ?? 0);
+    }
+    for (const item of group) {
+      pot += item.entry.potDelta;
+      earlierPotById.set(
+        item.entry.id,
+        (earlierPotById.get(item.entry.id) ?? 0) + item.entry.potDelta,
+      );
+    }
+    group = [];
+  };
+  let previous: SessionEntry | undefined;
+  for (const item of ordered) {
+    if (previous !== undefined && compareEntries(previous, item.entry) !== 0) {
+      flush();
+    }
+    group.push(item);
+    previous = item.entry;
+  }
+  flush();
+  return ordered
+    .toSorted((a, b) => a.order - b.order)
+    .map(({ entry, pot: before }) => ({ entry, pot: before }));
+}
+
+/**
+ * Failures of one entry judged against the pot replayed before it. The pot
+ * balance depends on the order, so candidate lists replay it as a whole.
+ */
+function entryFailuresAt(
   session: Session,
   entry: SessionEntry,
-  entries: readonly SessionEntry[],
+  pot: number,
 ): SessionFailure[] {
   const failures: SessionFailure[] = [];
   const ids = new Set(session.players.map(player => player.id));
@@ -1179,7 +1232,6 @@ function entryFailuresAgainst(
       failures.push({ code: 'nonZeroSum', entryId: entry.id, sum });
     }
   }
-  const pot = potBefore(entries, entry);
   if (pot + entry.potDelta < 0) {
     failures.push({
       amount: -entry.potDelta,
@@ -1254,11 +1306,6 @@ function mergeSessionEntries(local: Session, remote: Session): Session {
     ...remote.entries.filter(entry => !localIds.has(entry.id)),
   ];
   return { ...local, entries: sortEntries(entries) };
-}
-
-/** Upgrade hook for the sessions envelope; version 1 is the only shipped one. */
-function migrateSessions(data: unknown, fromVersion: number): unknown {
-  return fromVersion === 1 ? data : undefined;
 }
 
 /** Pot after replaying every entry that precedes `entry`; the entry itself is skipped by id. */

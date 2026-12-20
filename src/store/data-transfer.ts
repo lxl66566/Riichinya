@@ -16,9 +16,11 @@ import * as v from 'valibot';
 
 import {
   draftSchema,
+  type DraftPayload,
   HAND_DRAFT_STORAGE_NAME,
+  readStoredDraft,
 } from '../pages/calculator/input-state';
-import { inspectStored, saveStored, type StorageLike } from './persistence';
+import { saveStored, type StorageLike } from './persistence';
 import { type Session, sessionsIssues, sessionsSchema } from './sessions';
 import { type Settings, settingsSchema } from './settings';
 
@@ -35,7 +37,7 @@ export interface DataSnapshot {
 export type DraftOutcome = 'none' | 'restored' | 'skipped';
 
 /** Calculator draft section of a backup, typed by the draft store's schema. */
-export type DraftPayload = v.InferOutput<typeof draftSchema>;
+export type { DraftPayload };
 
 export interface ExportedFile extends DataSnapshot {
   /** ISO 8601 timestamp of the export. */
@@ -58,14 +60,29 @@ const coreSchema = v.omit(exportSchema, ['draft']);
 const draftSectionSchema = v.object({ draft: v.optional(draftSchema) });
 
 export type ImportResult =
-  | { draft: DraftOutcome; ok: true }
+  | { draft: DraftOutcome; ok: true; snapshot: DataSnapshot }
   | { error: string; ok: false };
 
 /** Stores the import writes to; every member accepts a validated value. */
 export interface ImportTarget {
-  replaceDraft(draft: DraftPayload): void;
+  /** Returns false when the storage backend rejected the draft write. */
+  replaceDraft(draft: DraftPayload): boolean;
   replaceSessions(sessions: readonly Session[]): void;
   replaceSettings(settings: Settings): void;
+}
+
+/**
+ * Applies a snapshot accepted by `validateImport`. Sessions go first, so a
+ * rejection leaves settings and draft untouched; returns false when the draft
+ * write was rejected.
+ */
+export function applyImport(
+  snapshot: DataSnapshot,
+  target: ImportTarget,
+): boolean {
+  target.replaceSessions(snapshot.sessions);
+  target.replaceSettings(snapshot.settings);
+  return snapshot.draft === undefined || target.replaceDraft(snapshot.draft);
 }
 
 /** Serializes the current state into a JSON document. */
@@ -81,8 +98,13 @@ export function exportAll(
   return JSON.stringify(file, null, 2);
 }
 
-/** Validates a backup document and applies it, or reports why it was rejected. */
-export function importAll(json: string, target: ImportTarget): ImportResult {
+/** Calculator draft from its own storage key; `undefined` when none is stored. */
+export function readDraft(storage?: StorageLike): DraftPayload | undefined {
+  return readStoredDraft(storage);
+}
+
+/** Validates a backup document into a snapshot, or reports why it was rejected. */
+export function validateImport(json: string): ImportResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -99,24 +121,16 @@ export function importAll(json: string, target: ImportTarget): ImportResult {
     return { error: issues.join('; '), ok: false };
   }
   const draft = v.safeParse(draftSectionSchema, parsed);
-  target.replaceSettings(result.output.settings);
-  target.replaceSessions(result.output.sessions);
   const restored = draft.success ? draft.output.draft : undefined;
-  if (restored) {
-    target.replaceDraft(restored);
-  }
   return {
     draft: !draft.success ? 'skipped' : restored ? 'restored' : 'none',
     ok: true,
+    snapshot: {
+      ...(restored === undefined ? {} : { draft: restored }),
+      sessions: result.output.sessions,
+      settings: result.output.settings,
+    },
   };
-}
-
-/** Calculator draft from its own storage key; `undefined` when none is stored. */
-export function readDraft(storage?: StorageLike): DraftPayload | undefined {
-  const stored = inspectStored(HAND_DRAFT_STORAGE_NAME, draftSchema, {
-    storage,
-  });
-  return stored.state === 'loaded' ? stored.value : undefined;
 }
 
 /** Writes a validated draft back to the calculator's own key. */

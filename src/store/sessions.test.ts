@@ -18,6 +18,7 @@ import {
   entryFailures,
   entryWriteFailures,
   mergeSessions,
+  migrateSessions,
   newId,
   nextEntryCreatedAt,
   playerTotals,
@@ -243,6 +244,42 @@ describe('entry guards', () => {
     expect(entryFailures(session, entry)).toEqual([
       { code: 'nonZeroSum', entryId: entry.id, sum: 8000 },
     ]);
+  });
+
+  it('replays the pot in sorted order when entries arrive unsorted', () => {
+    const session = yonmaSession();
+    const hand = seatEntry(
+      session,
+      'hand',
+      [0, 1900, -900, 0],
+      CREATED_AT + 2,
+      -1000,
+    );
+    const declared = riichiEntry(session, 0, CREATED_AT + 1);
+
+    expect(sessionIssues({ ...session, entries: [hand, declared] })).toEqual(
+      [],
+    );
+    const replayed = addEntries(session, [hand, declared]);
+    expect(replayed.entries.map(entry => entry.kind)).toEqual([
+      'riichi',
+      'hand',
+    ]);
+    expect(potBeforeEntry(replayed, replayed.entries[1])).toBe(1000);
+  });
+
+  it('excludes entries that share an id from each other pot replay', () => {
+    const session = yonmaSession();
+    const declared = riichiEntry(session, 0, CREATED_AT + 1);
+    const first = {
+      ...seatEntry(session, 'hand', [0, 1900, -900, 0], CREATED_AT + 2, -1000),
+      id: 'shared-hand',
+    };
+    const second = { ...first, createdAt: CREATED_AT + 3 };
+
+    expect(
+      sessionIssues({ ...session, entries: [declared, first, second] }),
+    ).toEqual([`session ${session.id} repeats entry id ${first.id}`]);
   });
 
   it('sorts entries by createdAt and breaks ties by id', () => {
@@ -1215,6 +1252,22 @@ describe('entry write invariants', () => {
       code: 'riichiEntryInvalid',
       entryId: twoPayers.id,
     });
+  });
+
+  it('keeps stored sessions across the next storage version', () => {
+    const storage = new FakeStorage();
+    const session = yonmaSession();
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [session], { storage });
+
+    const loaded = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {
+      migrate: migrateSessions,
+      storage,
+      version: 2,
+    });
+
+    expect(loaded.map(item => item.id)).toEqual([session.id]);
+    // Envelope version 0 never shipped session payloads.
+    expect(migrateSessions({}, 0)).toBeUndefined();
   });
 
   it('keeps legacy entries loadable and accepts new entries beside them', () => {

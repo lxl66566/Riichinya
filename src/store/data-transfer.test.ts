@@ -1,17 +1,22 @@
 import * as v from 'valibot';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { createHandInputDraft } from '../pages/calculator/input-state';
 import {
+  createHandInputDraft,
+  HAND_DRAFT_STORAGE_NAME,
+} from '../pages/calculator/input-state';
+import {
+  applyImport,
   type DraftPayload,
   exportAll,
   exportSchema,
   type ImportTarget,
-  importAll,
   readDraft,
+  validateImport,
   writeDraft,
 } from './data-transfer';
 import { FakeStorage } from './fake-storage';
+import { storageKey } from './persistence';
 import {
   addEntry,
   createSession,
@@ -27,8 +32,9 @@ class RecordingTarget implements ImportTarget {
   sessions: readonly Session[] = [];
   settings: Settings = defaultSettings;
 
-  replaceDraft(draft: DraftPayload): void {
+  replaceDraft(draft: DraftPayload): boolean {
     this.draft = draft;
+    return true;
   }
 
   replaceSessions(sessions: readonly Session[]): void {
@@ -90,91 +96,83 @@ describe('exportAll', () => {
   });
 });
 
-describe('importAll', () => {
-  it('round-trips settings and sessions', () => {
+describe('validateImport', () => {
+  it('returns settings and sessions from a valid file', () => {
     const sessions = [sampleSession()];
     const settings: Settings = { locale: 'zh', rule: 'sanma' };
-    const target = new RecordingTarget();
 
     expect(
-      importAll(exportAll({ sessions, settings }, CREATED_AT), target),
-    ).toEqual({ draft: 'none', ok: true });
-    expect(target.settings).toEqual(settings);
-    expect(target.sessions).toEqual(sessions);
+      validateImport(exportAll({ sessions, settings }, CREATED_AT)),
+    ).toEqual({
+      draft: 'none',
+      ok: true,
+      snapshot: { sessions, settings },
+    });
   });
 
-  it('restores the calculator draft', () => {
+  it('returns the calculator draft as restored', () => {
     const draft = sampleDraft();
-    const target = new RecordingTarget();
 
     expect(
-      importAll(
+      validateImport(
         exportAll(
           { draft, sessions: [], settings: defaultSettings },
           CREATED_AT,
         ),
-        target,
       ),
-    ).toEqual({ draft: 'restored', ok: true });
-    expect(target.draft).toEqual(draft);
+    ).toEqual({
+      draft: 'restored',
+      ok: true,
+      snapshot: { draft, sessions: [], settings: defaultSettings },
+    });
   });
 
-  it('skips a corrupt draft and imports the rest', () => {
-    const target = new RecordingTarget();
+  it('skips a corrupt draft and keeps the rest', () => {
     const file = parseExport(
       exportAll({ sessions: [sampleSession()], settings: defaultSettings }),
     );
     const corrupt = { ...file, draft: { hand: { closedTiles: ['nope'] } } };
 
-    expect(importAll(JSON.stringify(corrupt), target)).toEqual({
+    expect(validateImport(JSON.stringify(corrupt))).toEqual({
       draft: 'skipped',
       ok: true,
+      snapshot: { sessions: file.sessions, settings: defaultSettings },
     });
-    expect(target.draft).toBeUndefined();
-    expect(target.sessions).toHaveLength(1);
-    expect(target.settings).toEqual(defaultSettings);
   });
 
-  it('rejects broken JSON without touching the target', () => {
-    const target = new RecordingTarget();
-    const result = importAll('{"version": 1,', target);
+  it('rejects broken JSON', () => {
+    const result = validateImport('{"version": 1,');
 
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.error).toContain('invalid JSON');
-    expect(target.sessions).toEqual([]);
-    expect(target.settings).toEqual(defaultSettings);
   });
 
   it('rejects an unknown file version and a broken payload', () => {
-    const target = new RecordingTarget();
     const file = parseExport(
       exportAll({ sessions: [], settings: defaultSettings }),
     );
     const newer = { ...file, version: 2 };
     const badRule = { ...file, settings: { rule: 'chinese' } };
 
-    expect(importAll(JSON.stringify(newer), target).ok).toBe(false);
-    expect(importAll(JSON.stringify(badRule), target).ok).toBe(false);
-    expect(target.sessions).toEqual([]);
+    expect(validateImport(JSON.stringify(newer)).ok).toBe(false);
+    expect(validateImport(JSON.stringify(badRule)).ok).toBe(false);
   });
 
   it('accepts settings that still carry their own version field', () => {
-    const target = new RecordingTarget();
     const file = parseExport(
       exportAll({ sessions: [], settings: defaultSettings }),
     );
     // Files written before the store dropped the payload version keep importing.
     const stale = { ...file, settings: { ...file.settings, version: 1 } };
 
-    expect(importAll(JSON.stringify(stale), target)).toEqual({
+    expect(validateImport(JSON.stringify(stale))).toEqual({
       draft: 'none',
       ok: true,
+      snapshot: { sessions: [], settings: defaultSettings },
     });
-    expect(target.settings).toEqual(defaultSettings);
   });
 
   it('rejects a session whose deltas reference unknown players', () => {
-    const target = new RecordingTarget();
     const session = sampleSession();
     const broken: Session = {
       ...session,
@@ -190,26 +188,75 @@ describe('importAll', () => {
       ],
     };
 
-    const result = importAll(
+    const result = validateImport(
       exportAll({ sessions: [broken], settings: defaultSettings }),
-      target,
     );
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.error).toContain('unknown players');
-    expect(target.sessions).toEqual([]);
   });
 
   it('rejects a list with repeated session ids', () => {
-    const target = new RecordingTarget();
     const session = sampleSession();
 
-    const result = importAll(
+    const result = validateImport(
       exportAll({ sessions: [session, session], settings: defaultSettings }),
-      target,
     );
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.error).toContain('repeated session id');
-    expect(target.sessions).toEqual([]);
+  });
+});
+
+describe('applyImport', () => {
+  it('replaces settings, sessions and the optional draft', () => {
+    const draft = sampleDraft();
+    const target = new RecordingTarget();
+
+    expect(
+      applyImport(
+        { draft, sessions: [sampleSession()], settings: defaultSettings },
+        target,
+      ),
+    ).toBe(true);
+    expect(target.settings).toEqual(defaultSettings);
+    expect(target.sessions).toHaveLength(1);
+    expect(target.draft).toEqual(draft);
+  });
+
+  it('reports a rejected draft write', () => {
+    expect(
+      applyImport(
+        { draft: sampleDraft(), sessions: [], settings: defaultSettings },
+        {
+          replaceDraft: () => false,
+          replaceSessions: () => undefined,
+          replaceSettings: () => undefined,
+        },
+      ),
+    ).toBe(false);
+  });
+
+  it('leaves settings and draft untouched when sessions reject the list', () => {
+    const replaceSettings = vi.fn<() => void>();
+    const replaceDraft = vi.fn<() => boolean>(() => true);
+
+    expect(() => {
+      applyImport(
+        {
+          draft: sampleDraft(),
+          sessions: [sampleSession()],
+          settings: defaultSettings,
+        },
+        {
+          replaceDraft,
+          replaceSessions: () => {
+            throw new Error('sessions rejected');
+          },
+          replaceSettings,
+        },
+      );
+    }).toThrow('sessions rejected');
+    expect(replaceSettings).not.toHaveBeenCalled();
+    expect(replaceDraft).not.toHaveBeenCalled();
   });
 });
 
@@ -220,6 +267,17 @@ describe('readDraft and writeDraft', () => {
 
     expect(readDraft(storage)).toBeUndefined();
     expect(writeDraft(draft, storage)).toBe(true);
+    expect(readDraft(storage)).toEqual(draft);
+  });
+
+  it('loads a draft stored under an older envelope version', () => {
+    const storage = new FakeStorage();
+    const draft = sampleDraft();
+    storage.setItem(
+      storageKey(HAND_DRAFT_STORAGE_NAME),
+      JSON.stringify({ data: draft, version: 0 }),
+    );
+
     expect(readDraft(storage)).toEqual(draft);
   });
 });

@@ -64,10 +64,11 @@ export function getSettingsStore(): SettingsStore {
 }
 
 /**
- * Upgrades a payload written by an older storage version. A payload that still
- * carries its own `version` field predates envelope-owned versioning, so the
- * schema drops it. Later bumps add their conversions here.
+ * Upgrades a payload written by an older storage version. The settings schema
+ * has not changed across storage versions, so every older payload passes
+ * through; a legacy payload's own `version` field is dropped by the schema.
+ * A schema change adds its conversion branch here.
  */
-function migrateSettings(data: unknown, fromVersion: number): unknown {
-  return fromVersion === 0 ? data : undefined;
+export function migrateSettings(data: unknown): unknown {
+  return data;
 }

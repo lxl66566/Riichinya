@@ -9,7 +9,12 @@ import SegmentedControl, {
 } from '../../components/ui/SegmentedControl';
 import { type RuleKind } from '../../core/types';
 import { useMessages } from '../../i18n/use-messages';
-import { exportAll, readDraft, writeDraft } from '../../store/data-transfer';
+import {
+  applyImport,
+  exportAll,
+  readDraft,
+  writeDraft,
+} from '../../store/data-transfer';
 import { storageKey } from '../../store/persistence';
 import {
   DROPPED_SESSIONS_STORAGE_NAME,
@@ -130,11 +135,15 @@ function SettingsPage(): JSX.Element {
     if (!pending) {
       return;
     }
-    sessionsStore.replaceSessions(pending.snapshot.sessions);
-    settingsStore.set(pending.snapshot.settings);
-    const draftStored = pending.snapshot.draft
-      ? writeDraft(pending.snapshot.draft)
-      : true;
+    const draftStored = applyImport(pending.snapshot, {
+      replaceDraft: draft => writeDraft(draft),
+      replaceSessions: sessions => {
+        sessionsStore.replaceSessions(sessions);
+      },
+      replaceSettings: settings => {
+        settingsStore.set(() => settings);
+      },
+    });
     closeImport();
     if (!draftStored) {
       setStatus({ text: t().storageWriteFailed, tone: 'danger' });

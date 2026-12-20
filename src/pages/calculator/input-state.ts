@@ -12,6 +12,8 @@ import { ruleOptionsFor } from '../../core/rules';
 import type { RuleKind, RuleOptions } from '../../core/types';
 import {
   createPersistentSignal,
+  inspectStored,
+  type LoadOptions,
   type StorageLike,
 } from '../../store/persistence';
 import { createHandState, type HandState } from './input/hand-state';
@@ -91,6 +93,9 @@ export const draftSchema = v.object({
   hand: handStateSchema,
 });
 
+/** Payload of the persisted calculator draft. */
+export type DraftPayload = v.InferOutput<typeof draftSchema>;
+
 export interface HandInputDraft {
   /** Cancels a pending debounced write after flushing it; drops event listeners. */
   dispose(): void;
@@ -114,7 +119,7 @@ export function createHandInputDraft(
     HAND_DRAFT_STORAGE_NAME,
     draftSchema,
     { hand: fallback },
-    { migrate: migrateHandDraft, storage },
+    draftLoadOptions(storage),
   );
   const stored = persisted.value().hand;
   const restored = stored.rule === rule ? reconcile(stored) : fallback;
@@ -143,10 +148,31 @@ export function defaultRuleOptions(): RuleOptions {
 }
 
 /**
- * Upgrades a draft written by an older storage version. A payload that still
- * carries its own `version` field predates envelope-owned versioning, so the
- * schema drops it. Later bumps add their conversions here.
+ * Upgrades a draft written by an older storage version. The draft schema has
+ * not changed across storage versions, so every older payload passes through;
+ * a legacy payload's own `version` field is dropped by the schema. A schema
+ * change adds its conversion branch here.
  */
-function migrateHandDraft(data: unknown, fromVersion: number): unknown {
-  return fromVersion === 0 ? data : undefined;
+export function migrateHandDraft(data: unknown): unknown {
+  return data;
+}
+
+/**
+ * Draft from its own storage key, migrated to the current schema; `undefined`
+ * when none is stored or the payload is unusable.
+ */
+export function readStoredDraft(
+  storage?: StorageLike,
+): DraftPayload | undefined {
+  const stored = inspectStored(
+    HAND_DRAFT_STORAGE_NAME,
+    draftSchema,
+    draftLoadOptions(storage),
+  );
+  return stored.state === 'loaded' ? stored.value : undefined;
+}
+
+/** Name, schema migration and storage every draft reader shares. */
+function draftLoadOptions(storage?: StorageLike): LoadOptions {
+  return { migrate: migrateHandDraft, storage };
 }

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeStorage } from '../../store/fake-storage';
-import { storageKey } from '../../store/persistence';
+import { loadStored, storageKey } from '../../store/persistence';
 import {
   HAND_DRAFT_STORAGE_NAME,
   createHandInputDraft,
   defaultRuleOptions,
+  draftSchema,
+  migrateHandDraft,
 } from './input-state';
 import { appendTiles } from './input/hand-mutations';
 import { createHandState } from './input/hand-state';
@@ -150,6 +152,24 @@ describe('createHandInputDraft', () => {
       '1m',
       '2m',
     ]);
+  });
+
+  it('keeps a stored draft across the next storage version', () => {
+    const storage = new FakeStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    draft.set(
+      appendTiles(createHandState('yonma', defaultRuleOptions()), ['2m']),
+    );
+    draft.flush();
+
+    const restored = loadStored(
+      HAND_DRAFT_STORAGE_NAME,
+      draftSchema,
+      { hand: createHandState('yonma', defaultRuleOptions()) },
+      { migrate: migrateHandDraft, storage, version: 2 },
+    );
+    expect(restored.hand.closedTiles).toEqual(['2m']);
+    draft.dispose();
   });
 
   it('migrates a draft from storage version 0', () => {
