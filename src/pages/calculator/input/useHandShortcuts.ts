@@ -26,12 +26,16 @@ const ARROWS: Record<string, number> = {
   ArrowUp: -1,
 };
 
+/** Containers whose focus lets the arrow shortcuts drive the palette. */
+const ARROW_TARGETS = '[data-calc-palette], [data-calc-tray]';
+
 /**
  * Desktop keyboard entry: `123m` appends a run, `0p` a red five, Ctrl+Z undoes,
- * Ctrl+Shift+Z or Ctrl+Y redoes, Backspace removes the last tile, Delete clears,
- * arrows move focus through the palette. Keys are ignored while a dialog is
- * open or a text field owns focus, so mobile and assistive input keep native
- * behaviour.
+ * Ctrl+Shift+Z or Ctrl+Y redoes, Backspace removes the last tile, Delete clears.
+ * Arrows move focus through the palette only while focus sits on the body, the
+ * tray or a palette; interactive controls keep their own arrow keys. Keys are
+ * ignored while a modal surface is open or a text field owns focus, so mobile
+ * and assistive input keep native behaviour.
  */
 export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   const [buffer, setBuffer] = createSignal('');
@@ -71,7 +75,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     if (options.disabled?.() === true || event.defaultPrevented) {
       return;
     }
-    if (event.isComposing || ownsFocus(event.target) || anyDialogOpen()) {
+    if (event.isComposing || ownsFocus(event.target) || modalDialogOpen()) {
       return;
     }
     if (event.ctrlKey || event.metaKey) {
@@ -135,7 +139,12 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     }
     const step = ARROWS[key];
     if (step !== undefined) {
-      movePaletteFocus(step);
+      // Interactive controls keep their own arrow keys; only the body, the
+      // tray and a palette hand arrows to the palette navigation.
+      if (!handlesArrows(event.target)) {
+        return;
+      }
+      movePaletteFocus(step, paletteScope(event.target));
       event.preventDefault();
     }
   };
@@ -159,14 +168,30 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   };
 }
 
-/** True while any modal surface is open, even when focus stays on the body. */
-function anyDialogOpen(): boolean {
-  return document.querySelector('dialog[open], [role="dialog"]') !== null;
+/** Whether the focused element belongs to the body, the tray or a palette. */
+function handlesArrows(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return (
+    target === document.body ||
+    target === document.documentElement ||
+    target.closest(ARROW_TARGETS) !== null
+  );
 }
 
-function movePaletteFocus(step: number): void {
+/** True while a modal surface is open, even when focus stays on the body. */
+function modalDialogOpen(): boolean {
+  return (
+    document.querySelector(
+      'dialog[open], [role="dialog"][aria-modal="true"]',
+    ) !== null
+  );
+}
+
+function movePaletteFocus(step: number, scope: ParentNode): void {
   const buttons = [
-    ...document.querySelectorAll<HTMLButtonElement>('[data-palette-tile]'),
+    ...scope.querySelectorAll<HTMLButtonElement>('[data-palette-tile]'),
   ].filter(button => !button.disabled);
   if (buttons.length === 0) {
     return;
@@ -186,7 +211,9 @@ function ownsFocus(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  if (target.closest('dialog[open]') !== null) {
+  if (
+    target.closest('dialog[open], [role="dialog"][aria-modal="true"]') !== null
+  ) {
     return true;
   }
   return (
@@ -195,4 +222,15 @@ function ownsFocus(target: EventTarget | null): boolean {
     target instanceof HTMLTextAreaElement ||
     target.isContentEditable
   );
+}
+
+/** The palette a focused element sits in; body and tray keys use the document. */
+function paletteScope(target: EventTarget | null): ParentNode {
+  if (target instanceof Element) {
+    const scope = target.closest('[data-calc-palette]');
+    if (scope !== null) {
+      return scope;
+    }
+  }
+  return document;
 }

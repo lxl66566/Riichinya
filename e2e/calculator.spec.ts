@@ -263,6 +263,12 @@ test('dora indicators add han and fill the dora chips', async ({ page }) => {
   // 7m indicator makes the 8m in 789m a dora, one extra han on the same hand.
   await page.getByRole('button', { name: '添加表宝牌指示牌' }).click();
   const picker = page.getByRole('dialog', { name: '添加表宝牌指示牌' });
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveAttribute('aria-modal', 'false');
+  // The non-modal picker focuses its first tile and arrows stay inside it.
+  await expect(picker.getByRole('button', { name: '一万' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(picker.getByRole('button', { name: '二万' })).toBeFocused();
   await picker.getByRole('button', { name: '七万' }).click();
   await expect(picker).toBeVisible();
   await expect(
@@ -765,6 +771,43 @@ test('records a riichi declarer that differs from the winner', async ({
   expectNoPageErrors(errors);
 });
 
+test('apply dialog previews the pot after a declarer is chosen', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '供托预览', playerNames: PLAYERS });
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '南');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+  // The hand takes two sticks while the table holds one, so one declarer is missing.
+  await situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 增加' })
+    .click();
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(dialog.getByLabel('立直者')).toHaveValue('');
+  await expect(dialog).toContainText('供托 1,000');
+  await expect(dialog).not.toContainText('记入后');
+
+  await dialog.getByLabel('立直者').selectOption('south');
+  await expect(dialog).toContainText('补记立直：南 玩家乙');
+  await expect(dialog).toContainText('供托 1,000，记入后 0');
+  await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeEnabled();
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
 test('apply dialog blocks a mismatched rule', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
@@ -811,6 +854,9 @@ test('disables chi in sanma', async ({ page }) => {
   await expect(picker.getByRole('button', { name: '二万' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: '添加表宝牌指示牌' }),
+  ).toBeFocused();
 
   await selectTiles(page, ['一筒', '二筒', '三筒']);
 
@@ -829,6 +875,11 @@ test('keeps the palette in place while appending tiles', async ({ page }) => {
   await expect(input).toBeVisible();
   await page.keyboard.press('Delete');
 
+  // An empty draft shows the empty hint without a red hand-size error.
+  const result = resultPanel(page);
+  await expect(result).toContainText('完成 14 张手牌后自动计算。');
+  await expect(result).not.toContainText('和了需要');
+
   const palette = page.getByRole('region', { name: '牌选择器' });
   const before = await palette.boundingBox();
   if (before === null) {
@@ -845,6 +896,33 @@ test('keeps the palette in place while appending tiles', async ({ page }) => {
 
   const after = await palette.boundingBox();
   expect(after?.y).toBe(before.y);
+
+  expectNoPageErrors(errors);
+});
+
+test('arrow keys stay inside the focused control', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+
+  const seatWind = situationPanel(page).getByRole('group', { name: '自风' });
+  await seatWind.getByRole('button', { exact: true, name: '东' }).focus();
+  await page.keyboard.press('ArrowRight');
+  const south = seatWind.getByRole('button', { exact: true, name: '南' });
+  await expect(south).toBeFocused();
+  await expect(south).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowRight');
+  const west = seatWind.getByRole('button', { exact: true, name: '西' });
+  await expect(west).toBeFocused();
+  await expect(west).toHaveAttribute('aria-pressed', 'true');
+
+  // Stepper buttons keep their own focus instead of handing arrows to the palette.
+  const increase = situationPanel(page)
+    .getByRole('group', { name: '供托' })
+    .getByRole('button', { name: '供托 增加' });
+  await increase.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(increase).toBeFocused();
 
   expectNoPageErrors(errors);
 });

@@ -32,6 +32,7 @@ export interface DoraPanelProps {
 }
 
 interface DoraPick {
+  /** Button that opened the picker; the anchor and the focus return target. */
   anchor: HTMLElement;
   append: boolean;
   index: number;
@@ -94,13 +95,31 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     props.onSetIndicators(request.slot, request.index, accepted);
     const next = request.index + accepted.length;
     if (next >= MAX_DORA_INDICATORS) {
-      setPick(null);
+      closePicker();
       return;
     }
     setPick({ ...request, index: next });
   };
-  const closePicker = (): void => {
+  const focusPicker = (): void => {
+    const box = pickerElement;
+    if (box === undefined) {
+      return;
+    }
+    const target =
+      box.querySelector<HTMLButtonElement>(
+        '[data-palette-tile]:not(:disabled)',
+      ) ?? box.querySelector<HTMLButtonElement>('button');
+    target?.focus();
+  };
+  const closePicker = (restoreFocus = true): void => {
+    const request = pick();
+    if (request === null) {
+      return;
+    }
     setPick(null);
+    if (restoreFocus && request.anchor.isConnected) {
+      request.anchor.focus();
+    }
   };
   const closeOnEscape = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
@@ -119,7 +138,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     ) {
       return;
     }
-    closePicker();
+    closePicker(false);
   };
 
   /** Anchors the picker beside the button that opened it. */
@@ -147,6 +166,13 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
   };
 
   createEffect(placePicker);
+  createEffect((wasOpen: boolean) => {
+    const isOpen = pick() !== null;
+    if (isOpen && !wasOpen) {
+      focusPicker();
+    }
+    return isOpen;
+  }, false);
 
   onMount(() => {
     window.addEventListener('resize', placePicker);
@@ -180,7 +206,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       <DoraRow
         disabled={props.disabled}
         onClear={(slot, index) => {
-          closePicker();
+          closePicker(false);
           props.onClear(slot, index);
         }}
         onOpenPicker={(slot, index, anchor, append) => {
@@ -192,7 +218,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       <DoraRow
         disabled={props.disabled}
         onClear={(slot, index) => {
-          closePicker();
+          closePicker(false);
           props.onClear(slot, index);
         }}
         onOpenPicker={(slot, index, anchor, append) => {
@@ -206,6 +232,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       <Show when={pick()}>
         <div
           aria-label={pickerTitle()}
+          aria-modal="false"
           class="absolute z-15 flex max-w-[calc(100vw-24px)] flex-col gap-1.5 rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)] [--tile-h-sm:calc(var(--tile-w-sm)*1.375)] [--tile-w-sm:clamp(24px,calc((100vw-120px)/9),40px)]"
           ref={node => {
             pickerElement = node;
@@ -217,7 +244,9 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
             <button
               aria-label={t().close}
               class="ms-auto inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-sm leading-none text-[var(--text-muted)]"
-              onClick={closePicker}
+              onClick={() => {
+                closePicker();
+              }}
               type="button"
             >
               ×
@@ -239,15 +268,8 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
 function DoraRow(props: DoraRowProps): JSX.Element {
   const t = useMessages();
   const row = (): string => t().doraRow(props.slot);
-  let rowElement: HTMLDivElement | undefined;
   return (
-    <div
-      class="flex flex-wrap items-center gap-1"
-      data-dora-row={props.slot}
-      ref={node => {
-        rowElement = node;
-      }}
-    >
+    <div class="flex flex-wrap items-center gap-1" data-dora-row={props.slot}>
       <span class="w-6 shrink-0 text-center text-xs text-[var(--text-muted)]">
         {row()}
       </span>
@@ -258,10 +280,13 @@ function DoraRow(props: DoraRowProps): JSX.Element {
               aria-label={t().doraRowChange(row())}
               class="rounded-[var(--radius-sm)] border-0 bg-transparent p-0"
               disabled={props.disabled ?? false}
-              onClick={() => {
-                if (rowElement !== undefined) {
-                  props.onOpenPicker(props.slot, index(), rowElement, false);
-                }
+              onClick={event => {
+                props.onOpenPicker(
+                  props.slot,
+                  index(),
+                  event.currentTarget,
+                  false,
+                );
               }}
               type="button"
             >
@@ -286,15 +311,13 @@ function DoraRow(props: DoraRowProps): JSX.Element {
           aria-label={t().doraRowAdd(row())}
           class="inline-flex h-[var(--tile-h-sm)] w-[var(--tile-w-sm)] shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-transparent text-xl leading-none font-semibold text-[var(--text-muted)] [&:hover:not(:disabled)]:border-[var(--accent)] [&:hover:not(:disabled)]:text-[var(--accent)]"
           disabled={props.disabled ?? false}
-          onClick={() => {
-            if (rowElement !== undefined) {
-              props.onOpenPicker(
-                props.slot,
-                props.tiles.length,
-                rowElement,
-                true,
-              );
-            }
+          onClick={event => {
+            props.onOpenPicker(
+              props.slot,
+              props.tiles.length,
+              event.currentTarget,
+              true,
+            );
           }}
           title={t().doraRowAdd(row())}
           type="button"
