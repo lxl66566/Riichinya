@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sampleHand } from './hand-fixtures';
-import { canAddMeld, makeMeld, meldFromTiles } from './melds';
+import { canAddMeld, makeMeld, meldFromTiles, removeMeld } from './melds';
 
 describe('melds', () => {
   it('builds chi from three consecutive picked tiles', () => {
@@ -90,5 +90,28 @@ describe('melds', () => {
     }
     expect(current.melds).toHaveLength(4);
     expect(meldFromTiles(current, 'pon', [0, 1, 2])).toBeUndefined();
+  });
+
+  it('returns the meld tiles to the concealed hand when removed', () => {
+    const input = sampleHand(['3m', '4m', '5m', '9m', '1p']);
+    const made = makeMeld(input, 'chi', [0, 1, 2]);
+    const removed = removeMeld(made, 0);
+
+    expect(removed.melds).toEqual([]);
+    expect(removed.closedTiles).toEqual(['3m', '4m', '5m', '9m', '1p']);
+  });
+
+  it('returns all four tiles of a removed kan', () => {
+    const input = sampleHand(['7p', '7p', '7p', '7p', '1m']);
+    const made = makeMeld(input, 'ankan', [1, 2, 3, 4]);
+    const removed = removeMeld(made, 0);
+
+    expect(removed.melds).toEqual([]);
+    expect(removed.closedTiles).toEqual(['1m', '7p', '7p', '7p', '7p']);
+  });
+
+  it('ignores a missing meld index', () => {
+    const input = sampleHand(['1m']);
+    expect(removeMeld(input, 0)).toBe(input);
   });
 });

@@ -1,9 +1,10 @@
 /**
- * Persisted calculator draft. The payload keeps the last hand input; a stored
- * draft written under another rule is discarded so a 四麻/三麻 switch never
- * restores illegal tiles, and restored drafts are reconciled so older payloads
- * cannot keep impossible situation combinations. Storage versioning comes from
- * the persistence envelope, so the payload keeps no version of its own.
+ * Persisted calculator draft. The payload keeps the last hand input together
+ * with its rule, so the calculator restores the draft regardless of the
+ * settings default and switches rules without changing it. Restored drafts are
+ * reconciled so older payloads cannot keep impossible situation combinations.
+ * Storage versioning comes from the persistence envelope, so the payload keeps
+ * no version of its own.
  */
 import type { Accessor } from 'solid-js';
 import * as v from 'valibot';
@@ -106,8 +107,8 @@ export interface HandInputDraft {
 }
 
 /**
- * Restores the draft saved under `rule`. A payload from another rule falls back
- * to an empty hand so a 四麻/三麻 switch never restores illegal tiles.
+ * Restores the saved draft under its own rule; `rule` only seeds an empty
+ * calculator when no draft is stored.
  */
 export function createHandInputDraft(
   rule: RuleKind,
@@ -122,7 +123,7 @@ export function createHandInputDraft(
     draftLoadOptions(storage),
   );
   const stored = persisted.value().hand;
-  const restored = stored.rule === rule ? reconcile(stored) : fallback;
+  const restored = reconcile(stored);
   const hand =
     defaults === undefined ? restored : applySituationPatch(restored, defaults);
   if (hand !== stored) {

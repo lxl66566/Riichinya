@@ -11,13 +11,15 @@ export interface HandShortcuts {
 }
 
 export interface HandShortcutsOptions {
-  disabled?: () => boolean;
   onAppend: (tiles: readonly Tile[]) => void;
   onClear: () => void;
   onRedo: () => void;
   onRemoveLast: () => void;
   onUndo: () => void;
 }
+
+/** Digits idle for this long start a new entry instead of joining old ones. */
+const BUFFER_TIMEOUT_MS = 2000;
 
 const ARROWS: Record<string, number> = {
   ArrowDown: 1,
@@ -40,10 +42,42 @@ const ARROW_TARGETS = '[data-calc-palette], [data-calc-tray]';
 export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   const [buffer, setBuffer] = createSignal('');
   const [helpOpen, setHelpOpen] = createSignal(false);
+  let bufferTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const cancelBufferTimer = (): void => {
+    if (bufferTimer !== undefined) {
+      clearTimeout(bufferTimer);
+      bufferTimer = undefined;
+    }
+  };
+  const clearBuffer = (): void => {
+    cancelBufferTimer();
+    setBuffer('');
+  };
+  const restartBufferTimer = (): void => {
+    cancelBufferTimer();
+    bufferTimer = setTimeout(() => {
+      bufferTimer = undefined;
+      setBuffer('');
+    }, BUFFER_TIMEOUT_MS);
+  };
+  const appendDigit = (digit: string): void => {
+    setBuffer(previous => `${previous}${digit}`);
+    restartBufferTimer();
+  };
+  const popDigit = (): void => {
+    const next = buffer().slice(0, -1);
+    setBuffer(next);
+    if (next.length === 0) {
+      cancelBufferTimer();
+    } else {
+      restartBufferTimer();
+    }
+  };
 
   const commit = (suit: 'z' | Suit): void => {
     const digits = buffer();
-    setBuffer('');
+    clearBuffer();
     if (digits.length === 0) {
       return;
     }
@@ -72,10 +106,22 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
   };
 
   const handler = (event: KeyboardEvent): void => {
-    if (options.disabled?.() === true || event.defaultPrevented) {
+    if (event.defaultPrevented || event.isComposing) {
       return;
     }
-    if (event.isComposing || ownsFocus(event.target) || modalDialogOpen()) {
+    const toggleKey =
+      (event.key === '?' || event.key === '/') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey;
+    // The help sheet is modal, so its toggle key is handled before the guard.
+    if (toggleKey && helpOpen()) {
+      clearBuffer();
+      setHelpOpen(false);
+      event.preventDefault();
+      return;
+    }
+    if (ownsFocus(event.target) || modalDialogOpen()) {
       return;
     }
     if (event.ctrlKey || event.metaKey) {
@@ -83,6 +129,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
         const modified = event.key.toLowerCase();
         if (modified === 'z') {
           event.preventDefault();
+          clearBuffer();
           if (event.shiftKey) {
             options.onRedo();
           } else {
@@ -92,6 +139,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
         }
         if (modified === 'y' && event.ctrlKey) {
           event.preventDefault();
+          clearBuffer();
           options.onRedo();
           return;
         }
@@ -103,7 +151,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     }
     const key = event.key;
     if (/^\d$/.test(key)) {
-      setBuffer(previous => `${previous}${key}`);
+      appendDigit(key);
       event.preventDefault();
       return;
     }
@@ -114,7 +162,7 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
     }
     if (key === 'Backspace') {
       if (buffer().length > 0) {
-        setBuffer(previous => previous.slice(0, -1));
+        popDigit();
       } else {
         options.onRemoveLast();
       }
@@ -122,18 +170,19 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
       return;
     }
     if (key === 'Delete') {
-      setBuffer('');
+      clearBuffer();
       options.onClear();
       event.preventDefault();
       return;
     }
     if (key === '?' || key === '/') {
+      clearBuffer();
       setHelpOpen(previous => !previous);
       event.preventDefault();
       return;
     }
     if (key === 'Escape') {
-      setBuffer('');
+      clearBuffer();
       setHelpOpen(false);
       return;
     }
@@ -144,16 +193,31 @@ export function useHandShortcuts(options: HandShortcutsOptions): HandShortcuts {
       if (!handlesArrows(event.target)) {
         return;
       }
+      clearBuffer();
       movePaletteFocus(step, paletteScope(event.target));
       event.preventDefault();
     }
   };
 
+  const clearOnBlur = (): void => {
+    clearBuffer();
+  };
+  const clearOnPointer = (): void => {
+    clearBuffer();
+  };
+
   onMount(() => {
+    window.addEventListener('blur', clearOnBlur);
+    window.addEventListener('focusin', clearOnBlur);
     window.addEventListener('keydown', handler);
+    document.addEventListener('pointerdown', clearOnPointer);
   });
   onCleanup(() => {
+    window.removeEventListener('blur', clearOnBlur);
+    window.removeEventListener('focusin', clearOnBlur);
     window.removeEventListener('keydown', handler);
+    document.removeEventListener('pointerdown', clearOnPointer);
+    cancelBufferTimer();
   });
 
   return {
@@ -192,7 +256,7 @@ function modalDialogOpen(): boolean {
 function movePaletteFocus(step: number, scope: ParentNode): void {
   const buttons = [
     ...scope.querySelectorAll<HTMLButtonElement>('[data-palette-tile]'),
-  ].filter(button => !button.disabled);
+  ].filter(button => button.getAttribute('aria-disabled') !== 'true');
   if (buttons.length === 0) {
     return;
   }

@@ -13,21 +13,23 @@ import type { HandInput, Tile as TileValue } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { akaDoraCount } from './red-fives';
 import {
-  MAX_DORA_INDICATORS,
   type IndicatorSlot,
-  canSetIndicator,
+  type TileBlockReason,
+  appendIndicators,
+  indicatorBlockReason,
   indicatorSlotTiles,
+  MAX_DORA_INDICATORS,
 } from './tile-limits';
 import TilePalette, { type PalettePick } from './TilePalette';
 
 export interface DoraPanelProps {
-  disabled?: boolean;
   onClear: (slot: IndicatorSlot, index: number) => void;
+  /** Writes indicators and returns how many faces were accepted. */
   onSetIndicators: (
     slot: IndicatorSlot,
     index: number,
     tiles: readonly TileValue[],
-  ) => void;
+  ) => number;
   value: HandInput;
 }
 
@@ -40,7 +42,6 @@ interface DoraPick {
 }
 
 interface DoraRowProps {
-  disabled?: boolean;
   onClear: (slot: IndicatorSlot, index: number) => void;
   onOpenPicker: (
     slot: IndicatorSlot,
@@ -67,11 +68,34 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     const row = t().doraRow(request.slot);
     return request.append ? t().doraRowAdd(row) : t().doraRowChange(row);
   };
-  const pickable = (tile: TileValue): boolean => {
+  const blocked = (
+    tile: TileValue,
+    pending: readonly TileValue[],
+  ): TileBlockReason | undefined => {
     const request = pick();
-    return (
-      request !== null &&
-      canSetIndicator(props.value, request.slot, request.index, tile)
+    if (request === null) {
+      return 'rule';
+    }
+    if (!request.append) {
+      return indicatorBlockReason(
+        props.value,
+        request.slot,
+        request.index,
+        tile,
+      );
+    }
+    // Pending faces of this gesture fill the following slots first.
+    const preview = appendIndicators(
+      props.value,
+      request.slot,
+      request.index,
+      pending,
+    );
+    return indicatorBlockReason(
+      preview.next,
+      request.slot,
+      request.index + preview.accepted,
+      tile,
     );
   };
   const handlePick = (picks: readonly PalettePick[]): void => {
@@ -88,12 +112,19 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       return;
     }
     // One gesture fills the following slots so a run costs one pick.
-    const accepted = tiles.slice(0, MAX_DORA_INDICATORS - request.index);
-    if (accepted.length === 0) {
+    const offered = tiles.slice(0, MAX_DORA_INDICATORS - request.index);
+    if (offered.length === 0) {
       return;
     }
-    props.onSetIndicators(request.slot, request.index, accepted);
-    const next = request.index + accepted.length;
+    const accepted = props.onSetIndicators(
+      request.slot,
+      request.index,
+      offered,
+    );
+    if (accepted === 0) {
+      return;
+    }
+    const next = Math.min(request.index + accepted, MAX_DORA_INDICATORS);
     if (next >= MAX_DORA_INDICATORS) {
       closePicker();
       return;
@@ -107,7 +138,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     }
     const target =
       box.querySelector<HTMLButtonElement>(
-        '[data-palette-tile]:not(:disabled)',
+        '[data-palette-tile]:not([aria-disabled="true"])',
       ) ?? box.querySelector<HTMLButtonElement>('button');
     target?.focus();
   };
@@ -165,7 +196,12 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     box.style.top = `${String(top)}px`;
   };
 
-  createEffect(placePicker);
+  createEffect(() => {
+    // The picker width follows its title, so re-anchor after a language switch.
+    const title = pickerTitle();
+    placePicker();
+    return title;
+  });
   createEffect((wasOpen: boolean) => {
     const isOpen = pick() !== null;
     if (isOpen && !wasOpen) {
@@ -173,6 +209,25 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     }
     return isOpen;
   }, false);
+  // Content-size changes (font loading, wrapped controls) move the anchor too.
+  createEffect(() => {
+    if (pick() === null) {
+      return;
+    }
+    const box = pickerElement;
+    const panel = panelElement;
+    if (box === undefined) {
+      return;
+    }
+    const observer = new ResizeObserver(placePicker);
+    observer.observe(box);
+    if (panel !== undefined) {
+      observer.observe(panel);
+    }
+    onCleanup(() => {
+      observer.disconnect();
+    });
+  });
 
   onMount(() => {
     window.addEventListener('resize', placePicker);
@@ -204,7 +259,6 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
         </span>
       </div>
       <DoraRow
-        disabled={props.disabled}
         onClear={(slot, index) => {
           closePicker(false);
           props.onClear(slot, index);
@@ -216,7 +270,6 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
         tiles={indicatorSlotTiles(props.value, 'dora')}
       />
       <DoraRow
-        disabled={props.disabled}
         onClear={(slot, index) => {
           closePicker(false);
           props.onClear(slot, index);
@@ -254,9 +307,8 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
           </div>
           <TilePalette
             bare
-            disabled={props.disabled}
+            blocked={blocked}
             onPick={handlePick}
-            pickable={pickable}
             rule={props.value.rule}
           />
         </div>
@@ -279,7 +331,6 @@ function DoraRow(props: DoraRowProps): JSX.Element {
             <button
               aria-label={t().doraRowChange(row())}
               class="rounded-[var(--radius-sm)] border-0 bg-transparent p-0"
-              disabled={props.disabled ?? false}
               onClick={event => {
                 props.onOpenPicker(
                   props.slot,
@@ -295,7 +346,6 @@ function DoraRow(props: DoraRowProps): JSX.Element {
             <button
               aria-label={t().doraRowRemove}
               class="calc-target h-4 w-4 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
-              disabled={props.disabled ?? false}
               onClick={() => {
                 props.onClear(props.slot, index());
               }}
@@ -310,7 +360,6 @@ function DoraRow(props: DoraRowProps): JSX.Element {
         <button
           aria-label={t().doraRowAdd(row())}
           class="inline-flex h-[var(--tile-h-sm)] w-[var(--tile-w-sm)] shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-transparent text-xl leading-none font-semibold text-[var(--text-muted)] [&:hover:not(:disabled)]:border-[var(--accent)] [&:hover:not(:disabled)]:text-[var(--accent)]"
-          disabled={props.disabled ?? false}
           onClick={event => {
             props.onOpenPicker(
               props.slot,

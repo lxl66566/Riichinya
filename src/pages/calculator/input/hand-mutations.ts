@@ -8,12 +8,10 @@ import {
   type HandState,
   type TileRef,
   closedCapacity,
-  handPhysicalTileCount,
   isWinningTileSet,
-  maxHandTiles,
 } from './hand-state';
-import { canAddTile } from './tile-limits';
-import { isTileLegal, sortHandTiles } from './tiles';
+import { appendBlockReason } from './tile-limits';
+import { sortHandTiles } from './tiles';
 
 export type LandingSlot =
   | { index: number; kind: 'closed' }
@@ -34,11 +32,7 @@ export interface TileLanding {
 export function appendTile(input: HandState, tile: Tile): HandState {
   // The replaced winning tile moves into the concealed hand, so the full input
   // owns the copy budget.
-  if (
-    !isTileLegal(tile, input.rule) ||
-    !canAddTile(input, tile) ||
-    handPhysicalTileCount(input) >= maxHandTiles(input)
-  ) {
+  if (appendBlockReason(input, tile) !== undefined) {
     return input;
   }
   const replacesWinning =
@@ -77,29 +71,43 @@ export function appendTilesTracked(
   input: HandState,
   tiles: readonly Tile[],
 ): { landings: TileLanding[]; next: HandState } {
+  interface TrackedTile {
+    id?: number;
+    tile: Tile;
+  }
   let current = input;
-  const accepted: { tile: Tile; winning: boolean }[] = [];
+  let closed: TrackedTile[] = input.closedTiles.map(tile => ({ tile }));
+  let winning: TrackedTile = { tile: input.winningTile };
+  let hasWinning = isWinningTileSet(input);
+  const accepted: { id: number; tile: Tile }[] = [];
   for (const tile of tiles) {
     const next = appendTile(current, tile);
     if (next === current) {
       continue;
     }
-    accepted.push({
-      tile,
-      winning: current.closedTiles.length >= closedCapacity(current),
-    });
+    const id = accepted.length;
+    const full = current.closedTiles.length >= closedCapacity(current);
+    const replacesWinning = full && isWinningTileSet(current);
+    if (!full) {
+      closed.push({ id, tile });
+    } else if (replacesWinning) {
+      closed.push(winning);
+      winning = { id, tile };
+      hasWinning = true;
+    } else {
+      winning = { id, tile };
+      hasWinning = true;
+    }
+    closed = sortTracked(closed);
+    accepted.push({ id, tile });
     current = next;
   }
-  const last = accepted.length - 1;
-  const landings = accepted.flatMap((entry, position): TileLanding[] => {
-    if (entry.winning && position === last) {
+  const landings = accepted.flatMap((entry): TileLanding[] => {
+    if (hasWinning && winning.id === entry.id) {
       return [{ slot: { kind: 'winning' }, tile: entry.tile }];
     }
-    const occurrence = input.closedTiles.filter(
-      tile => tile === entry.tile,
-    ).length;
-    const index = occurrenceIndex(current.closedTiles, entry.tile, occurrence);
-    return index === undefined
+    const index = closed.findIndex(item => item.id === entry.id);
+    return index < 0
       ? []
       : [{ slot: { index, kind: 'closed' }, tile: entry.tile }];
   });
@@ -154,20 +162,22 @@ export function removeTile(input: HandState, ref: TileRef): HandState {
   };
 }
 
-function occurrenceIndex(
-  tiles: readonly Tile[],
-  tile: Tile,
-  occurrence: number,
-): number | undefined {
-  let seen = 0;
-  for (const [index, current] of tiles.entries()) {
-    if (current !== tile) {
-      continue;
+/** Sorts tagged tiles with the hand order, keeping equal copies in arrival order. */
+function sortTracked(tiles: readonly { id?: number; tile: Tile }[]): {
+  id?: number;
+  tile: Tile;
+}[] {
+  const queues = new Map<Tile, { id?: number; tile: Tile }[]>();
+  for (const entry of tiles) {
+    const queue = queues.get(entry.tile);
+    if (queue === undefined) {
+      queues.set(entry.tile, [entry]);
+    } else {
+      queue.push(entry);
     }
-    if (seen === occurrence) {
-      return index;
-    }
-    seen += 1;
   }
-  return undefined;
+  return sortHandTiles(tiles.map(entry => entry.tile)).map(tile => {
+    const entry = queues.get(tile)?.shift();
+    return entry ?? { tile };
+  });
 }

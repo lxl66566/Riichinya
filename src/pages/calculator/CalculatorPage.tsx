@@ -58,6 +58,7 @@ function CalculatorPage(): JSX.Element {
           <HandInputPanel
             canRedo={history.canRedo()}
             canUndo={history.canUndo()}
+            issues={issues()}
             onChange={next => {
               history.set(next);
             }}

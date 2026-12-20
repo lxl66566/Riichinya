@@ -1,13 +1,13 @@
-import { createMemo, createSignal, Show, type JSX } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js';
 
 import Button from '../../../components/ui/Button';
 import { cx } from '../../../components/ui/cx';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import type { HandInput, RuleKind } from '../../../core/types';
+import type { HandInput, RuleKind, Tile } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
-import { getSettingsStore } from '../../../store/settings';
 import DoraSection from './DoraSection';
 import {
+  appendTile,
   appendTiles,
   appendTilesTracked,
   markWinningTile,
@@ -33,20 +33,28 @@ import {
   type SituationPatch,
 } from './situation';
 import SituationPanel from './SituationPanel';
+import { tileBlockText } from './tile-block-text';
 import { flyAppendedTiles } from './tile-flight';
+import { type TileBlockReason, appendBlockReason } from './tile-limits';
 import TilePalette, { type PalettePick } from './TilePalette';
 import { useHandShortcuts } from './useHandShortcuts';
-import { validateHandInput, visibleHandIssues } from './validate';
+import { type HandIssue, visibleHandIssues } from './validate';
 
 export interface HandInputPanelProps {
   canRedo: boolean;
   canUndo: boolean;
-  disabled?: boolean;
+  issues: readonly HandIssue[];
   onChange: (next: HandInput) => void;
   onRedo: () => void;
   onUndo: () => void;
   value: HandInput;
 }
+
+type PaletteNotice =
+  | { count: number; kind: 'rejected' }
+  | { kind: 'blocked'; reason: TileBlockReason };
+
+const PALETTE_NOTICE_MS = 3000;
 
 const CARD =
   'flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3';
@@ -56,11 +64,12 @@ const CARD =
  * mutations go through the pure helpers of the input modules.
  */
 function HandInputPanel(props: HandInputPanelProps): JSX.Element {
-  const settings = getSettingsStore();
   const t = useMessages();
   const [confirmRule, setConfirmRule] = createSignal<null | RuleKind>(null);
+  const [paletteNotice, setPaletteNotice] = createSignal<PaletteNotice>();
+  let tray: HTMLDivElement | undefined;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const locale = () => settings.value().locale;
   const state = (): HandState => asHandState(props.value);
   const update = (mutate: (input: HandState) => HandState): void => {
     const current = state();
@@ -70,26 +79,50 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
     }
     props.onChange(reconcile(mutated));
   };
-  const issues = createMemo(() => validateHandInput(props.value, locale()));
   const visibleIssues = createMemo(() =>
-    visibleHandIssues(props.value, issues()),
+    visibleHandIssues(props.value, props.issues),
   );
   const errors = createMemo(() =>
     visibleIssues().filter(issue => issue.level === 'error'),
   );
-  /** Single-line status under the tray; the result rail lists the rest. */
+  /** Single-line status under the tray; the disclosure lists every problem. */
   const status = createMemo(() => {
-    const problems = visibleIssues();
+    const problems = visibleIssues().map(issue => issue.message);
     if (problems.length === 0) {
       return undefined;
     }
     return {
-      error: problems.some(issue => issue.level === 'error'),
-      message: problems.map(issue => issue.message).join('；'),
+      error: visibleIssues().some(issue => issue.level === 'error'),
+      message: problems.join('；'),
+      problems,
     };
   });
+  const clearPaletteNotice = (): void => {
+    if (noticeTimer !== undefined) {
+      clearTimeout(noticeTimer);
+      noticeTimer = undefined;
+    }
+    setPaletteNotice(undefined);
+  };
+  const showPaletteNotice = (notice: PaletteNotice): void => {
+    clearPaletteNotice();
+    setPaletteNotice(notice);
+    noticeTimer = setTimeout(() => {
+      noticeTimer = undefined;
+      setPaletteNotice(undefined);
+    }, PALETTE_NOTICE_MS);
+  };
+  onCleanup(clearPaletteNotice);
+  const paletteNoticeText = (): string | undefined => {
+    const notice = paletteNotice();
+    if (notice === undefined) {
+      return undefined;
+    }
+    return notice.kind === 'blocked'
+      ? tileBlockText(t(), notice.reason)
+      : t().paletteRejected(notice.count);
+  };
   const shortcuts = useHandShortcuts({
-    disabled: () => props.disabled === true,
     onAppend: tiles => {
       update(input => appendTiles(input, tiles));
     },
@@ -108,14 +141,13 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   });
 
   const applyRule = (rule: RuleKind): void => {
-    // The persisted draft is restored against the settings rule, so both move
-    // together when the calculator switches rules.
-    settings.setRule(rule);
+    // The draft stores its own rule; the settings default only seeds a fresh
+    // calculator, so switching here leaves the default untouched.
     update(input => switchRule(input, rule));
   };
 
   const selectRule = (rule: RuleKind): void => {
-    if (props.disabled === true || rule === props.value.rule) {
+    if (rule === props.value.rule) {
       return;
     }
     if (isInputEmpty(props.value)) {
@@ -145,6 +177,12 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
       before,
       picks.map(pick => pick.tile),
     );
+    const rejected = picks.length - landings.length;
+    if (rejected > 0) {
+      showPaletteNotice({ count: rejected, kind: 'rejected' });
+    } else {
+      clearPaletteNotice();
+    }
     if (next === before) {
       return;
     }
@@ -160,7 +198,18 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
         ? []
         : [{ origin: pick.origin, slot: landing.slot }];
     });
-    flyAppendedTiles(flights);
+    flyAppendedTiles(flights, tray);
+  };
+  /** Block reason for one palette face, counting the faces of this gesture first. */
+  const paletteBlocked = (
+    tile: Tile,
+    pending: readonly Tile[],
+  ): TileBlockReason | undefined => {
+    const current = pending.reduce<HandState>(
+      (input, earlier) => appendTile(input, earlier),
+      state(),
+    );
+    return appendBlockReason(current, tile);
   };
 
   return (
@@ -199,7 +248,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
         )}
       </Show>
 
-      <div class="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
         <section
           class={cx(
             CARD,
@@ -214,7 +263,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             </span>
             <Button
               class="ml-auto"
-              disabled={props.disabled === true || !props.canUndo}
+              disabled={!props.canUndo}
               onClick={() => {
                 props.onUndo();
               }}
@@ -224,7 +273,7 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
               {t().undoAction}
             </Button>
             <Button
-              disabled={props.disabled === true || !props.canRedo}
+              disabled={!props.canRedo}
               onClick={() => {
                 props.onRedo();
               }}
@@ -234,7 +283,6 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
               {t().redoAction}
             </Button>
             <Button
-              disabled={props.disabled}
               onClick={() => {
                 update(clearHandInput);
               }}
@@ -245,7 +293,6 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             </Button>
           </div>
           <HandArea
-            disabled={props.disabled}
             onChangeMeldFrom={(index, from) => {
               update(input => setMeldFrom(input, index, from));
             }}
@@ -267,6 +314,9 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             onToggleRed={indexes => {
               update(input => toggleRedSelection(input, indexes));
             }}
+            onTray={node => {
+              tray = node;
+            }}
             status={status()}
             value={props.value}
           />
@@ -274,27 +324,23 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
 
         <div class="lg:col-span-2">
           <TilePalette
+            blocked={paletteBlocked}
             buffer={shortcuts.buffer()}
-            disabled={props.disabled}
+            notice={paletteNoticeText()}
+            onBlocked={reason => {
+              showPaletteNotice({ kind: 'blocked', reason });
+            }}
             onPick={pickTiles}
             rule={props.value.rule}
           />
         </div>
 
         <div class="lg:col-start-1 lg:row-start-3">
-          <SituationPanel
-            disabled={props.disabled}
-            onPatch={patchSituation}
-            value={props.value}
-          />
+          <SituationPanel onPatch={patchSituation} value={props.value} />
         </div>
 
         <div class="lg:col-start-2 lg:row-start-3">
-          <DoraSection
-            disabled={props.disabled}
-            onUpdate={update}
-            value={props.value}
-          />
+          <DoraSection onUpdate={update} value={props.value} />
         </div>
       </div>
 

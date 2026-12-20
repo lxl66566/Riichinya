@@ -1,11 +1,4 @@
-import {
-  For,
-  Show,
-  createEffect,
-  onCleanup,
-  onMount,
-  type JSX,
-} from 'solid-js';
+import { For, Show, type JSX } from 'solid-js';
 
 import Button from '../../../components/ui/Button';
 import type { HandInput, MeldKind } from '../../../core/types';
@@ -16,9 +9,6 @@ import { type MeldHint, canAddMeld, meldFromTiles } from './melds';
 import { canToggleRedSelection } from './red-fives';
 
 export interface HandSelectionBarProps {
-  /** The relative wrapper the bar positions itself under. */
-  anchor: () => HTMLElement | undefined;
-  disabled?: boolean;
   /** Clears the pick once an action ran or the pick was cancelled. */
   onClearSelection: () => void;
   onMakeMeld: (kind: MeldKind, indexes: readonly number[]) => void;
@@ -30,77 +20,45 @@ export interface HandSelectionBarProps {
 }
 
 /**
- * Floating actions for the current tile pick: mark the winning tile, build a
- * meld, flip red fives or drop the picked tiles. The bar hugs the picked range
- * and repeats the meld limits as hints.
+ * Actions for the current tile pick: mark the winning tile, build a meld,
+ * flip red fives or drop the picked tiles. The bar sits in the tray column so
+ * it never covers the status row or the palette, and every disabled meld
+ * button states its reason beside the buttons.
  */
 function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
-  let bar: HTMLDivElement | undefined;
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
-  const hintText = (hint: MeldHint): string =>
+  const hintText = (hint: MeldHint, kind: MeldKind): string =>
     ({
       limit: t().handMeldHintLimit,
       'sanma-no-chi': t().handMeldHintSanmaNoChi,
+      shape: t().handMeldHintShape(meldLabel(kind, locale())),
     })[hint];
+  const blockOf = (kind: MeldKind): MeldHint | undefined => {
+    const state = canAddMeld(props.value, kind);
+    if (state.disabled) {
+      return state.hint;
+    }
+    return meldFromTiles(props.value, kind, props.selection) === undefined
+      ? 'shape'
+      : undefined;
+  };
+  const canMeld = (kind: MeldKind): boolean => blockOf(kind) === undefined;
   const meldHints = (): string[] => {
-    const hints = meldKindsFor(props.selection.length).flatMap(
-      kind => canAddMeld(props.value, kind).hint ?? [],
-    );
-    return [...new Set(hints)].map(hint => hintText(hint));
+    const hints = meldKindsFor(props.selection.length).flatMap(kind => {
+      const hint = blockOf(kind);
+      return hint === undefined ? [] : [hintText(hint, kind)];
+    });
+    return [...new Set(hints)];
   };
-  const canMeld = (kind: MeldKind): boolean =>
-    meldFromTiles(props.value, kind, props.selection) !== undefined;
-
-  /** Places the floating actions under the picked range. */
-  const positionBar = (): void => {
-    const picked = new Set(props.selection);
-    const element = bar;
-    const wrap = props.anchor();
-    if (!element || !wrap || props.value.closedTiles.length === 0) {
-      return;
-    }
-    const nodes = [
-      ...wrap.querySelectorAll<HTMLElement>('[data-tray-index]'),
-    ].filter(node => picked.has(Number(node.dataset.trayIndex)));
-    if (nodes.length === 0) {
-      return;
-    }
-    const wrapRect = wrap.getBoundingClientRect();
-    const rects = nodes.map(node => node.getBoundingClientRect());
-    const left = Math.min(...rects.map(rect => rect.left));
-    const right = Math.max(...rects.map(rect => rect.right));
-    const tray = wrap.querySelector('.calc-tray');
-    const trayBottom =
-      tray === null ? wrapRect.bottom : tray.getBoundingClientRect().bottom;
-    const width = element.offsetWidth;
-    const x = Math.min(
-      Math.max((left + right - width) / 2 - wrapRect.left, 0),
-      Math.max(0, wrap.clientWidth - width),
-    );
-    element.style.left = `${String(x)}px`;
-    element.style.top = `${String(trayBottom - wrapRect.top + 6)}px`;
-  };
-
-  createEffect(positionBar);
-
-  onMount(() => {
-    window.addEventListener('resize', positionBar);
-  });
-  onCleanup(() => {
-    window.removeEventListener('resize', positionBar);
-  });
 
   return (
     <Show when={props.selection.length > 0}>
       <div
         aria-label={t().handSelection(props.selection.length)}
-        class="calc-selection"
-        ref={node => {
-          bar = node;
-        }}
+        class="flex w-max max-w-[min(560px,100%)] flex-wrap items-center gap-1 rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)]"
         role="group"
       >
         <span class="text-xs font-bold text-[var(--accent)]">
@@ -108,7 +66,6 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
         </span>
         <Show when={props.selection.length === 1}>
           <Button
-            disabled={props.disabled}
             onClick={() => {
               const index = props.selection[0];
               if (index !== undefined) {
@@ -125,7 +82,7 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
         <For each={meldKindsFor(props.selection.length)}>
           {kind => (
             <Button
-              disabled={(props.disabled ?? false) || !canMeld(kind)}
+              disabled={!canMeld(kind)}
               onClick={() => {
                 const indexes = props.selection;
                 props.onClearSelection();
@@ -152,7 +109,6 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
           </Button>
         </Show>
         <Button
-          disabled={props.disabled}
           onClick={() => {
             const indexes = props.selection;
             props.onClearSelection();

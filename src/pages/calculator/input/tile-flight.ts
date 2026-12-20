@@ -20,17 +20,23 @@ export interface TileFlight {
 }
 
 /** Flies every face of one palette gesture, staggered in pick order. */
-export function flyAppendedTiles(flights: readonly TileFlight[]): void {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+export function flyAppendedTiles(
+  flights: readonly TileFlight[],
+  tray: HTMLElement | undefined,
+): void {
+  if (
+    tray === undefined ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
     return;
   }
   for (const [index, flight] of flights.entries()) {
-    flyOne(flight, index * STAGGER_MS);
+    flyOne(flight, tray, index * STAGGER_MS);
   }
 }
 
-function flyOne(flight: TileFlight, delay: number): void {
-  const slot = slotElement(flight.slot);
+function flyOne(flight: TileFlight, tray: HTMLElement, delay: number): void {
+  const slot = slotElement(tray, flight.slot);
   const ghostFace = tileFace(flight.origin);
   const slotFace = slot === undefined ? undefined : tileFace(slot);
   if (slot === undefined || slotFace === undefined || ghostFace === undefined) {
@@ -100,11 +106,10 @@ function flyOne(flight: TileFlight, delay: number): void {
 }
 
 /** Tray element of the slot an appended tile landed in. */
-function slotElement(slot: LandingSlot): HTMLElement | undefined {
-  const tray = document.querySelector<HTMLElement>('.calc-tray');
-  if (tray === null) {
-    return undefined;
-  }
+function slotElement(
+  tray: HTMLElement,
+  slot: LandingSlot,
+): HTMLElement | undefined {
   if (slot.kind === 'winning') {
     return tray.querySelector<HTMLElement>('.calc-tile--winning') ?? undefined;
   }

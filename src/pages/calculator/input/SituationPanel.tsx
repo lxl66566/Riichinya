@@ -1,4 +1,4 @@
-import { createMemo, For, Show, type JSX } from 'solid-js';
+import { createMemo, createUniqueId, For, Show, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import NumberStepper from '../../../components/ui/NumberStepper';
@@ -25,7 +25,6 @@ import {
 } from './situation';
 
 export interface SituationPanelProps {
-  disabled?: boolean;
   onPatch: (patch: SituationPatch) => void;
   value: HandInput;
 }
@@ -38,13 +37,20 @@ interface ToggleChipProps {
   onToggle: () => void;
 }
 
-function Field(props: { children?: JSX.Element; label: string }): JSX.Element {
+function Field(props: {
+  children?: JSX.Element;
+  hint?: string;
+  label: string;
+}): JSX.Element {
   return (
     <div class="flex flex-wrap items-center gap-2">
       <span class="w-11 shrink-0 text-xs font-semibold whitespace-nowrap text-[var(--text-muted)]">
         {props.label}
       </span>
       {props.children}
+      <Show when={props.hint}>
+        {hint => <span class="text-xs text-[var(--text-muted)]">{hint()}</span>}
+      </Show>
     </div>
   );
 }
@@ -62,7 +68,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
   const states = createMemo(() => situationOptionStates(props.value));
   const optionState = (key: SituationOption) => states()[key];
   const blocked = (key: SituationOption, active: boolean): boolean =>
-    (props.disabled ?? false) || (optionState(key).disabled && !active);
+    optionState(key).disabled && !active;
   const hintText = (hint: SituationHint): string =>
     ({
       'chankan-houtei': t().hintChankanHoutei,
@@ -77,14 +83,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
       'tenhou-kita': t().hintTenhouKita,
       'tenhou-meld': t().hintTenhouMeld,
     })[hint];
-  const hints = (): string[] =>
-    [
-      ...new Set(
-        Object.values(states())
-          .map(state => (state.disabled ? state.hint : undefined))
-          .filter((hint): hint is SituationHint => hint !== undefined),
-      ),
-    ].map(hint => hintText(hint));
   const patch = (next: SituationPatch): void => {
     props.onPatch(next);
   };
@@ -160,7 +158,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
             <select
               aria-label={t().discarder}
               class="ui-field text-xs"
-              disabled={props.disabled ?? false}
               onChange={event => {
                 const from = discarders().find(
                   seat => seat === event.currentTarget.value,
@@ -191,7 +188,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         </Show>
       </Field>
 
-      <Field label={t().riichi}>
+      <Field hint={specialHint('riichi')} label={t().riichi}>
         <SegmentedControl
           label={t().riichi}
           onChange={mode => {
@@ -220,7 +217,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         <Field label={t().honba}>
           <NumberStepper
             decreaseLabel={t().stepperDecrease}
-            disabled={props.disabled ?? false}
             increaseLabel={t().stepperIncrease}
             label={t().honba}
             max={MAX_HONBA}
@@ -234,7 +230,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         <Field label={t().riichiSticks}>
           <NumberStepper
             decreaseLabel={t().stepperDecrease}
-            disabled={props.disabled ?? false}
             increaseLabel={t().stepperIncrease}
             label={t().riichiSticks}
             max={MAX_RIICHI_STICKS}
@@ -246,10 +241,13 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           />
         </Field>
         <Show when={props.value.rule === 'sanma'}>
-          <Field label={t().kita}>
+          <Field
+            hint={lockedKita() ? t().hintTenhouKita : undefined}
+            label={t().kita}
+          >
             <NumberStepper
               decreaseLabel={t().stepperDecrease}
-              disabled={(props.disabled ?? false) || lockedKita()}
+              disabled={lockedKita()}
               increaseLabel={t().stepperIncrease}
               label={t().kita}
               max={kitaMax()}
@@ -324,12 +322,6 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
               }}
             />
           </div>
-
-          <Show when={hints().length > 0}>
-            <ul class="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-[var(--text-muted)]">
-              <For each={hints()}>{hint => <li>{hint}</li>}</For>
-            </ul>
-          </Show>
         </div>
       </details>
     </section>
@@ -337,24 +329,37 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
 }
 
 function ToggleChip(props: ToggleChipProps): JSX.Element {
+  const hintId = createUniqueId();
   return (
-    <button
-      aria-pressed={props.active}
-      class={cx(
-        'min-h-[var(--touch-target)] rounded-[var(--radius-pill)] border px-3 text-sm font-semibold',
-        props.active
-          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-          : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-muted)]',
-      )}
-      disabled={props.disabled}
-      onClick={() => {
-        props.onToggle();
-      }}
-      title={props.hint}
-      type="button"
-    >
-      {props.label}
-    </button>
+    <>
+      <button
+        aria-describedby={props.hint === undefined ? undefined : hintId}
+        aria-pressed={props.active}
+        class={cx(
+          'min-h-[var(--touch-target)] rounded-[var(--radius-pill)] border px-3 text-sm font-semibold',
+          props.active
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-muted)]',
+        )}
+        disabled={props.disabled}
+        onClick={() => {
+          props.onToggle();
+        }}
+        type="button"
+      >
+        {props.label}
+      </button>
+      <Show when={props.hint}>
+        {hint => (
+          <span
+            class="self-center text-xs text-[var(--text-muted)]"
+            id={hintId}
+          >
+            {hint()}
+          </span>
+        )}
+      </Show>
+    </>
   );
 }
 

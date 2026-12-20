@@ -157,7 +157,9 @@ export interface Messages {
   handInputRegion: string;
   handMeldHintLimit: string;
   handMeldHintSanmaNoChi: string;
+  handMeldHintShape: (meld: string) => string;
   handPair: string;
+  handProblemsToggle: (count: number) => string;
   handRemaining: (count: number) => string;
 
   handSelection: (count: number) => string;
@@ -219,6 +221,11 @@ export interface Messages {
   newShort: string;
   newTotalField: string;
   palette: string;
+  paletteBlockCopyLimit: string;
+  paletteBlockHandLimit: string;
+  paletteBlockRedFive: string;
+  paletteBlockUnavailable: string;
+  paletteRejected: (count: number) => string;
   paymentAll: (amount: string) => string;
   paymentHonba: (honba: number, bonus: number) => string;
   paymentOfField: (name: string) => string;

@@ -86,7 +86,7 @@ describe('createHandInputDraft', () => {
     ]);
   });
 
-  it('discards a draft saved under another rule', () => {
+  it('restores a draft saved under another rule with its own rule', () => {
     const storage = new FakeStorage();
     const sanma = createHandInputDraft('sanma', storage);
     sanma.set(
@@ -95,8 +95,8 @@ describe('createHandInputDraft', () => {
     sanma.flush();
 
     const yonma = createHandInputDraft('yonma', storage);
-    expect(yonma.value().rule).toBe('yonma');
-    expect(yonma.value().closedTiles).toEqual([]);
+    expect(yonma.value().rule).toBe('sanma');
+    expect(yonma.value().closedTiles).toEqual(['3p', '4p']);
   });
 
   it('applies session defaults over the stored situation', () => {

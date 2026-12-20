@@ -9,7 +9,6 @@ import { isCalledMeld } from './melds';
 import { seatRelation, seatsFor } from './seats';
 
 export interface MeldGroupProps {
-  disabled?: boolean;
   index: number;
   meld: MeldInput;
   onChangeFrom: (index: number, from: Direction) => void;
@@ -50,7 +49,6 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
           <select
             aria-label={t().meldCalledFrom}
             class="ui-field max-w-24 text-[11px]"
-            disabled={props.disabled ?? false}
             onChange={event => {
               const from = callerSeats().find(
                 seat => seat === event.currentTarget.value,
@@ -78,7 +76,6 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
       <button
         aria-label={`${label()} ${t().remove}`}
         class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
-        disabled={props.disabled ?? false}
         onClick={() => {
           props.onRemove(props.index);
         }}

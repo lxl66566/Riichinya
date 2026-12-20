@@ -183,6 +183,63 @@ describe('appendTilesTracked', () => {
       { slot: { index: 4, kind: 'closed' }, tile: '9s' },
     ]);
   });
+
+  it('lands a face at its sorted position after the hand re-sorts', () => {
+    const { landings, next } = appendTilesTracked(sampleHand(['1m', '3m']), [
+      '2m',
+    ]);
+
+    expect(next.closedTiles).toEqual(['1m', '2m', '3m']);
+    expect(landings).toEqual([
+      { slot: { index: 1, kind: 'closed' }, tile: '2m' },
+    ]);
+  });
+
+  it('gives each copy of one gesture its own slot', () => {
+    const { landings } = appendTilesTracked(sampleHand(['1m', '3m']), [
+      '1m',
+      '1m',
+    ]);
+
+    expect(landings).toEqual([
+      { slot: { index: 1, kind: 'closed' }, tile: '1m' },
+      { slot: { index: 2, kind: 'closed' }, tile: '1m' },
+    ]);
+  });
+
+  it('follows an earlier face that moves from the winning slot into the hand', () => {
+    const kan = makeMeld(
+      sampleHand(['1m', '1m', '1m', '1m']),
+      'ankan',
+      [0, 1, 2, 3],
+    );
+    const waiting = appendTiles(kan, [
+      '1p',
+      '2p',
+      '3p',
+      '4p',
+      '5p',
+      '6p',
+      '7p',
+      '8p',
+      '9p',
+      '1s',
+    ]);
+    const { landings, next } = appendTilesTracked(waiting, ['9s', '2s']);
+
+    expect(isWinningTileSet(waiting)).toBe(false);
+    expect(next.winningTile).toBe('2s');
+    const first = landings[0];
+    expect(first?.tile).toBe('9s');
+    if (first === undefined || first.slot.kind !== 'closed') {
+      throw new Error('the earlier face should land in the hand');
+    }
+    expect(next.closedTiles[first.slot.index]).toBe('9s');
+    expect(landings[1]).toEqual({
+      slot: { kind: 'winning' },
+      tile: '2s',
+    });
+  });
 });
 
 describe('remove and mark', () => {

@@ -24,7 +24,7 @@ export const MELD_KINDS: readonly MeldKind[] = [
   'ankan',
 ];
 
-export type MeldHint = 'limit' | 'sanma-no-chi';
+export type MeldHint = 'limit' | 'sanma-no-chi' | 'shape';
 
 export interface MeldOptionState {
   disabled: boolean;
@@ -118,8 +118,13 @@ export function meldTiles(melds: readonly MeldInput[]): Tile[] {
 }
 
 export function removeMeld(input: HandState, index: number): HandState {
+  const meld = input.melds[index];
+  if (meld === undefined) {
+    return input;
+  }
   return {
     ...input,
+    closedTiles: sortHandTiles([...input.closedTiles, ...meld.tiles]),
     melds: input.melds.filter((_, position) => position !== index),
   };
 }

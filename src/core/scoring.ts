@@ -23,12 +23,12 @@ import {
   YAKUMAN_HAN,
 } from './rules';
 import {
-  countDora,
   countRedFives,
   formatTiles,
   isRedFive,
   isTile,
   isTileAllowedIn,
+  nextDoraTile,
   normalizeTile,
   sortTiles,
   tileCounts,
@@ -231,9 +231,16 @@ export function validateHandInput(input: HandInput): HandValidation {
 function countHandDora(input: HandInput): DoraCount {
   // A 3z indicator names 4z the dora tile, so extracted 北 count as well.
   const tiles: Tile[] = [...handTilesOf(input), ...kitaNorths(input.kita)];
-  const dora = countDora(input.doraIndicators, tiles, input.rule);
+  const counts = tileCounts(tiles);
+  const sumIndicators = (indicators: readonly Tile[]): number =>
+    indicators.reduce(
+      (total, indicator) =>
+        total + (counts.get(nextDoraTile(indicator, input.rule)) ?? 0),
+      0,
+    );
+  const dora = sumIndicators(input.doraIndicators);
   const isRiichi = input.riichi || input.doubleRiichi;
-  const ura = isRiichi ? countDora(input.uraIndicators, tiles, input.rule) : 0;
+  const ura = isRiichi ? sumIndicators(input.uraIndicators) : 0;
   const aka = countRedFives(tiles, input.rule);
   const kita = input.kita;
   return { aka, dora, kita, total: aka + dora + kita + ura, ura };

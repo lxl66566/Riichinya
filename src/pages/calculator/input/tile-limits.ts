@@ -3,13 +3,60 @@
  * indicator slots that share the same copy budget.
  */
 import type { HandInput, Tile } from '../../../core/types';
-import { type HandState, inputTiles } from './hand-state';
+import {
+  type HandState,
+  handPhysicalTileCount,
+  inputTiles,
+  maxHandTiles,
+} from './hand-state';
 import { akaTiles, countRedOfSuit } from './red-fives';
 import { copyKey, isRedFive, isTileLegal, tileSuit } from './tiles';
 
 export type IndicatorSlot = 'dora' | 'ura';
 
 export const MAX_DORA_INDICATORS = 5;
+
+/** Why a face cannot be added or picked, shared by the palette and mutations. */
+export type TileBlockReason =
+  | 'copy-limit'
+  | 'hand-limit'
+  | 'red-five'
+  | 'rule'
+  | 'slot';
+
+/** Reason a tile cannot enter the hand, checked in the same order as appendTile. */
+export function appendBlockReason(
+  input: HandInput,
+  tile: Tile,
+): TileBlockReason | undefined {
+  const copyReason = tileCopyReason(input, tile);
+  if (copyReason !== undefined) {
+    return copyReason;
+  }
+  return handPhysicalTileCount(input) >= maxHandTiles(input)
+    ? 'hand-limit'
+    : undefined;
+}
+
+/** Writes `tiles` from `index` on, filling the next free slot after a rejected face. */
+export function appendIndicators(
+  input: HandState,
+  slot: IndicatorSlot,
+  index: number,
+  tiles: readonly Tile[],
+): { accepted: number; next: HandState } {
+  let current = input;
+  let accepted = 0;
+  for (const tile of tiles) {
+    const next = setIndicator(current, slot, index + accepted, tile);
+    if (next === current) {
+      continue;
+    }
+    current = next;
+    accepted += 1;
+  }
+  return { accepted, next: current };
+}
 
 /**
  * Whether `tile` can be added once more without breaking the copy limits. Ura
@@ -41,17 +88,27 @@ export function canSetIndicator(
   index: number,
   tile: Tile,
 ): boolean {
+  return indicatorBlockReason(input, slot, index, tile) === undefined;
+}
+
+export function countCopies(tiles: readonly Tile[], tile: Tile): number {
+  const key = copyKey(tile);
+  return tiles.filter(current => copyKey(current) === key).length;
+}
+
+/** Reason a tile cannot fill the indicator slot at `index`. */
+export function indicatorBlockReason(
+  input: HandInput,
+  slot: IndicatorSlot,
+  index: number,
+  tile: Tile,
+): TileBlockReason | undefined {
   const current = indicatorSlotTiles(input, slot);
   if (index > current.length || index >= MAX_DORA_INDICATORS) {
-    return false;
+    return 'slot';
   }
-  if (!isTileLegal(tile, input.rule)) {
-    return false;
-  }
-  const without = indicatorSlotTiles(input, slot).filter(
-    (_, position) => position !== index,
-  );
-  return canAddTile(
+  const without = current.filter((_, position) => position !== index);
+  return tileCopyReason(
     {
       ...input,
       doraIndicators: slot === 'dora' ? without : input.doraIndicators,
@@ -59,11 +116,6 @@ export function canSetIndicator(
     },
     tile,
   );
-}
-
-export function countCopies(tiles: readonly Tile[], tile: Tile): number {
-  const key = copyKey(tile);
-  return tiles.filter(current => copyKey(current) === key).length;
 }
 
 export function indicatorSlotTiles(
@@ -103,4 +155,26 @@ export function setIndicator(
   return slot === 'dora'
     ? { ...input, doraIndicators: next }
     : { ...input, uraIndicators: next };
+}
+
+/** Copy and red-five limits of `tile` against the tiles the input already holds. */
+function tileCopyReason(
+  input: HandInput,
+  tile: Tile,
+): TileBlockReason | undefined {
+  if (!isTileLegal(tile, input.rule)) {
+    return 'rule';
+  }
+  const tiles = inputTiles(input);
+  if (countCopies(tiles, tile) >= 4) {
+    return 'copy-limit';
+  }
+  if (!isRedFive(tile)) {
+    return undefined;
+  }
+  const suit = tileSuit(tile);
+  if (suit === 'z' || !akaTiles(input.rule).includes(tile)) {
+    return 'rule';
+  }
+  return countRedOfSuit(tiles, suit) === 0 ? undefined : 'red-five';
 }

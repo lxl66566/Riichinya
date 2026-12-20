@@ -13,6 +13,8 @@ import type { RuleKind, Tile as TileValue } from '../../../core/types';
 import { suitName, tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
+import { tileBlockText } from './tile-block-text';
+import type { TileBlockReason } from './tile-limits';
 import {
   ALL_TILES,
   HONOR_TILES,
@@ -34,12 +36,18 @@ export interface PalettePick {
 export interface TilePaletteProps {
   /** Renders only the tile rows, e.g. inside a picker dialog. */
   bare?: boolean;
+  /** Reason a face cannot be picked, given the faces already picked in this gesture. */
+  blocked?: (
+    tile: TileValue,
+    pending: readonly TileValue[],
+  ) => TileBlockReason | undefined;
   buffer?: string;
-  disabled?: boolean;
+  /** Transient feedback shown under the rows, e.g. a rejected pick. */
+  notice?: string;
+  /** Receives the reason when a gesture meets a blocked face. */
+  onBlocked?: (reason: TileBlockReason) => void;
   /** Receives the faces of one finished gesture, in the order they were met. */
   onPick: (picks: readonly PalettePick[]) => void;
-  /** Restricts the tiles that can be picked, e.g. dora indicators. */
-  pickable?: (tile: TileValue) => boolean;
   rule: RuleKind;
 }
 
@@ -49,9 +57,9 @@ interface PaletteHit {
 }
 
 interface PaletteTileProps {
-  blocked: boolean;
   label: string;
   pressed: boolean;
+  reason?: TileBlockReason;
   tile: TileValue;
 }
 
@@ -81,18 +89,22 @@ function paletteHit(node: EventTarget | null): PaletteHit | undefined {
 }
 
 function PaletteTile(props: PaletteTileProps): JSX.Element {
+  const t = useMessages();
+  const reasonText = (): string | undefined =>
+    props.reason === undefined ? undefined : tileBlockText(t(), props.reason);
   return (
     <button
-      aria-disabled={props.blocked}
+      aria-disabled={props.reason !== undefined}
       aria-label={props.label}
       class={cx(
         'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+        props.reason !== undefined && 'opacity-45',
         props.pressed &&
           '-translate-y-0.5 outline-2 outline-[var(--accent)] outline-offset-2',
       )}
       data-palette-tile=""
       data-palette-value={props.tile}
-      disabled={props.blocked}
+      title={reasonText()}
       type="button"
     >
       <TileView size="sm" tile={props.tile} />
@@ -114,15 +126,26 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
   let swipe: Swipe | undefined;
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
-  const allows = (tile: TileValue): boolean =>
-    !props.disabled &&
-    isTileLegal(tile, props.rule) &&
-    (props.pickable?.(tile) ?? true);
-  const commit = (picks: readonly PalettePick[]): void => {
-    const accepted = picks.filter(pick => allows(pick.tile));
-    if (accepted.length > 0) {
-      props.onPick(accepted);
+  const blockOf = (
+    tile: TileValue,
+    picked: readonly TileValue[] = [],
+  ): TileBlockReason | undefined => {
+    if (!isTileLegal(tile, props.rule)) {
+      return 'rule';
     }
+    return props.blocked?.(tile, picked);
+  };
+  const commit = (picks: readonly PalettePick[]): void => {
+    if (picks.length > 0) {
+      props.onPick(picks);
+    }
+  };
+  const notifyBlocked = (reason: TileBlockReason | undefined): boolean => {
+    if (reason === undefined) {
+      return false;
+    }
+    props.onBlocked?.(reason);
+    return true;
   };
   const syncPending = (): void => {
     setPending(swipe === undefined ? [] : [...swipe.picks.keys()]);
@@ -150,7 +173,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
       return;
     }
     const hit = paletteHit(event.target);
-    if (hit !== undefined) {
+    if (hit !== undefined && !notifyBlocked(blockOf(hit.tile))) {
       commit([{ origin: hit.element, tile: hit.tile }]);
     }
   };
@@ -167,14 +190,15 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     if (hit === undefined) {
       return;
     }
+    if (notifyBlocked(blockOf(hit.tile))) {
+      return;
+    }
     const container = event.currentTarget;
     if (container instanceof Element) {
       container.setPointerCapture(event.pointerId);
     }
     const picks = new Map<TileValue, HTMLElement>();
-    if (allows(hit.tile)) {
-      picks.set(hit.tile, hit.element);
-    }
+    picks.set(hit.tile, hit.element);
     swipe = {
       aborted: false,
       armed: false,
@@ -224,9 +248,11 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     if (
       hit === undefined ||
       hit.element.parentElement !== active.originRow ||
-      active.picks.has(hit.tile) ||
-      !allows(hit.tile)
+      active.picks.has(hit.tile)
     ) {
+      return;
+    }
+    if (notifyBlocked(blockOf(hit.tile, [...active.picks.keys()]))) {
       return;
     }
     active.picks.set(hit.tile, hit.element);
@@ -272,50 +298,59 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
   });
 
   const rows = (): JSX.Element => (
-    <div
-      // Vertical pans still scroll the page; only sideways drags pick faces.
-      class="flex [touch-action:pan-y] flex-col gap-1"
-      data-calc-palette=""
-      onClick={activate}
-      onLostPointerCapture={lostSwipe}
-      onPointerDown={startSwipe}
-      onPointerMove={extendSwipe}
-    >
-      <For each={SUIT_ROWS}>
-        {suit => (
-          <div class="flex items-center gap-0.5">
-            <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
-              {suitName(suit, locale())}
-            </span>
-            <For each={suitTiles(suit)}>
-              {tile => (
-                <PaletteTile
-                  blocked={!allows(tile)}
-                  label={tileName(tile, locale())}
-                  pressed={pending().includes(tile)}
-                  tile={tile}
-                />
-              )}
-            </For>
-          </div>
-        )}
-      </For>
-
-      <div class="flex items-center gap-0.5">
-        <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
-          字
-        </span>
-        <For each={HONOR_TILES}>
-          {tile => (
-            <PaletteTile
-              blocked={!allows(tile)}
-              label={tileName(tile, locale())}
-              pressed={pending().includes(tile)}
-              tile={tile}
-            />
+    <div class="flex flex-col gap-1">
+      <div
+        // Vertical pans still scroll the page; only sideways drags pick faces.
+        class="flex [touch-action:pan-y] flex-col gap-1"
+        data-calc-palette=""
+        onClick={activate}
+        onLostPointerCapture={lostSwipe}
+        onPointerDown={startSwipe}
+        onPointerMove={extendSwipe}
+      >
+        <For each={SUIT_ROWS}>
+          {suit => (
+            <div class="flex items-center gap-0.5">
+              <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
+                {suitName(suit, locale())}
+              </span>
+              <For each={suitTiles(suit)}>
+                {tile => (
+                  <PaletteTile
+                    label={tileName(tile, locale())}
+                    pressed={pending().includes(tile)}
+                    reason={blockOf(tile)}
+                    tile={tile}
+                  />
+                )}
+              </For>
+            </div>
           )}
         </For>
+
+        <div class="flex items-center gap-0.5">
+          <span class="w-3 shrink-0 text-center text-xs text-[var(--text-muted)]">
+            字
+          </span>
+          <For each={HONOR_TILES}>
+            {tile => (
+              <PaletteTile
+                label={tileName(tile, locale())}
+                pressed={pending().includes(tile)}
+                reason={blockOf(tile)}
+                tile={tile}
+              />
+            )}
+          </For>
+        </div>
       </div>
+      <Show when={props.notice}>
+        {notice => (
+          <p class="m-0 text-xs text-[var(--danger)]" role="status">
+            {notice()}
+          </p>
+        )}
+      </Show>
     </div>
   );
 

@@ -4,6 +4,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createUniqueId,
   onCleanup,
   onMount,
   type JSX,
@@ -20,7 +21,6 @@ import HandSelectionBar from './HandSelectionBar';
 import { MeldGroup } from './MeldEditor';
 
 export interface HandAreaProps {
-  disabled?: boolean;
   onChangeMeldFrom: (index: number, from: Direction) => void;
   onClearWinning: () => void;
   onMakeMeld: (kind: MeldKind, indexes: readonly number[]) => void;
@@ -28,18 +28,19 @@ export interface HandAreaProps {
   onRemoveMeld: (index: number) => void;
   onRemoveSelection: (indexes: readonly number[]) => void;
   onToggleRed: (indexes: readonly number[]) => void;
+  onTray?: (tray: HTMLDivElement | undefined) => void;
   status?: HandStatus;
   value: HandInput;
 }
 
-/** Draft problems, joined; the result rail lists each one in full. */
+/** Draft problems joined for the row; the disclosure lists every one. */
 export interface HandStatus {
   error: boolean;
   message: string;
+  problems: readonly string[];
 }
 
 interface SelectableTileProps {
-  disabled?: boolean;
   index: number;
   locale: 'ja' | 'zh';
   onTap: (index: number) => void;
@@ -72,15 +73,18 @@ const DRAG_SLOP_PX = 8;
  * and a drag starts only after the pointer crosses the slop into another tile.
  * The tray itself caps nothing; the result rail reports a hand that does not
  * add up. The status line under the tray keeps a single row: draft problems
- * replace the drag hint there, so appending tiles never moves the palette.
+ * replace the drag hint there and a disclosure anchored to the row lists every
+ * problem, so appending tiles never moves the palette.
  */
 function HandArea(props: HandAreaProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
   const [selection, setSelection] = createSignal<readonly number[]>([]);
   const [pressedIndex, setPressedIndex] = createSignal<number>();
+  const [statusOpen, setStatusOpen] = createSignal(false);
+  const statusListId = createUniqueId();
   let gesture: TrayGesture | undefined;
-  let trayWrap: HTMLDivElement | undefined;
+  let statusRow: HTMLDivElement | undefined;
 
   // Keyboard shortcuts mutate the tray without going through the pick
   // handlers; stale indexes would point at wrong tiles, so the pick resets
@@ -93,6 +97,14 @@ function HandArea(props: HandAreaProps): JSX.Element {
       setSelection([]);
     }
     return tiles;
+  });
+  const statusProblems = (): readonly string[] => props.status?.problems ?? [];
+  createEffect((previous: number | undefined) => {
+    const count = statusProblems().length;
+    if (previous !== undefined && previous !== count) {
+      setStatusOpen(false);
+    }
+    return count;
   });
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
@@ -114,7 +126,7 @@ function HandArea(props: HandAreaProps): JSX.Element {
     }
   };
   const startGesture = (event: PointerEvent): void => {
-    if (event.button !== 0 || props.disabled === true) {
+    if (event.button !== 0) {
       return;
     }
     // A release outside the window can drop the pointerup; a fresh press
@@ -175,15 +187,21 @@ function HandArea(props: HandAreaProps): JSX.Element {
       return;
     }
     const target = tileIndexAt(event);
-    if (target === undefined) {
-      return;
-    }
     if (!active.dragging) {
       if (target === active.anchor) {
         return;
       }
+      // Leaving the tray without reaching another tile is no longer a tap.
       active.dragging = true;
       setPressedIndex(undefined);
+      if (target === undefined) {
+        return;
+      }
+      setSelection(range(active.anchor, target));
+      return;
+    }
+    if (target === undefined) {
+      return;
     }
     setSelection(range(active.anchor, target));
   };
@@ -220,124 +238,167 @@ function HandArea(props: HandAreaProps): JSX.Element {
   const lostGesture = (event: PointerEvent): void => {
     cancelGesture(event);
   };
+  const closeStatusOnOutside = (event: PointerEvent): void => {
+    const target = event.target;
+    if (
+      !statusOpen() ||
+      !(target instanceof Node) ||
+      (statusRow?.contains(target) ?? false)
+    ) {
+      return;
+    }
+    setStatusOpen(false);
+  };
+  const closeStatusOnEscape = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      setStatusOpen(false);
+    }
+  };
 
   onMount(() => {
     window.addEventListener('blur', dropGesture);
+    window.addEventListener('keydown', closeStatusOnEscape);
     window.addEventListener('pointercancel', cancelGesture);
     window.addEventListener('pointermove', moveGesture);
     window.addEventListener('pointerup', finishGesture);
+    document.addEventListener('pointerdown', closeStatusOnOutside);
   });
   onCleanup(() => {
     window.removeEventListener('blur', dropGesture);
+    window.removeEventListener('keydown', closeStatusOnEscape);
     window.removeEventListener('pointercancel', cancelGesture);
     window.removeEventListener('pointermove', moveGesture);
     window.removeEventListener('pointerup', finishGesture);
+    document.removeEventListener('pointerdown', closeStatusOnOutside);
   });
 
   return (
     <div class="flex flex-col gap-2">
       <div
-        class="relative"
+        aria-label={t().hand}
+        class="calc-tray [touch-action:pan-y]"
+        data-calc-tray=""
+        onLostPointerCapture={lostGesture}
+        onPointerDown={startGesture}
         ref={node => {
-          trayWrap = node;
+          props.onTray?.(node);
         }}
+        role="group"
       >
-        <div
-          aria-label={t().hand}
-          class="calc-tray [touch-action:pan-y]"
-          data-calc-tray=""
-          onLostPointerCapture={lostGesture}
-          onPointerDown={startGesture}
-          role="group"
+        <For each={props.value.closedTiles}>
+          {(tile, index) => (
+            <SelectableTile
+              index={index()}
+              locale={locale()}
+              onTap={toggleTile}
+              pressed={pressedIndex() === index()}
+              selected={selection().includes(index())}
+              tile={tile}
+            />
+          )}
+        </For>
+        <Show
+          when={
+            props.value.closedTiles.length === 0 &&
+            props.value.melds.length === 0 &&
+            !winningSet()
+          }
         >
-          <For each={props.value.closedTiles}>
-            {(tile, index) => (
-              <SelectableTile
-                disabled={props.disabled}
-                index={index()}
-                locale={locale()}
-                onTap={toggleTile}
-                pressed={pressedIndex() === index()}
-                selected={selection().includes(index())}
-                tile={tile}
-              />
-            )}
-          </For>
-          <Show
-            when={
-              props.value.closedTiles.length === 0 &&
-              props.value.melds.length === 0 &&
-              !winningSet()
-            }
+          <span class="self-center text-xs text-[var(--text-muted)]">
+            {t().handTrayEmpty}
+          </span>
+        </Show>
+        <Show when={winningSet()}>
+          <span
+            aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
+            class="inline-flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] p-0.5 outline-2 outline-offset-1 outline-[var(--accent)]"
+            role="group"
           >
-            <span class="self-center text-xs text-[var(--text-muted)]">
-              {t().handTrayEmpty}
-            </span>
-          </Show>
-          <Show when={winningSet()}>
-            <span
-              aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
-              class="inline-flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] p-0.5 outline-2 outline-offset-1 outline-[var(--accent)]"
-              role="group"
+            <TileView
+              class="calc-tile--winning"
+              size="sm"
+              tile={props.value.winningTile}
+            />
+            <button
+              aria-label={t().handClearWinning}
+              class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
+              onClick={() => {
+                props.onClearWinning();
+              }}
+              type="button"
             >
-              <TileView
-                class="calc-tile--winning"
-                size="sm"
-                tile={props.value.winningTile}
-              />
-              <button
-                aria-label={t().handClearWinning}
-                class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
-                disabled={props.disabled}
-                onClick={() => {
-                  props.onClearWinning();
-                }}
-                type="button"
-              >
-                ×
-              </button>
-            </span>
-          </Show>
-          <For each={props.value.melds}>
-            {(meld, index) => (
-              <MeldGroup
-                disabled={props.disabled}
-                index={index()}
-                meld={meld}
-                onChangeFrom={props.onChangeMeldFrom}
-                onRemove={props.onRemoveMeld}
-                value={props.value}
-              />
-            )}
-          </For>
-        </div>
-
-        <HandSelectionBar
-          anchor={() => trayWrap}
-          disabled={props.disabled}
-          onClearSelection={() => {
-            setSelection([]);
-          }}
-          onMakeMeld={props.onMakeMeld}
-          onMarkWinning={props.onMarkWinning}
-          onRemoveSelection={props.onRemoveSelection}
-          onToggleRed={props.onToggleRed}
-          selection={selection()}
-          value={props.value}
-        />
+              ×
+            </button>
+          </span>
+        </Show>
+        <For each={props.value.melds}>
+          {(meld, index) => (
+            <MeldGroup
+              index={index()}
+              meld={meld}
+              onChangeFrom={props.onChangeMeldFrom}
+              onRemove={props.onRemoveMeld}
+              value={props.value}
+            />
+          )}
+        </For>
       </div>
 
-      <p
-        class={cx(
-          'min-h-[18px] truncate text-xs',
-          props.status?.error === true
-            ? 'text-[var(--danger)]'
-            : 'text-[var(--text-muted)]',
-        )}
-        title={props.status?.message}
+      <HandSelectionBar
+        onClearSelection={() => {
+          setSelection([]);
+        }}
+        onMakeMeld={props.onMakeMeld}
+        onMarkWinning={props.onMarkWinning}
+        onRemoveSelection={props.onRemoveSelection}
+        onToggleRed={props.onToggleRed}
+        selection={selection()}
+        value={props.value}
+      />
+
+      <div
+        class="relative flex items-center gap-2"
+        ref={node => {
+          statusRow = node;
+        }}
       >
-        {statusText()}
-      </p>
+        <p
+          class={cx(
+            'min-h-[18px] min-w-0 flex-1 truncate text-xs',
+            props.status?.error === true
+              ? 'text-[var(--danger)]'
+              : 'text-[var(--text-muted)]',
+          )}
+          title={props.status?.message}
+        >
+          {statusText()}
+        </p>
+        <Show when={statusProblems().length > 0}>
+          <>
+            <button
+              aria-controls={statusListId}
+              aria-expanded={statusOpen()}
+              class="shrink-0 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] px-2 py-0.5 text-xs leading-none text-[var(--text-muted)]"
+              onClick={() => {
+                setStatusOpen(open => !open);
+              }}
+              type="button"
+            >
+              {t().handProblemsToggle(statusProblems().length)}
+            </button>
+            <Show when={statusOpen()}>
+              <ul
+                class="absolute top-full right-0 left-0 z-20 m-0 flex max-h-64 list-none flex-col gap-1 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-2 text-xs shadow-[var(--shadow-md)]"
+                id={statusListId}
+              >
+                <For each={statusProblems()}>
+                  {problem => <li>{problem}</li>}
+                </For>
+              </ul>
+            </Show>
+          </>
+        </Show>
+      </div>
     </div>
   );
 }
@@ -366,7 +427,6 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
           'outline-2 outline-[var(--accent)] outline-offset-2 -translate-y-0.5',
       )}
       data-tray-index={props.index}
-      disabled={props.disabled}
       onClick={event => {
         if (event.detail > 0) {
           return;
