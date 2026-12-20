@@ -195,6 +195,17 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     }
     return { after: undefined, before: sessionPot(session) };
   });
+  /** Preview line; a memo keeps it current while the dialog stays open. */
+  const potText = createMemo(() => {
+    const view = pot();
+    if (view === undefined) {
+      return undefined;
+    }
+    const { after, before } = view;
+    return after === undefined || after === before
+      ? t().applyPot(formatPoints(before))
+      : t().applyPotAfter(formatPoints(before), formatPoints(after));
+  });
   const canSubmit = (): boolean =>
     selected() !== undefined && blockReason() === undefined;
 
@@ -435,21 +446,8 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             </div>
           </Show>
 
-          <Show when={pot()}>
-            {value => {
-              const view = value();
-              const after = view.after;
-              return (
-                <p class="text-xs text-[var(--text-muted)]">
-                  {after === undefined || after === view.before
-                    ? t().applyPot(formatPoints(view.before))
-                    : t().applyPotAfter(
-                        formatPoints(view.before),
-                        formatPoints(after),
-                      )}
-                </p>
-              );
-            }}
+          <Show when={potText()}>
+            {text => <p class="text-xs text-[var(--text-muted)]">{text()}</p>}
           </Show>
 
           <Show when={addedDeclarers().length > 0}>

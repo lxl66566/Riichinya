@@ -114,12 +114,13 @@ function HandArea(props: HandAreaProps): JSX.Element {
     }
   };
   const startGesture = (event: PointerEvent): void => {
-    if (
-      event.button !== 0 ||
-      props.disabled === true ||
-      gesture !== undefined
-    ) {
+    if (event.button !== 0 || props.disabled === true) {
       return;
+    }
+    // A release outside the window can drop the pointerup; a fresh press
+    // abandons the stale gesture instead of being ignored.
+    if (gesture !== undefined) {
+      dropGesture();
     }
     const target = event.target;
     if (!(target instanceof Element)) {
@@ -129,6 +130,10 @@ function HandArea(props: HandAreaProps): JSX.Element {
     const index = tile?.dataset.trayIndex;
     if (index === undefined) {
       return;
+    }
+    const container = event.currentTarget;
+    if (container instanceof Element) {
+      container.setPointerCapture(event.pointerId);
     }
     gesture = {
       aborted: false,
@@ -153,6 +158,10 @@ function HandArea(props: HandAreaProps): JSX.Element {
       active.aborted ||
       event.pointerId !== active.pointerId
     ) {
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      cancelGesture(event);
       return;
     }
     const dx = event.clientX - active.startX;
@@ -207,6 +216,10 @@ function HandArea(props: HandAreaProps): JSX.Element {
     gesture = undefined;
     abortGesture(active);
   };
+  /** Capture loss without a pointerup (e.g. a cancelled pointer) aborts. */
+  const lostGesture = (event: PointerEvent): void => {
+    cancelGesture(event);
+  };
 
   onMount(() => {
     window.addEventListener('blur', dropGesture);
@@ -232,6 +245,8 @@ function HandArea(props: HandAreaProps): JSX.Element {
         <div
           aria-label={t().hand}
           class="calc-tray [touch-action:pan-y]"
+          data-calc-tray=""
+          onLostPointerCapture={lostGesture}
           onPointerDown={startGesture}
           role="group"
         >

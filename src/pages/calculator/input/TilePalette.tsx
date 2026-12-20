@@ -155,12 +155,21 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     }
   };
   const startSwipe = (event: PointerEvent): void => {
-    if (event.button !== 0 || swipe !== undefined) {
+    if (event.button !== 0) {
       return;
+    }
+    // A release outside the window can drop the pointerup; a fresh press
+    // abandons the stale run instead of being ignored.
+    if (swipe !== undefined) {
+      clearSwipe();
     }
     const hit = paletteHit(event.target);
     if (hit === undefined) {
       return;
+    }
+    const container = event.currentTarget;
+    if (container instanceof Element) {
+      container.setPointerCapture(event.pointerId);
     }
     const picks = new Map<TileValue, HTMLElement>();
     if (allows(hit.tile)) {
@@ -188,6 +197,10 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
       active.aborted ||
       event.pointerId !== active.pointerId
     ) {
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      cancelSwipe(event);
       return;
     }
     const dx = event.clientX - active.startX;
@@ -239,6 +252,10 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     }
     clearSwipe();
   };
+  /** Capture loss without a pointerup (e.g. a cancelled pointer) drops the run. */
+  const lostSwipe = (event: PointerEvent): void => {
+    cancelSwipe(event);
+  };
   /** Tiles the current rule never uses are hidden rather than disabled. */
   const suitTiles = (suit: Suit): readonly TileValue[] =>
     SUIT_TILES[suit].filter(tile => isTileLegal(tile, props.rule));
@@ -258,7 +275,9 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     <div
       // Vertical pans still scroll the page; only sideways drags pick faces.
       class="flex [touch-action:pan-y] flex-col gap-1"
+      data-calc-palette=""
       onClick={activate}
+      onLostPointerCapture={lostSwipe}
       onPointerDown={startSwipe}
       onPointerMove={extendSwipe}
     >
