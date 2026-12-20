@@ -95,6 +95,49 @@ test('selecting text inside a dialog keeps it open', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('quick hand focuses the score field and submits on Enter', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '回车牌局', playerNames: PLAYERS });
+
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  const han = hand.getByLabel('番数');
+  await expect(han).toBeFocused();
+  await han.fill('2');
+  await hand.getByLabel('符数').fill('40');
+  await page.keyboard.press('Enter');
+
+  await expect(hand).toBeHidden();
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem')).toHaveCount(1);
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 40符2翻');
+  expectNoPageErrors(errors);
+});
+
+test('create dialog submits on Enter', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: /^新建(对局)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+  await dialog.getByLabel('对局名称').fill('回车创建');
+  await runInOrder(
+    PLAYERS.map(
+      (playerName, index) => () =>
+        dialog.getByLabel(`玩家 ${String(index + 1)}`).fill(playerName),
+    ),
+  );
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '回车创建' }),
+  ).toBeVisible();
+  expectNoPageErrors(errors);
+});
+
 test('records a 四麻 hand, corrects a total and persists it', async ({
   page,
 }) => {

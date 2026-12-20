@@ -5,6 +5,11 @@ export interface DialogProps {
   actions?: JSX.Element;
   children?: JSX.Element;
   onClose: () => void;
+  /**
+   * Enables Enter submission from any field. The body and actions render
+   * inside a form; the primary action opts in with `type="submit"`.
+   */
+  onSubmit?: () => void;
   open: boolean;
   title: string;
 }
@@ -103,10 +108,19 @@ function Dialog(props: DialogProps): JSX.Element {
       <h2 class="ui-dialog-title" id={titleId}>
         {props.title}
       </h2>
-      {props.children}
-      {props.actions ? (
-        <footer class="ui-dialog-actions">{props.actions}</footer>
-      ) : undefined}
+      <form
+        class="m-0"
+        noValidate
+        onSubmit={event => {
+          event.preventDefault();
+          props.onSubmit?.();
+        }}
+      >
+        {props.children}
+        {props.actions ? (
+          <footer class="ui-dialog-actions">{props.actions}</footer>
+        ) : undefined}
+      </form>
     </dialog>
   );
 }

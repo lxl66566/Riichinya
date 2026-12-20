@@ -4,6 +4,8 @@ import Hint from '../../components/ui/Hint';
 import { normalizeIntegerText } from './deltas';
 
 export interface PointsFieldProps {
+  /** Focuses the input when its dialog opens. */
+  autofocus?: boolean;
   /** Explanation revealed by the `?` marker next to the label. */
   hint?: string;
   label: string;
@@ -38,6 +40,7 @@ export function PointsField(props: PointsFieldProps): JSX.Element {
       </span>
       <input
         autocomplete="off"
+        autofocus={props.autofocus}
         class="ui-field tabular-nums"
         id={id}
         inputmode="text"

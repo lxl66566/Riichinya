@@ -226,10 +226,11 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
           <Button onClick={props.onClose} variant="ghost">
             {t().cancel}
           </Button>
-          <Button onClick={submit}>{t().save}</Button>
+          <Button type="submit">{t().save}</Button>
         </>
       }
       onClose={props.onClose}
+      onSubmit={submit}
       open
       title={t().tableSettingsTitle}
     >

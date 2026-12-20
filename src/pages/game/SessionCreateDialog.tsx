@@ -152,10 +152,11 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
           <Button onClick={props.onClose} variant="ghost">
             {t().cancel}
           </Button>
-          <Button onClick={submit}>{t().create}</Button>
+          <Button type="submit">{t().create}</Button>
         </>
       }
       onClose={props.onClose}
+      onSubmit={submit}
       open
       title={t().newSession}
     >

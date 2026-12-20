@@ -457,12 +457,13 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           <Button onClick={props.onClose} variant="ghost">
             {t().cancel}
           </Button>
-          <Button disabled={previewData() === undefined} onClick={submit}>
+          <Button disabled={previewData() === undefined} type="submit">
             {editing ? t().save : t().recordHandButton}
           </Button>
         </>
       }
       onClose={props.onClose}
+      onSubmit={submit}
       open
       title={editing ? t().editEntryTitle : t().quickHandTitle}
     >
@@ -580,6 +581,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
           >
             <div class="game-field-row">
               <PointsField
+                autofocus
                 label={t().hanField}
                 onChange={setHanText}
                 value={hanText()}
