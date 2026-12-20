@@ -11,6 +11,7 @@ import * as v from 'valibot';
 
 import {
   saveStored,
+  STORAGE_VERSION,
   storageKeys,
   type StorageLike,
 } from '../../store/persistence';
@@ -45,7 +46,13 @@ export function inspectDroppedSessions(
   if (raw === undefined) {
     return undefined;
   }
-  const parsed = v.safeParse(sessionsSchema, unwrapPayload(raw));
+  const payload = unwrapPayload(raw);
+  // A raw copy from a newer build would lose fields the old schema drops, so
+  // only its verbatim download stays available.
+  if (payload.version !== undefined && payload.version > STORAGE_VERSION) {
+    return { raw, readable: false, sessions: [] };
+  }
+  const parsed = v.safeParse(sessionsSchema, payload.data);
   return {
     raw,
     readable: parsed.success,
@@ -74,6 +81,27 @@ export function planDroppedRestore(
     }
   }
   return { accepted, rejected };
+}
+
+/** Merges recoverable sessions into the store; restores memory on a failed flush. */
+export function restoreDroppedSessions(
+  store: {
+    flush(): boolean;
+    replaceSessions(sessions: readonly Session[]): void;
+    value(): readonly Session[];
+  },
+  plan: DroppedRestorePlan,
+): boolean {
+  if (plan.accepted.length === 0) {
+    return true;
+  }
+  const previous = [...store.value()];
+  store.replaceSessions([...previous, ...plan.accepted]);
+  if (store.flush()) {
+    return true;
+  }
+  store.replaceSessions(previous);
+  return false;
 }
 
 /** Rewrites the slot to `sessions`, or clears it when nothing is left. */
@@ -136,13 +164,25 @@ function readRaw(storage?: StorageLike): string | undefined {
  * Payload behind the storage envelope. A raw copy keeps the envelope of the
  * sessions key, while older slots hold the payload itself.
  */
-function unwrapPayload(raw: string): unknown {
+function unwrapPayload(raw: string): { data: unknown; version?: number } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return undefined;
+    return { data: undefined };
   }
-  const envelope = v.safeParse(v.object({ data: v.unknown() }), parsed);
-  return envelope.success ? envelope.output.data : parsed;
+  const envelope = v.safeParse(
+    v.object({ data: v.unknown(), version: v.optional(v.number()) }),
+    parsed,
+  );
+  if (!envelope.success) {
+    return { data: parsed };
+  }
+  const { version } = envelope.output;
+  return {
+    data: envelope.output.data,
+    ...(version !== undefined && Number.isInteger(version) && version >= 0
+      ? { version }
+      : {}),
+  };
 }

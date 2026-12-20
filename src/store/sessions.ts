@@ -36,6 +36,12 @@ export { RIICHI_STICK_VALUE };
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
+/** Structured record of a score correction; keeps the player resolvable after renames. */
+export interface AdjustEntryDetail {
+  playerId?: string;
+  source: 'adjust';
+}
+
 export interface CalculatorHandDetail extends HandRoleFields {
   fu: number;
   han: number;
@@ -51,6 +57,11 @@ export interface CalculatorHandDetail extends HandRoleFields {
   /** Yaku ids in scored order; labels render their Japanese names. */
   yaku: YakuName[];
 }
+
+export type EntryDetail =
+  | AdjustEntryDetail
+  | HandEntryDetail
+  | RiichiEntryDetail;
 
 export type EntryKind = 'adjust' | 'draw' | 'hand' | 'riichi';
 
@@ -75,6 +86,12 @@ export interface QuickHandDetail extends HandRoleFields {
   winMethod: WinMethod;
   /** True when the winner is the dealer; splits the tsumo label. */
   winnerIsDealer: boolean;
+}
+
+/** Structured record of a riichi declaration; keeps the declarer resolvable after renames. */
+export interface RiichiEntryDetail {
+  declarerPlayerId?: string;
+  source: 'riichi';
 }
 
 export interface RulePreset {
@@ -109,8 +126,8 @@ export interface SessionEntry {
    * with `potDelta`; an adjustment corrects the table and may be unbalanced.
    */
   deltas: Record<string, number>;
-  /** Structured hand record; the log renders it in the UI locale when set. */
-  detail?: HandEntryDetail;
+  /** Structured record; the log renders it in the UI locale when set. */
+  detail?: EntryDetail;
   id: string;
   kind: EntryKind;
   label: string;
@@ -205,7 +222,12 @@ const roleFields = {
   winnerPlayerId: v.optional(v.string()),
 };
 
-const handDetailSchema = v.variant('source', [
+const entryDetailSchema = v.variant('source', [
+  v.object({
+    declarerPlayerId: v.optional(v.string()),
+    source: v.literal('riichi'),
+  }),
+  v.object({ playerId: v.optional(v.string()), source: v.literal('adjust') }),
   v.object({
     ...roleFields,
     fu: integerSchema,
@@ -243,7 +265,7 @@ const handDetailSchema = v.variant('source', [
 const entrySchema = v.object({
   createdAt: integerSchema,
   deltas: v.record(v.string(), integerSchema),
-  detail: v.optional(handDetailSchema),
+  detail: v.optional(entryDetailSchema),
   id: v.string(),
   kind: v.picklist(['adjust', 'draw', 'hand', 'riichi']),
   label: v.string(),
@@ -319,17 +341,21 @@ export interface SeatedPlayer {
 
 /** Rejection reason of a store edit; the codes are stable, the message is for logs. */
 export type SessionFailure =
+  | { amount: number; code: 'potLeftover'; entryId: string; pot: number }
   | { amount: number; code: 'potUnderflow'; entryId: string; pot: number }
   | { code: 'dealerNotFound'; playerId: string }
+  | { code: 'drawPotNonZero'; entryId: string; potDelta: number }
   | { code: 'duplicateEntryId'; entryId: string }
   | { code: 'duplicateSessionId'; sessionId: string }
   | { code: 'entryNotFound'; entryId: string }
   | { code: 'honbaInvalid'; count: number }
   | { code: 'invalidSession'; issues: string[] }
   | { code: 'nonZeroSum'; entryId: string; sum: number }
-  | { code: 'playerCount'; count: number }
+  | { code: 'playerCount'; count: number; expected?: number }
+  | { code: 'playerNameDuplicate'; name: string }
   | { code: 'playerNotFound'; playerId: string }
   | { code: 'playerOrderInvalid' }
+  | { code: 'riichiEntryInvalid'; entryId: string }
   | { code: 'roundNumberInvalid'; count: number }
   | { code: 'roundWindInvalid' }
   | { code: 'ruleSeats'; count: number; expected: number }
@@ -410,7 +436,11 @@ export function addEntries(
   additions: readonly SessionEntry[],
 ): Session {
   const entries = [...session.entries, ...additions];
-  assertValidEntries(session, entries);
+  assertValidEntries(
+    session,
+    entries,
+    new Set(additions.map(entry => entry.id)),
+  );
   return { ...session, entries: sortEntries(entries) };
 }
 
@@ -441,8 +471,9 @@ export function computeStandings(
 /** Builds a session with the rule preset applied and no entries yet. */
 export function createSession(input: CreateSessionInput): Session {
   const count = input.playerNames.length;
-  if (count < MIN_PLAYERS || count > MAX_PLAYERS) {
-    throw new SessionError([{ code: 'playerCount', count }]);
+  const expected = RULE_PLAYER_COUNT[input.rule];
+  if (count !== expected) {
+    throw new SessionError([{ code: 'playerCount', count, expected }]);
   }
   const preset = RULE_PRESETS[input.rule];
   const players = input.playerNames.map(name => ({ id: newId(), name }));
@@ -464,7 +495,10 @@ export function createSession(input: CreateSessionInput): Session {
   };
 }
 
-export function createSessionsStore(storage?: StorageLike): SessionsStore {
+export function createSessionsStore(
+  storage?: StorageLike,
+  events?: EventTarget,
+): SessionsStore {
   const persisted = createPersistentSignal(
     SESSIONS_STORAGE_NAME,
     sessionsSchema,
@@ -472,6 +506,8 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     // Sessions have shipped at version 1 only; the hook exists so the next
     // bump upgrades stored tables instead of quarantining them.
     {
+      events,
+      merge: mergeSessions,
       migrate: migrateSessions,
       storage,
     },
@@ -488,8 +524,12 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
       if (!current) {
         throw new SessionError([{ code: 'sessionNotFound', sessionId }]);
       }
+      const next = updater(current);
+      // Every mutation passes the schema check here, so no edit path can put a
+      // value into the persisted signal that the next flush would refuse.
+      assertSessionsSchema([next]);
       const sessions = [...previous];
-      sessions[index] = updater(current);
+      sessions[index] = next;
       return sessions;
     });
   };
@@ -505,6 +545,12 @@ export function createSessionsStore(storage?: StorageLike): SessionsStore {
     addSession: session => {
       assertSessionsSchema([session]);
       const normalized = { ...session, entries: sortEntries(session.entries) };
+      const expected = RULE_PLAYER_COUNT[normalized.rule];
+      if (normalized.players.length !== expected) {
+        throw new SessionError([
+          { code: 'playerCount', count: normalized.players.length, expected },
+        ]);
+      }
       const issues = sessionIssues(normalized);
       if (issues.length > 0) {
         throw new SessionError([{ code: 'invalidSession', issues }]);
@@ -587,6 +633,85 @@ export function entryFailures(
 }
 
 /**
+ * Strict kind-specific pot invariants of a new or edited entry, judged against
+ * the pot replayed before it. Underflow stays with the generic replay check.
+ */
+export function entryWriteFailures(
+  entry: Pick<SessionEntry, 'deltas' | 'id' | 'kind' | 'potDelta'>,
+  potBeforeValue: number,
+): SessionFailure[] {
+  switch (entry.kind) {
+    case 'adjust':
+      return [];
+    case 'draw':
+      return entry.potDelta === 0
+        ? []
+        : [
+            {
+              code: 'drawPotNonZero',
+              entryId: entry.id,
+              potDelta: entry.potDelta,
+            },
+          ];
+    case 'hand': {
+      const leftover = potBeforeValue + entry.potDelta;
+      return leftover > 0
+        ? [
+            {
+              amount: leftover,
+              code: 'potLeftover',
+              entryId: entry.id,
+              pot: potBeforeValue,
+            },
+          ]
+        : [];
+    }
+    case 'riichi': {
+      const payers = Object.entries(entry.deltas).filter(
+        ([, delta]) => delta !== 0,
+      );
+      const valid =
+        entry.potDelta > 0 &&
+        entry.potDelta % RIICHI_STICK_VALUE === 0 &&
+        payers.length === 1 &&
+        payers[0]?.[1] === -entry.potDelta;
+      return valid ? [] : [{ code: 'riichiEntryInvalid', entryId: entry.id }];
+    }
+  }
+}
+
+/**
+ * Combines two tabs' session lists without dropping either side's edits.
+ * Sessions are matched by id and entries by id; on a conflicting entry or
+ * session field the local copy wins, since it is about to be flushed.
+ */
+export function mergeSessions(
+  local: readonly Session[],
+  remote: readonly Session[],
+): Session[] {
+  const remoteById = new Map(
+    remote.map(session => [session.id, session] as const),
+  );
+  const merged: Session[] = [];
+  const seen = new Set<string>();
+  for (const localSession of local) {
+    seen.add(localSession.id);
+    const remoteSession = remoteById.get(localSession.id);
+    merged.push(
+      remoteSession === undefined
+        ? localSession
+        : mergeSessionEntries(localSession, remoteSession),
+    );
+  }
+  for (const remoteSession of remote) {
+    if (!seen.has(remoteSession.id)) {
+      merged.push(remoteSession);
+    }
+  }
+  return merged;
+}
+
+/**
  * Random id for sessions, players and entries. `crypto.randomUUID` needs a
  * secure context, so plain-HTTP hosting falls back to `getRandomValues` hex.
  */
@@ -626,6 +751,19 @@ export function playerTotals(session: Session): Record<string, number> {
   return totals;
 }
 
+/**
+ * Pot after replaying the entries before `entry`; a new entry (undefined) sees
+ * the whole current pot. Previews use this to match the store replay exactly.
+ */
+export function potBeforeEntry(
+  session: Session,
+  entry: SessionEntry | undefined,
+): number {
+  return entry === undefined
+    ? sessionPot(session)
+    : potBefore(session.entries, entry);
+}
+
 /** Totals in rank order; equal totals keep seat order. */
 export function rankPlayers(session: Session): RankedTotal[] {
   const totals = playerTotals(session);
@@ -646,6 +784,14 @@ export function renamePlayer(
 ): Session {
   if (!session.players.some(player => player.id === playerId)) {
     throw new SessionError([{ code: 'playerNotFound', playerId }]);
+  }
+  const trimmed = name.trim();
+  if (
+    session.players.some(
+      player => player.id !== playerId && player.name.trim() === trimmed,
+    )
+  ) {
+    throw new SessionError([{ code: 'playerNameDuplicate', name: trimmed }]);
   }
   return {
     ...session,
@@ -769,7 +915,7 @@ export function updateEntry(
   const next = { ...current, ...patch };
   const entries = [...session.entries];
   entries[index] = next;
-  assertValidEntries(session, entries);
+  assertValidEntries(session, entries, new Set([entryId]));
   return { ...session, entries: sortEntries(entries) };
 }
 
@@ -838,6 +984,11 @@ export function updateSessionTable(
         ]);
       }
     } else {
+      if (players.length < expected) {
+        throw new SessionError([
+          { code: 'ruleSeats', count: players.length, expected },
+        ]);
+      }
       players = players.slice(0, expected);
     }
   }
@@ -882,7 +1033,7 @@ export function updateSessionTable(
 /**
  * Schema check at the store boundary. `sessionIssues` guards semantics; a
  * value the schema refuses would otherwise enter the signal and fail every
- * debounced flush, so `addSession` and `replaceSessions` reject it first.
+ * debounced flush, so every write path rejects it first.
  */
 function assertSessionsSchema(sessions: readonly Session[]): void {
   const parsed = v.safeParse(sessionsSchema, sessions);
@@ -897,6 +1048,7 @@ function assertSessionsSchema(sessions: readonly Session[]): void {
 function assertValidEntries(
   session: Session,
   entries: readonly SessionEntry[],
+  strictIds: ReadonlySet<string> = new Set(),
 ): void {
   const failures: SessionFailure[] = [];
   const ids = new Set<string>();
@@ -911,6 +1063,13 @@ function assertValidEntries(
   failures.push(
     ...entries.flatMap(entry => entryFailuresAgainst(session, entry, entries)),
   );
+  // Only written entries face the strict kind invariants; stored entries keep
+  // loading even when an older build allowed a different shape.
+  for (const entry of entries) {
+    if (strictIds.has(entry.id)) {
+      failures.push(...entryWriteFailures(entry, potBefore(entries, entry)));
+    }
+  }
   if (failures.length > 0) {
     throw new SessionError(failures);
   }
@@ -1037,6 +1196,8 @@ function failureMessage(failure: SessionFailure): string {
   switch (failure.code) {
     case 'dealerNotFound':
       return `dealer not found: ${failure.playerId}`;
+    case 'drawPotNonZero':
+      return `draw entry ${failure.entryId} moves the pot by ${String(failure.potDelta)}`;
     case 'duplicateEntryId':
       return `repeated entry id: ${failure.entryId}`;
     case 'duplicateSessionId':
@@ -1050,13 +1211,21 @@ function failureMessage(failure: SessionFailure): string {
     case 'nonZeroSum':
       return `entry ${failure.entryId} deltas and pot delta sum to ${String(failure.sum)}, expected 0`;
     case 'playerCount':
-      return `session needs ${String(MIN_PLAYERS)}-${String(MAX_PLAYERS)} players, got ${String(failure.count)}`;
+      return failure.expected === undefined
+        ? `session needs ${String(MIN_PLAYERS)}-${String(MAX_PLAYERS)} players, got ${String(failure.count)}`
+        : `session needs ${String(failure.expected)} players, got ${String(failure.count)}`;
+    case 'playerNameDuplicate':
+      return `player name already in use: ${failure.name}`;
     case 'playerNotFound':
       return `player not found: ${failure.playerId}`;
     case 'playerOrderInvalid':
       return 'player order must be a permutation of the stored players';
+    case 'potLeftover':
+      return `entry ${failure.entryId} leaves ${String(failure.amount)} in a pot of ${String(failure.pot)}`;
     case 'potUnderflow':
       return `entry ${failure.entryId} takes ${String(failure.amount)} from a pot of ${String(failure.pot)}`;
+    case 'riichiEntryInvalid':
+      return `riichi entry ${failure.entryId} must move one declarer's whole sticks into the pot`;
     case 'roundNumberInvalid':
       return `round number must be a positive integer, got ${String(failure.count)}`;
     case 'roundWindInvalid':
@@ -1072,6 +1241,19 @@ function failureMessage(failure: SessionFailure): string {
     case 'unknownPlayers':
       return `entry ${failure.entryId} references unknown players: ${failure.playerIds.join(', ')}`;
   }
+}
+
+/**
+ * Merges the entries of two copies of the same session. The local copy decides
+ * the table fields and conflicting entry payloads.
+ */
+function mergeSessionEntries(local: Session, remote: Session): Session {
+  const localIds = new Set(local.entries.map(entry => entry.id));
+  const entries = [
+    ...local.entries,
+    ...remote.entries.filter(entry => !localIds.has(entry.id)),
+  ];
+  return { ...local, entries: sortEntries(entries) };
 }
 
 /** Upgrade hook for the sessions envelope; version 1 is the only shipped one. */

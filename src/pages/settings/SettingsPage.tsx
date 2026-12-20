@@ -20,6 +20,7 @@ import { clearSessionsAndAuxiliary } from './clear-data';
 import {
   inspectDroppedSessions,
   planDroppedRestore,
+  restoreDroppedSessions,
   rewriteDroppedSessions,
 } from './dropped-sessions';
 import { copyText, downloadTextFile, exportFileName } from './export-file';
@@ -199,16 +200,11 @@ function SettingsPage(): JSX.Element {
       return;
     }
     const plan = planDroppedRestore(slot.sessions, sessionsStore.value());
-    if (plan.accepted.length > 0) {
-      sessionsStore.replaceSessions([
-        ...sessionsStore.value(),
-        ...plan.accepted,
-      ]);
-      // Keep the quarantined slot until the recovered sessions are stored.
-      if (!sessionsStore.flush()) {
-        setStatus({ text: t().storageWriteFailed, tone: 'danger' });
-        return;
-      }
+    // Keep the quarantined slot until the recovered sessions are stored; a
+    // failed flush rolls the in-memory store back so a retry plans the same.
+    if (!restoreDroppedSessions(sessionsStore, plan)) {
+      setStatus({ text: t().storageWriteFailed, tone: 'danger' });
+      return;
     }
     rewriteDroppedSessions(plan.rejected);
     setDropped(inspectDroppedSessions());
@@ -398,6 +394,9 @@ function SettingsPage(): JSX.Element {
                   class="min-h-24 resize-y rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] p-2.5 font-mono text-xs"
                   onInput={event => {
                     setImportText(event.currentTarget.value);
+                    // Editing the payload makes a previous rejection stale.
+                    setImportError(undefined);
+                    setPendingImport(undefined);
                   }}
                   placeholder='{"version": 1, "sessions": [], "settings": {…}}'
                   value={importText()}

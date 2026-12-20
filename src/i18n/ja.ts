@@ -131,14 +131,16 @@ export const ja: Messages = {
     '修正は一部のプレイヤーだけを変更でき、合計は 0 でなくても構いません。',
   entryBalanceRequired: sum =>
     `点数と供託の合計は 0 である必要があります。現在は ${sum} です`,
+  entryHandPotHint: pot => `和了は現在の供託 ${pot} 点をすべて回収します。`,
   entryLiveSum: sum => ` 現在の合計 ${sum}。`,
   entryModeField: '入力方法',
   entryNoteField: '説明',
   entryNotePlaceholder: '例 東1局 ロン',
   entryNoteRequired: '記録の説明を入力してください',
   entryPointsInteger: name => `${name} の点数は整数で入力してください`,
+  entryRiichiSticksRequired: '立直棒の数は正の整数で入力してください',
   entrySumHint:
-    '点数と供託の合計は 0 です。立直の供託は正の数、和了での回収は負の数で入力します。',
+    '和了は現在の供託をすべて回収し、流局では供託を移動しません。点数と供託の合計は 0 である必要があります。',
   entryTypeField: '記録の種類',
   fillInField: label => `${label}を入力してください`,
   fuBreakdownTitle: '符内訳',
@@ -272,6 +274,10 @@ export const ja: Messages = {
     `翻・符早見には ${String(expected)} 名が必要ですが、現在の対局は ${String(found)} 名です`,
   quickNoPayment: '支払いを 1 つ以上入力してください',
   quickPaymentNegative: '支払いは負の数にできません',
+  quickPotLeftover: (pot, sticks) =>
+    `対局に ${String(pot)} 点の供託が残っています（入力は ${String(sticks)} 本）。和了では供託をすべて回収する必要があります`,
+  quickPotNotWhole: pot =>
+    `現在の供託は ${String(pot)} 点で 1000 点単位ではありません。先に供託の記録を修正してください`,
   quickPotShort: (need, pot) =>
     `供託不足：${String(need)} 点必要ですが、供託は ${String(pot)} 点です。先に対局で立直を記録してください`,
   quickPreviewLabel: '記録：',
@@ -446,6 +452,8 @@ export const ja: Messages = {
     'ユーザーデータをローカルストレージに保存できませんでした。ページを再読み込みすると最近の変更が失われます。',
   // --- session store errors ---
   storeDealerNotFound: '親家が見つかりません。対局を開き直してください。',
+  storeDrawPotNonZero:
+    '流局では供託を移動できません。供託の増減は 0 にしてください。',
   storeDuplicateEntryId:
     '同じ ID の記録が既に存在します。入力し直してください。',
   storeDuplicateSessionId:
@@ -459,20 +467,26 @@ export const ja: Messages = {
     `対局には ${String(min)}～${String(max)} 名のプレイヤーが必要です。現在は ${String(count)} 名です。`,
   storePlayerNotFound: 'プレイヤーが見つかりません。対局を開き直してください。',
   storePlayerOrderInvalid: '座席順は現在の全プレイヤーを含む必要があります。',
+  storePotLeftover: (amount, pot) =>
+    `和了では供託をすべて回収する必要があります：記録後に ${amount} 点が残ります（記入前 ${pot} 点）。`,
   storePotUnderflow: (amount, pot) =>
     `供託不足：この記録は ${amount} 点を引き取りますが、当時の供託は ${pot} 点です。先に供託を引き取った和了記録を削除してください。`,
+  storeRiichiEntryInvalid:
+    '立直の記録は 1 名が 1000 点単位の立直棒を支払い、同額を供託に入れる必要があります。',
   storeRoundNumberInvalid: count => `局数は正の整数です。現在 ${String(count)}`,
   storeRoundWindInvalid: '場風がこのルールにありません。',
+  storeRulePlayerCount: (count, expected) =>
+    `この対局には ${String(expected)} 名のプレイヤーが必要です。現在は ${String(count)} 名です。`,
   storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
   storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
   storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
   tableRuleSwitchBlocked: (count, expected) =>
     `この対局には ${String(count)} 名のプレイヤーがいますが、ルールの切り替えには ${String(expected)} 名が必要です。先に記録をすべて削除してください。`,
   tableSeatsHint:
-    '座席順はこれからの記分だけに影響し、既存の記録はプレイヤー単位で残ります。',
+    '座席順は同点時の順位とこれからの記録に影響し、既存の記録はプレイヤー単位で残ります。',
   tableSeatsLabel: '座席順',
   tableSettingsHint:
-    '名前、持ち点、返点、ウマを変更します。既存の記録は残ります。',
+    '名前、ルール、持ち点、返点、ウマを変更します。既存の記録は残ります。記録がある場合、ルール変更は座席が適合するときだけ行えます。',
   tableSettingsTitle: '対局設定',
   tableSettlementEditWarning: drift =>
     `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま保存できます。`,

@@ -10,6 +10,7 @@ import {
 import {
   inspectDroppedSessions,
   planDroppedRestore,
+  restoreDroppedSessions,
   rewriteDroppedSessions,
 } from './dropped-sessions';
 
@@ -82,6 +83,16 @@ describe('inspectDroppedSessions', () => {
     expect(slot?.sessions).toEqual([]);
     expect(slot?.raw).toBe('{"data": {"x":');
   });
+
+  it('disables restoring a payload from a newer storage version', () => {
+    const storage = new FakeStorage();
+    seedDropped(storage, [droppedSession('未来对局')], 2);
+
+    const slot = inspectDroppedSessions(storage);
+    expect(slot?.readable).toBe(false);
+    expect(slot?.sessions).toEqual([]);
+    expect(slot?.raw).toContain('未来对局');
+  });
 });
 
 describe('planDroppedRestore', () => {
@@ -99,6 +110,29 @@ describe('planDroppedRestore', () => {
 
     expect(plan.accepted).toEqual([]);
     expect(plan.rejected).toEqual([session]);
+  });
+});
+
+describe('restoreDroppedSessions', () => {
+  it('rolls memory back when the flush fails so a retry plans the same', () => {
+    const session = droppedSession('回滚对局');
+    const plan = planDroppedRestore([session], []);
+    let stored: Session[] = [];
+    let flushFails = true;
+    const store = {
+      flush: () => !flushFails,
+      replaceSessions: (next: readonly Session[]) => {
+        stored = [...next];
+      },
+      value: () => stored,
+    };
+
+    expect(restoreDroppedSessions(store, plan)).toBe(false);
+    expect(stored).toEqual([]);
+
+    flushFails = false;
+    expect(restoreDroppedSessions(store, plan)).toBe(true);
+    expect(stored).toEqual([session]);
   });
 });
 

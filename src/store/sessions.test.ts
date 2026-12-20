@@ -16,9 +16,12 @@ import {
   DROPPED_SESSIONS_STORAGE_NAME,
   type EntryKind,
   entryFailures,
+  entryWriteFailures,
+  mergeSessions,
   newId,
   nextEntryCreatedAt,
   playerTotals,
+  potBeforeEntry,
   rankPlayers,
   renamePlayer,
   renameSession,
@@ -115,12 +118,19 @@ describe('session presets', () => {
     expect(session.uma).toEqual([15, 0, -15]);
   });
 
-  it('allows an incomplete table but refuses fewer than two players', () => {
-    expect(yonmaSession(['甲', '乙']).players).toHaveLength(2);
-    expect(() => yonmaSession(['甲'])).toThrow(SessionError);
+  it('refuses a player list that does not fill the rule table', () => {
+    expect(() => yonmaSession(['甲', '乙'])).toThrow(SessionError);
+    expect(() => yonmaSession(['甲', '乙', '丙'])).toThrow(SessionError);
     expect(() => yonmaSession(['甲', '乙', '丙', '丁', '戊'])).toThrow(
       SessionError,
     );
+    expect(() =>
+      createSession({
+        name: '三麻',
+        playerNames: ['甲', '乙', '丙', '丁'],
+        rule: 'sanma',
+      }),
+    ).toThrow(SessionError);
   });
 });
 
@@ -181,7 +191,8 @@ describe('totals and ranking', () => {
   });
 
   it('refuses to score a table that is not full', () => {
-    const session = yonmaSession(['甲', '乙']);
+    const full = yonmaSession();
+    const session = { ...full, players: full.players.slice(0, 2) };
 
     expect(computeStandings(session)).toEqual({
       error: 'yonma needs 4 players, got 2',
@@ -550,13 +561,18 @@ describe('session edits', () => {
     expect(updated.entries[0]?.label).toBe('提前');
   });
 
-  it('renames an existing player and rejects unknown ids', () => {
+  it('renames an existing player and rejects unknown ids and duplicate names', () => {
     const session = yonmaSession();
     const playerId = session.players[2]?.id ?? '';
     const renamed = renamePlayer(session, playerId, '丙改');
 
     expect(renamed.players[2]?.name).toBe('丙改');
     expect(() => renamePlayer(session, 'ghost', '无')).toThrow(SessionError);
+    expect(rejection(() => renamePlayer(session, playerId, '甲'))).toEqual([
+      { code: 'playerNameDuplicate', name: '甲' },
+    ]);
+    // The player's own current name is not a duplicate.
+    expect(renamePlayer(session, playerId, '丙').players[2]?.name).toBe('丙');
   });
 
   it('deletes an entry and rejects unknown ids', () => {
@@ -1080,5 +1096,313 @@ describe('round state', () => {
       true,
     );
     expect(sessionIssues(switched)).toEqual([]);
+  });
+
+  it('refuses a rule switch on an empty table that lacks seats', () => {
+    const sanma = createSession({
+      createdAt: CREATED_AT,
+      name: '三麻',
+      playerNames: ['甲', '乙', '丙'],
+      rule: 'sanma',
+    });
+
+    expect(
+      rejection(() =>
+        updateSessionTable(sanma, { rule: 'yonma', uma: [15, 5, -5, -15] }),
+      ),
+    ).toEqual([{ code: 'ruleSeats', count: 3, expected: 4 }]);
+  });
+
+  it('refuses a new session with the wrong number of seats', () => {
+    const store = createSessionsStore(new FakeStorage());
+    const full = yonmaSession();
+    const incomplete = { ...full, players: full.players.slice(0, 3) };
+
+    expect(
+      rejection(() => {
+        store.addSession(incomplete);
+      }),
+    ).toEqual([{ code: 'playerCount', count: 3, expected: 4 }]);
+    expect(store.value()).toEqual([]);
+    store.dispose();
+  });
+});
+
+describe('entry write invariants', () => {
+  it('requires a hand to take the whole pot', () => {
+    const session = yonmaSession();
+    const declared = addEntry(session, riichiEntry(session, 0, CREATED_AT + 1));
+    const partial = seatEntry(
+      declared,
+      'hand',
+      [500, 0, 0, 0],
+      CREATED_AT + 2,
+      -500,
+    );
+
+    expect(rejection(() => addEntry(declared, partial))).toEqual([
+      { amount: 500, code: 'potLeftover', entryId: partial.id, pot: 1000 },
+    ]);
+    expect(
+      entryWriteFailures(
+        { deltas: {}, id: 'preview', kind: 'hand', potDelta: -1000 },
+        2000,
+      ),
+    ).toEqual([
+      { amount: 1000, code: 'potLeftover', entryId: 'preview', pot: 2000 },
+    ]);
+
+    const whole = seatEntry(
+      declared,
+      'hand',
+      [1000, 0, 0, 0],
+      CREATED_AT + 2,
+      -1000,
+    );
+    expect(sessionPot(addEntry(declared, whole))).toBe(0);
+  });
+
+  it('keeps draws away from the pot', () => {
+    const session = yonmaSession();
+    const drawing = seatEntry(
+      session,
+      'draw',
+      [-1000, 0, 0, 0],
+      CREATED_AT + 1,
+      1000,
+    );
+
+    expect(rejection(() => addEntry(session, drawing))).toEqual([
+      { code: 'drawPotNonZero', entryId: drawing.id, potDelta: 1000 },
+    ]);
+  });
+
+  it('accepts one declarer moving several sticks into the pot', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(
+      session,
+      'riichi',
+      [-2000, 0, 0, 0],
+      CREATED_AT + 1,
+      2000,
+    );
+
+    expect(sessionPot(addEntry(session, entry))).toBe(2000);
+  });
+
+  it('rejects riichi entries that break the stick invariants', () => {
+    const session = yonmaSession();
+    const odd = seatEntry(
+      session,
+      'riichi',
+      [-500, 0, 0, 0],
+      CREATED_AT + 1,
+      500,
+    );
+    const twoPayers = seatEntry(
+      session,
+      'riichi',
+      [-1000, -1000, 0, 0],
+      CREATED_AT + 2,
+      2000,
+    );
+
+    expect(rejection(() => addEntry(session, odd))).toContainEqual({
+      code: 'riichiEntryInvalid',
+      entryId: odd.id,
+    });
+    expect(rejection(() => addEntry(session, twoPayers))).toContainEqual({
+      code: 'riichiEntryInvalid',
+      entryId: twoPayers.id,
+    });
+  });
+
+  it('keeps legacy entries loadable and accepts new entries beside them', () => {
+    const session = yonmaSession();
+    const legacySession = {
+      ...session,
+      entries: [
+        seatEntry(session, 'riichi', [-500, 0, 0, 0], CREATED_AT + 1, 500),
+      ],
+    };
+    expect(sessionIssues(legacySession)).toEqual([]);
+
+    const added = addEntry(
+      legacySession,
+      riichiEntry(session, 1, CREATED_AT + 2),
+    );
+    expect(added.entries).toHaveLength(2);
+
+    const storage = new FakeStorage();
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [legacySession], {
+      storage,
+    });
+    const store = createSessionsStore(storage);
+    expect(store.value().map(item => item.id)).toEqual([session.id]);
+    store.dispose();
+  });
+});
+
+describe('entry lookup helpers', () => {
+  it('replays the pot before an edited entry', () => {
+    const session = yonmaSession();
+    const first = addEntry(session, riichiEntry(session, 0, CREATED_AT + 1));
+    const hand = seatEntry(
+      first,
+      'hand',
+      [1000, 0, 0, 0],
+      CREATED_AT + 2,
+      -1000,
+    );
+    const withHand = addEntry(first, hand);
+    const later = addEntry(withHand, riichiEntry(session, 1, CREATED_AT + 3));
+
+    expect(sessionPot(later)).toBe(1000);
+    const storedHand = later.entries.find(entry => entry.id === hand.id);
+    expect(potBeforeEntry(later, storedHand)).toBe(1000);
+    expect(potBeforeEntry(later, undefined)).toBe(1000);
+  });
+});
+
+describe('store write boundary', () => {
+  it('rejects schema-invalid edits without touching the signal', () => {
+    const storage = new FakeStorage();
+    const store = createSessionsStore(storage);
+    const session = yonmaSession();
+    store.addSession(session);
+    const entry = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    store.addEntry(session.id, entry);
+
+    expect(
+      rejection(() => {
+        store.updateEntry(session.id, entry.id, {
+          createdAt: CREATED_AT + 1.5,
+        });
+      }),
+    ).toContainEqual(expect.objectContaining({ code: 'invalidSession' }));
+    expect(
+      rejection(() => {
+        store.addEntry(session.id, {
+          ...entry,
+          createdAt: CREATED_AT + 2.5,
+          id: 'entry-fractional',
+        });
+      }),
+    ).toContainEqual(expect.objectContaining({ code: 'invalidSession' }));
+    expect(
+      rejection(() => {
+        store.updateEntry(session.id, entry.id, {
+          detail: {
+            fu: 30,
+            honba: 0,
+            roundText: '',
+            source: 'quick',
+            winMethod: 'ron',
+            winnerIsDealer: false,
+          },
+        });
+      }),
+    ).toContainEqual(expect.objectContaining({ code: 'invalidSession' }));
+    expect(store.value()[0]?.entries[0]?.createdAt).toBe(CREATED_AT + 1);
+    expect(store.flush()).toBe(true);
+    store.dispose();
+  });
+
+  it('round-trips structured riichi and adjust details through the schema', () => {
+    const session = yonmaSession();
+    const riichi: SessionEntry = {
+      ...riichiEntry(session, 0, CREATED_AT + 1),
+      detail: { declarerPlayerId: session.players[0]?.id, source: 'riichi' },
+    };
+    const adjust: SessionEntry = {
+      createdAt: CREATED_AT + 2,
+      deltas: { [session.players[1]?.id ?? '']: 500 },
+      detail: { playerId: session.players[1]?.id, source: 'adjust' },
+      id: 'entry-adjust',
+      kind: 'adjust',
+      label: '修正 · 乙',
+      potDelta: 0,
+    };
+
+    const parsed = v.parse(sessionsSchema, [
+      { ...session, entries: [riichi, adjust] },
+    ]);
+    expect(parsed[0]?.entries[0]?.detail).toEqual(riichi.detail);
+    expect(parsed[0]?.entries[1]?.detail).toEqual(adjust.detail);
+  });
+});
+
+describe('cross-tab sync', () => {
+  it('merges sessions and entries by id', () => {
+    const session = yonmaSession();
+    const local = {
+      ...session,
+      entries: [
+        seatEntry(session, 'draw', [1000, -1000, 0, 0], CREATED_AT + 1),
+      ],
+    };
+    const remote = {
+      ...session,
+      entries: [
+        seatEntry(session, 'draw', [2000, -2000, 0, 0], CREATED_AT + 2),
+      ],
+    };
+    const localOnly = yonmaSession();
+    const remoteOnly = yonmaSession();
+
+    const merged = mergeSessions([local, localOnly], [remote, remoteOnly]);
+    expect(merged.map(item => item.id)).toEqual([
+      session.id,
+      localOnly.id,
+      remoteOnly.id,
+    ]);
+    expect(merged[0]?.entries).toHaveLength(2);
+  });
+
+  it('merges an external tab write into pending local edits', () => {
+    const storage = new FakeStorage();
+    const events = new EventTarget();
+    const session = yonmaSession();
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [session], { storage });
+    const store = createSessionsStore(storage, events);
+    const localEntry = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    store.addEntry(session.id, localEntry);
+
+    const remoteEntry = seatEntry(
+      session,
+      'draw',
+      [2000, -2000, 0, 0],
+      CREATED_AT + 2,
+    );
+    const remoteSession = { ...session, entries: [remoteEntry] };
+    saveStored(SESSIONS_STORAGE_NAME, sessionsSchema, [remoteSession], {
+      storage,
+    });
+    events.dispatchEvent(
+      Object.assign(new Event('storage'), {
+        key: storageKey(SESSIONS_STORAGE_NAME),
+      }),
+    );
+
+    const entryIds = store.value()[0]?.entries.map(entry => entry.id) ?? [];
+    expect(entryIds.toSorted()).toEqual(
+      [localEntry.id, remoteEntry.id].toSorted(),
+    );
+    expect(store.flush()).toBe(true);
+    const stored = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {
+      storage,
+    });
+    expect(stored[0]?.entries).toHaveLength(2);
+    store.dispose();
   });
 });

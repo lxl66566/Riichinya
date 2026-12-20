@@ -120,6 +120,7 @@ export interface Messages {
   editEntryTitle: string;
   entryAdjustHint: string;
   entryBalanceRequired: (sum: string) => string;
+  entryHandPotHint: (pot: string) => string;
   entryLiveSum: (sum: string) => string;
   entryModeField: string;
   entryNoteField: string;
@@ -127,6 +128,7 @@ export interface Messages {
   entryNotePlaceholder: string;
   entryNoteRequired: string;
   entryPointsInteger: (name: string) => string;
+  entryRiichiSticksRequired: string;
   entrySumHint: string;
   entryTypeField: string;
   fillInField: (label: string) => string;
@@ -246,6 +248,8 @@ export interface Messages {
   quickNeedsPlayers: (expected: number, found: number) => string;
   quickNoPayment: string;
   quickPaymentNegative: string;
+  quickPotLeftover: (pot: number, sticks: number) => string;
+  quickPotNotWhole: (pot: number) => string;
   quickPotShort: (need: number, pot: number) => string;
   quickPreviewLabel: string;
   quickTsumoChild: string;
@@ -406,6 +410,7 @@ export interface Messages {
   storageWriteFailed: string;
   // --- session store errors ---
   storeDealerNotFound: string;
+  storeDrawPotNonZero: string;
   storeDuplicateEntryId: string;
   storeDuplicateSessionId: string;
   storeEntryNotFound: string;
@@ -415,9 +420,12 @@ export interface Messages {
   storePlayerCount: (count: number, min: number, max: number) => string;
   storePlayerNotFound: string;
   storePlayerOrderInvalid: string;
+  storePotLeftover: (amount: string, pot: string) => string;
   storePotUnderflow: (amount: string, pot: string) => string;
+  storeRiichiEntryInvalid: string;
   storeRoundNumberInvalid: (count: number) => string;
   storeRoundWindInvalid: string;
+  storeRulePlayerCount: (count: number, expected: number) => string;
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;

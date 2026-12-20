@@ -81,12 +81,21 @@ describe('store error copy', () => {
     const texts = [
       new SessionError([{ code: 'duplicateEntryId', entryId: 'e' }]),
       new SessionError([{ code: 'duplicateSessionId', sessionId: 's' }]),
+      new SessionError([
+        { code: 'drawPotNonZero', entryId: 'e', potDelta: 1000 },
+      ]),
       new SessionError([{ code: 'entryNotFound', entryId: 'e' }]),
       new SessionError([
         { code: 'invalidSession', issues: ['session s has 5 players'] },
       ]),
       new SessionError([{ code: 'playerCount', count: 1 }]),
+      new SessionError([{ code: 'playerCount', count: 3, expected: 4 }]),
+      new SessionError([{ code: 'playerNameDuplicate', name: '甲' }]),
       new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
+      new SessionError([
+        { amount: 500, code: 'potLeftover', entryId: 'e', pot: 1000 },
+      ]),
+      new SessionError([{ code: 'riichiEntryInvalid', entryId: 'e' }]),
       new SessionError([{ code: 'ruleSeats', count: 4, expected: 3 }]),
       new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
       new SessionError([{ code: 'umaCount', count: 3, expected: 4 }]),
@@ -103,18 +112,32 @@ describe('store error copy', () => {
     expect(texts).toContain(
       '该对局有 4 名玩家，切换规则需要 3 名；请先删除全部记录再切换。',
     );
+    expect(texts).toContain('该对局需要 4 名玩家，当前为 3 名。');
+    expect(texts).toContain('玩家名称不能重复');
+    expect(texts).toContain(
+      '和了必须取走全部供托：记入后仍剩 500 点（记入前 1,000 点）。',
+    );
   });
 
   it('maps every failure code to Japanese text', () => {
     const texts = [
       new SessionError([{ code: 'duplicateEntryId', entryId: 'e' }]),
       new SessionError([{ code: 'duplicateSessionId', sessionId: 's' }]),
+      new SessionError([
+        { code: 'drawPotNonZero', entryId: 'e', potDelta: 1000 },
+      ]),
       new SessionError([{ code: 'entryNotFound', entryId: 'e' }]),
       new SessionError([
         { code: 'invalidSession', issues: ['session s has 5 players'] },
       ]),
       new SessionError([{ code: 'playerCount', count: 1 }]),
+      new SessionError([{ code: 'playerCount', count: 3, expected: 4 }]),
+      new SessionError([{ code: 'playerNameDuplicate', name: '甲' }]),
       new SessionError([{ code: 'playerNotFound', playerId: 'p' }]),
+      new SessionError([
+        { amount: 500, code: 'potLeftover', entryId: 'e', pot: 1000 },
+      ]),
+      new SessionError([{ code: 'riichiEntryInvalid', entryId: 'e' }]),
       new SessionError([{ code: 'ruleSeats', count: 4, expected: 3 }]),
       new SessionError([{ code: 'sessionNotFound', sessionId: 's' }]),
       new SessionError([{ code: 'umaCount', count: 3, expected: 4 }]),

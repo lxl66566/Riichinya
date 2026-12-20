@@ -30,9 +30,19 @@ export interface LoadOptions extends StorageOptions {
 /** A schema that accepts untrusted JSON and outputs `T`. */
 export type PayloadSchema<T> = v.GenericSchema<unknown, T>;
 
-export interface PersistentOptions extends LoadOptions {
+export interface PersistentOptions<T> extends LoadOptions {
   /** Milliseconds between the last mutation and the flushed write. */
   debounceMs?: number;
+  /**
+   * Event target delivering `storage` events from other tabs; defaults to
+   * `window` when a browser provides it.
+   */
+  events?: EventTarget;
+  /**
+   * Combines the local value with a value another tab wrote while local edits
+   * are still pending. Without it, pending local edits win on the next flush.
+   */
+  merge?: (local: T, remote: T) => T;
 }
 
 export interface PersistentSignal<T> {
@@ -109,14 +119,16 @@ export function copyStoredRaw(
 /**
  * Loads a value once and keeps a signal that mirrors it back to storage.
  * Writes coalesce over `debounceMs`, so dragging a stepper produces one write.
- * Open tabs are last-write-wins: each one edits its own in-memory copy and
- * overwrites the whole payload of the other, as there is no cross-tab sync.
+ * Another tab's write reaches this tab through the `storage` event: without
+ * pending edits the signal adopts the other tab's value, with pending edits it
+ * merges through `merge` (or keeps local edits when no merge is supplied) and
+ * flushes the result back.
  */
 export function createPersistentSignal<T>(
   name: string,
   schema: PayloadSchema<T>,
   fallback: T,
-  options: PersistentOptions = {},
+  options: PersistentOptions<T> = {},
 ): PersistentSignal<T> {
   const debounceMs = options.debounceMs ?? SAVE_DEBOUNCE_MS;
   const initial = loadStored(name, schema, fallback, options);
@@ -144,11 +156,7 @@ export function createPersistentSignal<T>(
     return ok;
   };
 
-  const set = (next: ((previous: T) => T) | T): void => {
-    const resolved =
-      typeof next === 'function' ? (next as (previous: T) => T)(value()) : next;
-    setValue(() => resolved);
-    pending = { value: resolved };
+  const schedule = (): void => {
     if (timer !== undefined) {
       clearTimeout(timer);
     }
@@ -158,18 +166,53 @@ export function createPersistentSignal<T>(
     }, debounceMs);
   };
 
+  const set = (next: ((previous: T) => T) | T): void => {
+    const resolved =
+      typeof next === 'function' ? (next as (previous: T) => T)(value()) : next;
+    setValue(() => resolved);
+    pending = { value: resolved };
+    schedule();
+  };
+
   const pagehide = (): void => {
     flush();
+  };
+
+  const eventTarget =
+    options.events ?? (typeof window === 'undefined' ? undefined : window);
+  const onStorage = (event: Event): void => {
+    const storageEvent = event as Partial<StorageEvent>;
+    if (storageEvent.key !== storageKey(name, resolveVersion(options))) {
+      return;
+    }
+    const inspection = inspectStored(name, schema, options);
+    if (inspection.state !== 'loaded') {
+      return;
+    }
+    const remote = inspection.value;
+    if (JSON.stringify(remote) === JSON.stringify(value())) {
+      return;
+    }
+    if (pending === undefined) {
+      setValue(() => remote);
+      return;
+    }
+    const merged = options.merge ? options.merge(value(), remote) : value();
+    setValue(() => merged);
+    pending = { value: merged };
+    schedule();
   };
 
   if (typeof window !== 'undefined') {
     // A tab can be hidden without unmounting the Solid root.
     window.addEventListener('pagehide', pagehide);
   }
+  eventTarget?.addEventListener('storage', onStorage);
 
   return {
     dispose: () => {
       flush();
+      eventTarget?.removeEventListener('storage', onStorage);
       if (typeof window !== 'undefined') {
         window.removeEventListener('pagehide', pagehide);
       }

@@ -408,6 +408,59 @@ describe('createPersistentSignal', () => {
     signal.dispose();
   });
 
+  it('adopts another tab write when nothing local is pending', () => {
+    const storage = new FakeStorage();
+    const events = new EventTarget();
+    const signal = createPersistentSignal(
+      'sync-idle',
+      pointsSchema,
+      { points: 0 },
+      { events, storage },
+    );
+
+    storage.setItem(
+      storageKey('sync-idle'),
+      JSON.stringify({ data: { points: 7 }, version: 1 }),
+    );
+    events.dispatchEvent(
+      Object.assign(new Event('storage'), { key: storageKey('sync-idle') }),
+    );
+
+    expect(signal.value()).toEqual({ points: 7 });
+    signal.dispose();
+  });
+
+  it('merges an external write with pending local edits through merge', () => {
+    const storage = new FakeStorage();
+    const events = new EventTarget();
+    const signal = createPersistentSignal(
+      'sync-merge',
+      pointsSchema,
+      { points: 0 },
+      {
+        events,
+        merge: (local, remote) => ({ points: local.points + remote.points }),
+        storage,
+      },
+    );
+
+    signal.set({ points: 1 });
+    storage.setItem(
+      storageKey('sync-merge'),
+      JSON.stringify({ data: { points: 2 }, version: 1 }),
+    );
+    events.dispatchEvent(
+      Object.assign(new Event('storage'), { key: storageKey('sync-merge') }),
+    );
+
+    expect(signal.value()).toEqual({ points: 3 });
+    expect(signal.flush()).toBe(true);
+    expect(storage.getItem(storageKey('sync-merge'))).toBe(
+      JSON.stringify({ data: { points: 3 }, version: 1 }),
+    );
+    signal.dispose();
+  });
+
   it('flags a rejected write again after a recovered one', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = new QuotaStorage();

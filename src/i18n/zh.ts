@@ -125,13 +125,16 @@ export const zh: Messages = {
   editEntryTitle: '编辑记录',
   entryAdjustHint: '修正可以只改部分玩家，合计不必为 0。',
   entryBalanceRequired: sum => `点数与供托合计必须为 0，当前为 ${sum}`,
+  entryHandPotHint: pot => `和了会取走当前全部供托 ${pot} 点。`,
   entryLiveSum: sum => ` 当前合计 ${sum}。`,
   entryModeField: '录入方式',
   entryNoteField: '说明',
   entryNotePlaceholder: '例如 東1局 荣和',
   entryNoteRequired: '请填写记录说明',
   entryPointsInteger: name => `${name} 的点数必须是整数`,
-  entrySumHint: '点数与供托合计必须为 0：立直入托写正数，和了取走供托写负数。',
+  entryRiichiSticksRequired: '立直棒数必须是正整数',
+  entrySumHint:
+    '和了会取走当前全部供托，流局不移动供托；点数与供托合计必须为 0。',
   entryTypeField: '记录类型',
   fillInField: label => `请填写${label}`,
   fuBreakdownTitle: '符明细',
@@ -263,6 +266,10 @@ export const zh: Messages = {
     `番/符早见需要 ${String(expected)} 名玩家，当前对局有 ${String(found)} 名`,
   quickNoPayment: '至少填写一份支付',
   quickPaymentNegative: '支付不能为负',
+  quickPotLeftover: (pot, sticks) =>
+    `牌局还有 ${String(pot)} 点供托未取走，已填 ${String(sticks)} 根；和了必须取走全部供托`,
+  quickPotNotWhole: pot =>
+    `当前供托 ${String(pot)} 点，不是 1000 的整数倍；请先修正供托记录`,
   quickPotShort: (need, pot) =>
     `供托不足：需取走 ${String(need)} 点，当前供托 ${String(pot)} 点，请先在牌局中记录立直`,
   quickPreviewLabel: '记录：',
@@ -426,6 +433,7 @@ export const zh: Messages = {
     '用户数据未能保存到本地存储，刷新页面后最近的更改会丢失。',
   // --- session store errors ---
   storeDealerNotFound: '找不到亲家，请重新打开对局。',
+  storeDrawPotNonZero: '流局不移动供托，供托增减必须为 0。',
   storeDuplicateEntryId: '已存在编号相同的记录，请重新录入。',
   storeDuplicateSessionId: '已存在编号相同的对局，请重新打开对局列表。',
   storeEntryNotFound: '这条记录已不存在，请重新打开对局。',
@@ -436,19 +444,27 @@ export const zh: Messages = {
     `对局需要 ${String(min)}–${String(max)} 名玩家，当前为 ${String(count)} 名。`,
   storePlayerNotFound: '找不到该玩家，请重新打开对局。',
   storePlayerOrderInvalid: '座位顺序必须包含当前全部玩家。',
+  storePotLeftover: (amount, pot) =>
+    `和了必须取走全部供托：记入后仍剩 ${amount} 点（记入前 ${pot} 点）。`,
   storePotUnderflow: (amount, pot) =>
     `供托不足：这条记录要取走 ${amount} 点，但当时供托只有 ${pot} 点；请先删除取走供托的和了记录。`,
+  storeRiichiEntryInvalid:
+    '立直记录必须由一名玩家支付整千点的立直棒，并等额进入供托。',
   storeRoundNumberInvalid: count =>
     `局数必须是正整数，当前为 ${String(count)}。`,
   storeRoundWindInvalid: '场风与当前桌型不匹配。',
+  storeRulePlayerCount: (count, expected) =>
+    `该对局需要 ${String(expected)} 名玩家，当前为 ${String(count)} 名。`,
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
   tableRuleSwitchBlocked: (count, expected) =>
     `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
-  tableSeatsHint: '座位顺序只影响之后的记分，已有记录按玩家保留。',
+  tableSeatsHint:
+    '座位顺序决定同点并列的顺位，并影响之后的记分；已有记录按玩家保留。',
   tableSeatsLabel: '座位顺序',
-  tableSettingsHint: '修改名称、起手、返点与马点，已有记录保持不变。',
+  tableSettingsHint:
+    '修改名称、规则、起手、返点与马点，已有记录保持不变；有记录时只在座位兼容时可切换规则。',
   tableSettingsTitle: '牌局设置',
   tableSettlementEditWarning: drift =>
     `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可保存。`,

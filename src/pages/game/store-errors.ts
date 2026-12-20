@@ -25,6 +25,8 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
   switch (failure.code) {
     case 'dealerNotFound':
       return t.storeDealerNotFound;
+    case 'drawPotNonZero':
+      return t.storeDrawPotNonZero;
     case 'duplicateEntryId':
       return t.storeDuplicateEntryId;
     case 'duplicateSessionId':
@@ -38,16 +40,27 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
     case 'nonZeroSum':
       return t.storeNonZeroSum(signedPoints(failure.sum));
     case 'playerCount':
-      return t.storePlayerCount(failure.count, MIN_PLAYERS, MAX_PLAYERS);
+      return failure.expected === undefined
+        ? t.storePlayerCount(failure.count, MIN_PLAYERS, MAX_PLAYERS)
+        : t.storeRulePlayerCount(failure.count, failure.expected);
+    case 'playerNameDuplicate':
+      return t.playerNamesDuplicate;
     case 'playerNotFound':
       return t.storePlayerNotFound;
     case 'playerOrderInvalid':
       return t.storePlayerOrderInvalid;
+    case 'potLeftover':
+      return t.storePotLeftover(
+        formatPoints(failure.amount),
+        formatPoints(failure.pot),
+      );
     case 'potUnderflow':
       return t.storePotUnderflow(
         formatPoints(failure.amount),
         formatPoints(failure.pot),
       );
+    case 'riichiEntryInvalid':
+      return t.storeRiichiEntryInvalid;
     case 'roundNumberInvalid':
       return t.storeRoundNumberInvalid(failure.count);
     case 'roundWindInvalid':
