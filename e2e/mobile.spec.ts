@@ -213,6 +213,128 @@ test('calculator scores a hand at 360px', async ({ page }) => {
 test.describe('touch drag', () => {
   test.use({ hasTouch: true });
 
+  test('calculator scrolls the page on a vertical tray touch drag', async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.type('123p456m789s555z22s');
+
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    expect(
+      await tray.evaluate(node => getComputedStyle(node).touchAction),
+    ).toBe('pan-y pinch-zoom');
+    const start = await tray
+      .getByRole('button', { name: '一筒' })
+      .boundingBox();
+    if (start === null) {
+      throw new Error('the tray is not laid out');
+    }
+    const x = start.x + start.width / 2;
+    const y = start.y + start.height / 2;
+    const client = await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [{ x, y }],
+      type: 'touchStart',
+    });
+    const moves = Array.from({ length: 10 }, (_, offset) => ({
+      x,
+      y: y - (offset + 1) * 18,
+    }));
+    await moves.reduce<Promise<unknown>>(
+      (previous, point) =>
+        previous.then(() =>
+          client.send('Input.dispatchTouchEvent', {
+            touchPoints: [point],
+            type: 'touchMove',
+          }),
+        ),
+      Promise.resolve(),
+    );
+    await client.send('Input.dispatchTouchEvent', {
+      touchPoints: [],
+      type: 'touchEnd',
+    });
+    await client.detach();
+
+    // Vertical travel belongs to the browser's scroll handling, not a tile pick.
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    await expect(page.getByRole('group', { name: /^已选/ })).toHaveCount(0);
+    await expect(tray.locator('[aria-pressed="true"]')).toHaveCount(0);
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
+
+  test('calculator clear actions keep full hit areas without overlap', async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await page.goto('./#/calculator');
+    await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+    await page.keyboard.press('Delete');
+    await page.keyboard.type('123p567p234s789m11z');
+
+    const target = await page.evaluate(() =>
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--touch-target',
+        ),
+      ),
+    );
+    expect(target).toBeGreaterThanOrEqual(36);
+    const hitBox = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (box === null) {
+        throw new Error('the control is not laid out');
+      }
+      expect(box.width).toBeGreaterThanOrEqual(target);
+      expect(box.height).toBeGreaterThanOrEqual(target);
+      return box;
+    };
+
+    // Winning-tile clear button.
+    await hitBox(page.getByRole('button', { name: '取消和了牌' }));
+
+    // Meld remove button, built from the first run.
+    const tray = page.getByRole('group', { exact: true, name: '手牌' });
+    await tray.getByRole('button', { exact: true, name: '一筒' }).click();
+    await tray.getByRole('button', { exact: true, name: '二筒' }).click();
+    await tray.getByRole('button', { exact: true, name: '三筒' }).click();
+    await page
+      .getByRole('group', { name: /^已选/ })
+      .getByRole('button', { name: '吃' })
+      .click();
+    await hitBox(tray.getByRole('button', { name: '吃 删除' }));
+
+    // Dora picker close button and the row's swap/remove pair.
+    await page.getByRole('button', { name: '添加表宝牌指示牌' }).click();
+    const picker = page.getByRole('dialog', { name: '添加表宝牌指示牌' });
+    await hitBox(picker.getByRole('button', { name: '关闭' }));
+    await picker.getByRole('button', { name: '一万' }).click();
+    await picker.getByRole('button', { name: '关闭' }).click();
+    await expect(picker).toBeHidden();
+
+    const swap = await page
+      .getByRole('button', { name: '更换表宝牌指示牌' })
+      .boundingBox();
+    if (swap === null) {
+      throw new Error('the swap button is not laid out');
+    }
+    const remove = await hitBox(
+      page.getByRole('button', { name: '删除指示牌' }),
+    );
+    // The remove hit area starts after the swap button ends instead of
+    // covering its right edge with an overflowing pseudo-element.
+    expect(remove.x).toBeGreaterThanOrEqual(swap.x + swap.width - 0.5);
+
+    await expectNoHorizontalOverflow(page);
+    expectNoPageErrors(errors);
+  });
+
   test('calculator picks a tile range by touch drag', async ({ page }) => {
     const errors = watchPageErrors(page);
     await page.goto('./#/calculator');

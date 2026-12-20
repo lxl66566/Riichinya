@@ -75,13 +75,15 @@ export function MeldGroup(props: MeldGroupProps): JSX.Element {
       </Show>
       <button
         aria-label={`${label()} ${t().remove}`}
-        class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
+        class="calc-clear-button"
         onClick={() => {
           props.onRemove(props.index);
         }}
         type="button"
       >
-        ×
+        <span aria-hidden="true" class="calc-clear-glyph">
+          ×
+        </span>
       </button>
     </div>
   );

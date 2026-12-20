@@ -11,6 +11,11 @@ const shortcuts: Record<string, string> = {
   /* calculator */
   'calc-card':
     'flex flex-col gap-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 shadow-[var(--shadow-sm)]',
+  /* Full touch target for a one-glyph action; the 20px pill marks the glyph. */
+  'calc-clear-button':
+    'inline-flex min-w-[var(--touch-target)] min-h-[var(--touch-target)] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border-0 bg-transparent p-0 text-[var(--text-muted)] hover:text-[var(--text)]',
+  'calc-clear-glyph':
+    'inline-flex size-5 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-sunken)] text-xs leading-none',
   'calc-fu-table':
     'mt-2 w-full border-collapse text-[13px] tabular-nums [&_td]:border-b [&_td]:border-[var(--surface-sunken)] [&_td]:px-2 [&_td]:py-[5px] [&_td:last-child]:text-right [&_tfoot_td]:border-b-0 [&_tfoot_td]:pt-2 [&_tfoot_td]:font-bold [&_tfoot_th]:border-b-0 [&_tfoot_th]:pt-2 [&_tfoot_th]:font-bold [&_th]:border-b [&_th]:border-[var(--surface-sunken)] [&_th]:px-2 [&_th]:py-[5px] [&_th]:text-left [&_th:last-child]:text-right [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-[var(--text-muted)]',
   'calc-section':
@@ -19,15 +24,9 @@ const shortcuts: Record<string, string> = {
     'flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5',
   'calc-section-hint': 'text-xs text-[var(--text-muted)] tabular-nums',
   'calc-section-title': 'text-sm font-bold',
-  /* Floating actions under the picked tiles. */
-  'calc-selection':
-    'absolute z-5 flex flex-wrap items-center gap-1 w-max max-w-[min(560px,100%)] rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)]',
-  /* Invisible pseudo-element that grows the pointer area to --touch-target. */
-  'calc-target':
-    "relative after:absolute after:top-1/2 after:left-1/2 after:h-[var(--touch-target)] after:w-[var(--touch-target)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
   /* Keeps the two-row shape of a full hand so appends never shift the page. */
   'calc-tray':
-    'flex flex-wrap content-start items-end gap-1.5 min-h-[calc(var(--tile-h-sm)*2+22px)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-1.5 touch-none',
+    'flex flex-wrap content-start items-end gap-1.5 min-h-[calc(var(--tile-h-sm)*2+22px)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] p-1.5',
   /* game */
   'game-actions': 'flex flex-wrap gap-2',
   /* Chip tones replace the tone-dependent background, so no class overrides another. */

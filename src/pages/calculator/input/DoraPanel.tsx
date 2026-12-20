@@ -296,13 +296,15 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
             <span>{pickerTitle()}</span>
             <button
               aria-label={t().close}
-              class="ms-auto inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-sm leading-none text-[var(--text-muted)]"
+              class="calc-clear-button ms-auto"
               onClick={() => {
                 closePicker();
               }}
               type="button"
             >
-              ×
+              <span aria-hidden="true" class="calc-clear-glyph">
+                ×
+              </span>
             </button>
           </div>
           <TilePalette
@@ -345,13 +347,15 @@ function DoraRow(props: DoraRowProps): JSX.Element {
             </button>
             <button
               aria-label={t().doraRowRemove}
-              class="calc-target h-4 w-4 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
+              class="calc-clear-button"
               onClick={() => {
                 props.onClear(props.slot, index());
               }}
               type="button"
             >
-              ×
+              <span aria-hidden="true" class="calc-clear-glyph">
+                ×
+              </span>
             </button>
           </div>
         )}

@@ -301,7 +301,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     <div class="flex flex-col gap-1">
       <div
         // Vertical pans still scroll the page; only sideways drags pick faces.
-        class="flex [touch-action:pan-y] flex-col gap-1"
+        class="flex [touch-action:pan-y_pinch-zoom] flex-col gap-1"
         data-calc-palette=""
         onClick={activate}
         onLostPointerCapture={lostSwipe}

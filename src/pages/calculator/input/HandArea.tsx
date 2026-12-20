@@ -276,7 +276,7 @@ function HandArea(props: HandAreaProps): JSX.Element {
     <div class="flex flex-col gap-2">
       <div
         aria-label={t().hand}
-        class="calc-tray [touch-action:pan-y]"
+        class="calc-tray [touch-action:pan-y_pinch-zoom]"
         data-calc-tray=""
         onLostPointerCapture={lostGesture}
         onPointerDown={startGesture}
@@ -321,13 +321,15 @@ function HandArea(props: HandAreaProps): JSX.Element {
             />
             <button
               aria-label={t().handClearWinning}
-              class="h-5 w-5 rounded-[var(--radius-pill)] border-0 bg-[var(--surface-sunken)] text-xs leading-none text-[var(--text-muted)]"
+              class="calc-clear-button"
               onClick={() => {
                 props.onClearWinning();
               }}
               type="button"
             >
-              ×
+              <span aria-hidden="true" class="calc-clear-glyph">
+                ×
+              </span>
             </button>
           </span>
         </Show>
