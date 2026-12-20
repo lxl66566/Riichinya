@@ -1,14 +1,15 @@
 /** Hand shape of one interpretation: groups, pair, or the 七対子/国士 tile list. */
 import type { GroupType, StandardGroup } from 'riichi-score';
-import { For, Show, type JSX } from 'solid-js';
+import { For, Show, createMemo, type JSX } from 'solid-js';
 
 import TileView from '../../../components/ui/Tile';
 import { formatTiles, normalizeTile } from '../../../core/tiles';
-import type { ScoreInterpretation, Tile } from '../../../core/types';
+import type { HandInput, ScoreInterpretation, Tile } from '../../../core/types';
 import type { Locale } from '../../../i18n/locale';
 import { waitLabel } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
+import { withDisplayRedFives } from './display-red-fives';
 
 const GROUP_LABELS: Record<GroupType, Record<Locale, string>> = {
   ankan: { ja: '暗槓', zh: '暗杠' },
@@ -19,16 +20,19 @@ const GROUP_LABELS: Record<GroupType, Record<Locale, string>> = {
 };
 
 export interface HandDisplayProps {
+  hand: HandInput;
   interpretation: ScoreInterpretation;
-  winningTile: Tile;
 }
 
 function HandDisplay(props: HandDisplayProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
   const locale = (): Locale => settings.value().locale;
+  const shape = createMemo(() =>
+    withDisplayRedFives(props.hand, props.interpretation),
+  );
   const winningIndex = (tiles: readonly Tile[]): number => {
-    const winning = normalizeTile(props.winningTile);
+    const winning = normalizeTile(props.hand.winningTile);
     // The wait tile comes from the scoring input, not from the group order.
     return tiles.findIndex(tile => normalizeTile(tile) === winning);
   };
@@ -38,11 +42,11 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
       <div class="calc-section-head">
         <h3 class="calc-section-title">{t().handShapeTitle}</h3>
         <span class="calc-section-hint">
-          {t().waitLabel}: {waitLabel(props.interpretation.waitType, locale())}
+          {t().waitLabel}: {waitLabel(shape().waitType, locale())}
         </span>
       </div>
       <div class="flex flex-wrap items-end gap-x-2.5 gap-y-1.5">
-        <For each={props.interpretation.groups}>
+        <For each={shape().groups}>
           {group => (
             <div
               aria-label={`${GROUP_LABELS[group.type][locale()]} ${formatTiles([...group.tiles])}`}
@@ -66,7 +70,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
             </div>
           )}
         </For>
-        <Show when={props.interpretation.pair}>
+        <Show when={shape().pair}>
           {pair => (
             <div
               aria-label={`${t().handPair} ${formatTiles([...pair().tiles])}`}
@@ -90,7 +94,7 @@ function HandDisplay(props: HandDisplayProps): JSX.Element {
             </div>
           )}
         </Show>
-        <Show when={props.interpretation.tiles}>
+        <Show when={shape().tiles}>
           {tiles => (
             <div
               aria-label={`${t().hand} ${formatTiles([...tiles()])}`}

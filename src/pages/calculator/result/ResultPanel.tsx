@@ -1,17 +1,22 @@
 /** Result rail: multiple interpretations, copy text and the session bridge. */
 import {
-  createMemo,
-  createSignal,
-  createEffect,
   For,
   Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
   type JSX,
 } from 'solid-js';
 
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import type { HandInput, ScoreResult } from '../../../core/types';
+import type {
+  HandInput,
+  ScoreInterpretation,
+  ScoreResult,
+} from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { localizeEngineError } from '../../../i18n/validation';
 import { getSettingsStore } from '../../../store/settings';
@@ -22,6 +27,7 @@ import { createAnnouncedText } from '../live-text';
 import { copyText } from './copy-text';
 import FuBreakdown from './FuBreakdown';
 import HandDisplay from './HandDisplay';
+import { interpretationChoice } from './interpretation-signature';
 import ResultCard from './ResultCard';
 import YakuList from './YakuList';
 
@@ -31,10 +37,10 @@ export interface ResultPanelProps {
   result: ScoreResult;
 }
 
-interface CopyStatus {
-  text: string;
-  tone: 'danger' | 'success';
-}
+type CopyStatus = 'copied' | 'failed';
+
+/** Copy feedback clears after this long; it only confirms one click. */
+const COPY_STATUS_MS = 4000;
 
 interface ProblemListProps {
   ariaLabel: string;
@@ -71,23 +77,71 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   const [applyOpen, setApplyOpen] = createSignal(false);
   const [applyNotice, setApplyNotice] = createSignal<string>();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   const interpretations = (): ScoreResult['interpretations'] =>
     props.result.interpretations;
-  // A stored interpretation choice must not jump a later hand to the same
-  // index, so the choice resets whenever the number of readings changes.
-  createEffect((previous: number | undefined) => {
-    const count = interpretations().length;
-    if (previous !== undefined && previous !== count) {
+  // A stored choice must not carry over to different readings; the count alone
+  // would keep the index when the readings change content.
+  const choice = createMemo(() => interpretationChoice(interpretations()));
+  createEffect((previous: string | undefined) => {
+    const current = choice();
+    if (previous !== undefined && previous !== current) {
       setSelected(0);
     }
-    return count;
+    return current;
   });
   const activeIndex = (): number =>
     Math.min(selected(), Math.max(0, interpretations().length - 1));
   const active = createMemo(
     () => interpretations()[activeIndex()] ?? props.result.best,
   );
+  const clearCopyTimer = (): void => {
+    if (copyTimer !== undefined) {
+      clearTimeout(copyTimer);
+      copyTimer = undefined;
+    }
+  };
+  onCleanup(clearCopyTimer);
+  // Notices describe the previous hand, reading and language; a change drops
+  // them instead of leaving stale text behind.
+  createEffect(
+    (
+      previous:
+        | undefined
+        | {
+            hand: HandInput;
+            language: 'ja' | 'zh';
+            reading: ScoreInterpretation | undefined;
+          },
+    ) => {
+      const next = {
+        hand: props.hand,
+        language: locale(),
+        reading: active(),
+      };
+      if (
+        previous !== undefined &&
+        (previous.hand !== next.hand ||
+          previous.language !== next.language ||
+          previous.reading !== next.reading)
+      ) {
+        clearCopyTimer();
+        setCopyStatus(undefined);
+        setApplyNotice(undefined);
+      }
+      return next;
+    },
+    undefined,
+  );
+  const showCopyStatus = (status: CopyStatus): void => {
+    clearCopyTimer();
+    setCopyStatus(status);
+    copyTimer = setTimeout(() => {
+      copyTimer = undefined;
+      setCopyStatus(undefined);
+    }, COPY_STATUS_MS);
+  };
   const visibleIssues = createMemo(() =>
     visibleHandIssues(props.hand, props.issues),
   );
@@ -104,7 +158,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
         : props.result.errors.map(error =>
             localizeEngineError(error, locale()),
           );
-    return [...new Set([...reported, ...engine])].slice(0, 6);
+    return [...new Set([...reported, ...engine])];
   });
   const warnings = createMemo(() =>
     visibleIssues()
@@ -125,12 +179,9 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
           locale: locale(),
         }),
       );
-      setCopyStatus({ text: t().resultCopied, tone: 'success' });
+      showCopyStatus('copied');
     } catch {
-      setCopyStatus({
-        text: t().resultCopyFailed,
-        tone: 'danger',
-      });
+      showCopyStatus('failed');
     }
   };
 
@@ -186,8 +237,8 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
               <h2 class="text-base font-bold">{t().resultTitle}</h2>
               <ResultCard hand={props.hand} interpretation={interpretation()} />
               <HandDisplay
+                hand={props.hand}
                 interpretation={interpretation()}
-                winningTile={props.hand.winningTile}
               />
               <YakuList interpretation={interpretation()} />
               <FuBreakdown
@@ -216,20 +267,27 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 </Button>
               </div>
 
-              <Show when={applyNotice()}>
-                {notice => (
-                  <div class="flex" role="status">
-                    <Badge tone="success">{notice()}</Badge>
-                  </div>
-                )}
-              </Show>
-
-              <Show when={copyStatus()}>
-                {status => (
-                  <div class="flex">
-                    <Badge tone={status().tone}>{status().text}</Badge>
-                  </div>
-                )}
+              <Show
+                when={applyNotice() !== undefined || copyStatus() !== undefined}
+              >
+                <div class="flex flex-wrap gap-2" role="status">
+                  <Show when={applyNotice()}>
+                    {name => (
+                      <Badge tone="success">{t().applyRecorded(name())}</Badge>
+                    )}
+                  </Show>
+                  <Show when={copyStatus()}>
+                    {status => (
+                      <Badge
+                        tone={status() === 'copied' ? 'success' : 'danger'}
+                      >
+                        {status() === 'copied'
+                          ? t().resultCopied
+                          : t().resultCopyFailed}
+                      </Badge>
+                    )}
+                  </Show>
+                </div>
               </Show>
 
               <Show when={warnings().length > 0}>
@@ -250,7 +308,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                   setApplyOpen(false);
                 }}
                 onRecorded={sessionName => {
-                  setApplyNotice(t().applyRecorded(sessionName));
+                  setApplyNotice(sessionName);
                 }}
               />
             </Show>
