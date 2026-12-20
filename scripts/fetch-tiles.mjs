@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
  * Regenerates the tile faces in `src/assets/tiles/` from FluffyStuff's
- * riichi-mahjong-tiles set (CC0 1.0).
+ * riichi-mahjong-tiles set (CC0 1.0) and combines them into the sprite sheet
+ * `src/assets/tile-sprite.svg`.
  *
  * The faces are committed, so this script is a maintenance tool rather than part
  * of the build. It downloads the `Regular` SVG set at a pinned commit, renames
- * the files to lower case and drops the Inkscape metadata with `pnpm dlx svgo`.
+ * the files to lower case, drops the Inkscape metadata with `pnpm dlx svgo` and
+ * rebuilds the sprite from the optimized faces.
  *
  * Usage: node scripts/fetch-tiles.mjs
  */
@@ -13,6 +15,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { writeTileSprite } from './tile-sprite.mjs';
 
 const REPOSITORY = 'FluffyStuff/riichi-mahjong-tiles';
 /** Pinned upstream commit, so a rerun produces the same faces. */
@@ -90,7 +94,10 @@ async function main() {
     ['dlx', 'svgo@3', '--quiet', '-r', TILE_DIR],
     { cwd: REPOSITORY_ROOT, shell: true, stdio: 'inherit' },
   );
-  console.log(`Wrote ${String(files.length)} tile faces to ${TILE_DIR}`);
+  const views = writeTileSprite();
+  console.log(
+    `Wrote ${String(files.length)} tile faces to ${TILE_DIR} and ${String(views)} sprite views`,
+  );
 }
 
 await main();

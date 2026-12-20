@@ -1,80 +1,47 @@
-import chun from '../../assets/tiles/chun.svg';
-import haku from '../../assets/tiles/haku.svg';
-import hatsu from '../../assets/tiles/hatsu.svg';
-import man1 from '../../assets/tiles/man1.svg';
-import man2 from '../../assets/tiles/man2.svg';
-import man3 from '../../assets/tiles/man3.svg';
-import man4 from '../../assets/tiles/man4.svg';
-import man5Dora from '../../assets/tiles/man5-dora.svg';
-import man5 from '../../assets/tiles/man5.svg';
-import man6 from '../../assets/tiles/man6.svg';
-import man7 from '../../assets/tiles/man7.svg';
-import man8 from '../../assets/tiles/man8.svg';
-import man9 from '../../assets/tiles/man9.svg';
-import nan from '../../assets/tiles/nan.svg';
-import pei from '../../assets/tiles/pei.svg';
-import pin1 from '../../assets/tiles/pin1.svg';
-import pin2 from '../../assets/tiles/pin2.svg';
-import pin3 from '../../assets/tiles/pin3.svg';
-import pin4 from '../../assets/tiles/pin4.svg';
-import pin5Dora from '../../assets/tiles/pin5-dora.svg';
-import pin5 from '../../assets/tiles/pin5.svg';
-import pin6 from '../../assets/tiles/pin6.svg';
-import pin7 from '../../assets/tiles/pin7.svg';
-import pin8 from '../../assets/tiles/pin8.svg';
-import pin9 from '../../assets/tiles/pin9.svg';
-import shaa from '../../assets/tiles/shaa.svg';
-import sou1 from '../../assets/tiles/sou1.svg';
-import sou2 from '../../assets/tiles/sou2.svg';
-import sou3 from '../../assets/tiles/sou3.svg';
-import sou4 from '../../assets/tiles/sou4.svg';
-import sou5Dora from '../../assets/tiles/sou5-dora.svg';
-import sou5 from '../../assets/tiles/sou5.svg';
-import sou6 from '../../assets/tiles/sou6.svg';
-import sou7 from '../../assets/tiles/sou7.svg';
-import sou8 from '../../assets/tiles/sou8.svg';
-import sou9 from '../../assets/tiles/sou9.svg';
-import ton from '../../assets/tiles/ton.svg';
-/** Tile face images, one SVG per tile; red fives use the `-dora` artwork. */
+import spriteUrl from '../../assets/tile-sprite.svg?url';
 import type { Tile } from '../../core/types';
 
-/** Face of every tile in the MPSZ notation. */
+/**
+ * Tile face images in the MPSZ notation, all pointing into the shared sprite
+ * sheet; the `#tile-<notation>` fragment selects one face and red fives use the
+ * `-dora` artwork.
+ */
 export const TILE_IMAGES: Record<Tile, string> = {
-  '0m': man5Dora,
-  '0p': pin5Dora,
-  '0s': sou5Dora,
-  '1m': man1,
-  '1p': pin1,
-  '1s': sou1,
-  '1z': ton,
-  '2m': man2,
-  '2p': pin2,
-  '2s': sou2,
-  '2z': nan,
-  '3m': man3,
-  '3p': pin3,
-  '3s': sou3,
-  '3z': shaa,
-  '4m': man4,
-  '4p': pin4,
-  '4s': sou4,
-  '4z': pei,
-  '5m': man5,
-  '5p': pin5,
-  '5s': sou5,
-  '5z': haku,
-  '6m': man6,
-  '6p': pin6,
-  '6s': sou6,
-  '6z': hatsu,
-  '7m': man7,
-  '7p': pin7,
-  '7s': sou7,
-  '7z': chun,
-  '8m': man8,
-  '8p': pin8,
-  '8s': sou8,
-  '9m': man9,
-  '9p': pin9,
-  '9s': sou9,
+  '0m': `${spriteUrl}#tile-0m`,
+  '0p': `${spriteUrl}#tile-0p`,
+  '0s': `${spriteUrl}#tile-0s`,
+  '1m': `${spriteUrl}#tile-1m`,
+  '1p': `${spriteUrl}#tile-1p`,
+  '1s': `${spriteUrl}#tile-1s`,
+  '1z': `${spriteUrl}#tile-1z`,
+  '2m': `${spriteUrl}#tile-2m`,
+  '2p': `${spriteUrl}#tile-2p`,
+  '2s': `${spriteUrl}#tile-2s`,
+  '2z': `${spriteUrl}#tile-2z`,
+  '3m': `${spriteUrl}#tile-3m`,
+  '3p': `${spriteUrl}#tile-3p`,
+  '3s': `${spriteUrl}#tile-3s`,
+  '3z': `${spriteUrl}#tile-3z`,
+  '4m': `${spriteUrl}#tile-4m`,
+  '4p': `${spriteUrl}#tile-4p`,
+  '4s': `${spriteUrl}#tile-4s`,
+  '4z': `${spriteUrl}#tile-4z`,
+  '5m': `${spriteUrl}#tile-5m`,
+  '5p': `${spriteUrl}#tile-5p`,
+  '5s': `${spriteUrl}#tile-5s`,
+  '5z': `${spriteUrl}#tile-5z`,
+  '6m': `${spriteUrl}#tile-6m`,
+  '6p': `${spriteUrl}#tile-6p`,
+  '6s': `${spriteUrl}#tile-6s`,
+  '6z': `${spriteUrl}#tile-6z`,
+  '7m': `${spriteUrl}#tile-7m`,
+  '7p': `${spriteUrl}#tile-7p`,
+  '7s': `${spriteUrl}#tile-7s`,
+  '7z': `${spriteUrl}#tile-7z`,
+  '8m': `${spriteUrl}#tile-8m`,
+  '8p': `${spriteUrl}#tile-8p`,
+  '8s': `${spriteUrl}#tile-8s`,
+  '9m': `${spriteUrl}#tile-9m`,
+  '9p': `${spriteUrl}#tile-9p`,
+  '9s': `${spriteUrl}#tile-9s`,
 };
