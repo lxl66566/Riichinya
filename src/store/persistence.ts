@@ -43,6 +43,11 @@ export interface PersistentOptions<T> extends LoadOptions {
    * are still pending. Without it, pending local edits win on the next flush.
    */
   merge?: (local: T, remote: T) => T;
+  /**
+   * Receives the outcome of the initial load before the signal returns, so a
+   * store can preserve a payload that failed to load without reading it again.
+   */
+  onInspection?: (inspection: StoredInspection<T>) => void;
 }
 
 export interface PersistentSignal<T> {
@@ -131,7 +136,9 @@ export function createPersistentSignal<T>(
   options: PersistentOptions<T> = {},
 ): PersistentSignal<T> {
   const debounceMs = options.debounceMs ?? SAVE_DEBOUNCE_MS;
-  const initial = loadStored(name, schema, fallback, options);
+  const inspection = inspectStored(name, schema, options);
+  const initial = loadedValue(name, inspection, fallback);
+  options.onInspection?.(inspection);
   const [value, setValue] = createSignal(initial);
   const [writeFailed, setWriteFailed] = createSignal(false);
   let pending: undefined | { value: T };
@@ -185,11 +192,11 @@ export function createPersistentSignal<T>(
     if (storageEvent.key !== storageKey(name, resolveVersion(options))) {
       return;
     }
-    const inspection = inspectStored(name, schema, options);
-    if (inspection.state !== 'loaded') {
+    const remoteInspection = inspectStored(name, schema, options);
+    if (remoteInspection.state !== 'loaded') {
       return;
     }
-    const remote = inspection.value;
+    const remote = remoteInspection.value;
     if (JSON.stringify(remote) === JSON.stringify(value())) {
       return;
     }
@@ -284,14 +291,7 @@ export function loadStored<T>(
   fallback: T,
   options: LoadOptions = {},
 ): T {
-  const inspection = inspectStored(name, schema, options);
-  if (inspection.state === 'loaded') {
-    return inspection.value;
-  }
-  if (inspection.state === 'rejected') {
-    warnOnce(name, inspection.reason);
-  }
-  return fallback;
+  return loadedValue(name, inspectStored(name, schema, options), fallback);
 }
 
 /** Validates and writes one namespaced value; returns false when it was rejected. */
@@ -379,6 +379,21 @@ function findRaw(
     }
   }
   return undefined;
+}
+
+/** Value of an inspection, warning once and falling back when it failed. */
+function loadedValue<T>(
+  name: string,
+  inspection: StoredInspection<T>,
+  fallback: T,
+): T {
+  if (inspection.state === 'loaded') {
+    return inspection.value;
+  }
+  if (inspection.state === 'rejected') {
+    warnOnce(name, inspection.reason);
+  }
+  return fallback;
 }
 
 function readEnvelope(raw: string): Envelope | undefined {

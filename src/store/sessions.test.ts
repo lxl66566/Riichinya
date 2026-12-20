@@ -720,6 +720,38 @@ describe('stored sessions', () => {
     vi.restoreAllMocks();
   });
 
+  it('sorts stored entries into replay order when loading', () => {
+    const storage = new FakeStorage();
+    const session = yonmaSession();
+    const later = seatEntry(
+      session,
+      'draw',
+      [1500, -1500, 0, 0],
+      CREATED_AT + 20,
+    );
+    const earlier = seatEntry(
+      session,
+      'draw',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 10,
+    );
+    storage.setItem(
+      storageKey(SESSIONS_STORAGE_NAME),
+      JSON.stringify({
+        data: [{ ...session, entries: [later, earlier] }],
+        version: 1,
+      }),
+    );
+
+    const loaded = loadStored(SESSIONS_STORAGE_NAME, sessionsSchema, [], {
+      storage,
+    });
+    expect(loaded[0]?.entries.map(entry => entry.id)).toEqual([
+      earlier.id,
+      later.id,
+    ]);
+  });
+
   it('persists mutations through the store and ignores crashes on unknown ids', () => {
     const storage = new FakeStorage();
     const store = createSessionsStore(storage);

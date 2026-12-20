@@ -19,12 +19,12 @@ import type { Direction, LimitId, RuleKind, WinMethod } from '../core/types';
 import {
   copyStoredRaw,
   createPersistentSignal,
-  inspectStored,
   type PersistentSignal,
   saveStored,
   type StorageLike,
   type StorageOptions,
   storageKey,
+  type StoredInspection,
 } from './persistence';
 
 /** Multiplier turning `Session.uma` entries into points. */
@@ -307,6 +307,11 @@ const sessionSchema = v.pipe(
   })),
 );
 
+// Write-boundary validation checks the shape only: the transform above sorts
+// entries and fills defaults, which loads and imports need but a rejected
+// write discards.
+const sessionListShapeSchema = v.array(sessionShapeSchema);
+
 export const sessionsSchema = v.array(sessionSchema);
 
 /** Storage key name of the diagnostic copy of sessions dropped at load. */
@@ -504,6 +509,7 @@ export function createSessionsStore(
   storage?: StorageLike,
   events?: EventTarget,
 ): SessionsStore {
+  const storageOptions: StorageOptions = { storage };
   const persisted = createPersistentSignal(
     SESSIONS_STORAGE_NAME,
     sessionsSchema,
@@ -511,13 +517,16 @@ export function createSessionsStore(
     // Sessions have shipped at version 1 only; the hook exists so the next
     // bump upgrades stored tables instead of quarantining them.
     {
+      ...storageOptions,
       events,
       merge: mergeSessions,
       migrate: migrateSessions,
-      storage,
+      onInspection: inspection => {
+        backupRejectedPayload(inspection, storageOptions);
+      },
     },
   );
-  dropInvalidSessions(persisted, { storage });
+  dropInvalidSessions(persisted, storageOptions);
 
   const update = (
     sessionId: string,
@@ -1056,7 +1065,7 @@ export function updateSessionTable(
  * debounced flush, so every write path rejects it first.
  */
 function assertSessionsSchema(sessions: readonly Session[]): void {
-  const parsed = v.safeParse(sessionsSchema, sessions);
+  const parsed = v.safeParse(sessionListShapeSchema, sessions);
   if (!parsed.success) {
     throw new SessionError([
       { code: 'invalidSession', issues: [v.summarize(parsed.issues)] },
@@ -1100,16 +1109,15 @@ function assertValidEntries(
 
 /**
  * A sessions payload this build cannot load (unreadable, newer version or
- * schema-mismatching) never reaches `dropInvalidSessions`, because `loadStored`
- * already fell back to an empty list. Copies the raw stored text to the dropped
- * key before the store's first write can overwrite it, so the data survives.
+ * schema-mismatching) never reaches `dropInvalidSessions`, because the store
+ * already fell back to an empty list. The initial load hands its inspection to
+ * this hook, so the raw stored text is copied to the dropped key before the
+ * store's first write can overwrite it, without inspecting the JSON again.
  */
-function backupRejectedPayload(options: StorageOptions): void {
-  const inspection = inspectStored(
-    SESSIONS_STORAGE_NAME,
-    sessionsSchema,
-    options,
-  );
+function backupRejectedPayload(
+  inspection: StoredInspection<Session[]>,
+  options: StorageOptions,
+): void {
   if (inspection.state !== 'rejected') {
     return;
   }
@@ -1141,7 +1149,6 @@ function dropInvalidSessions(
   persisted: PersistentSignal<Session[]>,
   options: StorageOptions,
 ): void {
-  backupRejectedPayload(options);
   const loaded = persisted.value();
   const valid: Session[] = [];
   const dropped: Session[] = [];

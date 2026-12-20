@@ -8,6 +8,7 @@ import {
   saveStored,
   storageKey,
   type StorageLike,
+  type StoredInspection,
 } from './persistence';
 
 const pointsSchema = v.object({ points: v.number() });
@@ -300,6 +301,50 @@ describe('createPersistentSignal', () => {
     expect(storage.getItem(storageKey('versioned-write', 2))).toBe(
       JSON.stringify({ data: { points: 4 }, version: 2 }),
     );
+    signal.dispose();
+  });
+
+  it('reports the initial load outcome to onInspection', () => {
+    const storage = new FakeStorage();
+    saveStored('inspected', pointsSchema, { points: 5 }, { storage });
+    const outcomes: StoredInspection<{ points: number }>[] = [];
+    const signal = createPersistentSignal(
+      'inspected',
+      pointsSchema,
+      { points: 0 },
+      {
+        onInspection: outcome => outcomes.push(outcome),
+        storage,
+      },
+    );
+
+    expect(outcomes).toEqual([{ state: 'loaded', value: { points: 5 } }]);
+    expect(signal.value()).toEqual({ points: 5 });
+    signal.dispose();
+  });
+
+  it('reports a rejected payload to onInspection before falling back', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = new FakeStorage();
+    storage.setItem(
+      storageKey('inspected-bad'),
+      JSON.stringify({ data: { points: 'five' }, version: 1 }),
+    );
+    const outcomes: StoredInspection<{ points: number }>[] = [];
+    const signal = createPersistentSignal(
+      'inspected-bad',
+      pointsSchema,
+      { points: 0 },
+      {
+        onInspection: outcome => outcomes.push(outcome),
+        storage,
+      },
+    );
+
+    expect(outcomes).toEqual([
+      { reason: 'stored data does not match the schema', state: 'rejected' },
+    ]);
+    expect(signal.value()).toEqual({ points: 0 });
     signal.dispose();
   });
 
