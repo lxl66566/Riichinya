@@ -4,6 +4,9 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { STORAGE_VERSION, storageKey } from '../src/store/persistence';
+import { SESSIONS_STORAGE_NAME } from '../src/store/sessions';
+
 /** Accessible name of the app shell navigation (header and tab bar). */
 export const NAV_LABEL = '主导航';
 
@@ -206,12 +209,16 @@ export async function seedSessions(
   sessions: readonly StoredSession[],
 ): Promise<void> {
   await page.goto('./#/game');
-  await page.evaluate(payload => {
-    localStorage.setItem(
-      'riichinya:sessions:v1',
-      JSON.stringify({ data: payload, version: 1 }),
-    );
-  }, sessions as StoredSession[]);
+  await page.evaluate(
+    ({ key, payload, version }) => {
+      localStorage.setItem(key, JSON.stringify({ data: payload, version }));
+    },
+    {
+      key: storageKey(SESSIONS_STORAGE_NAME),
+      payload: sessions as StoredSession[],
+      version: STORAGE_VERSION,
+    },
+  );
   await page.reload();
 }
 

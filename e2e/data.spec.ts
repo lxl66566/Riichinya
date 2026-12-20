@@ -2,6 +2,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 import { expect, test, type Download, type Page } from '@playwright/test';
 
+import { STORAGE_VERSION, storageKey } from '../src/store/persistence';
+import {
+  DROPPED_SESSIONS_STORAGE_NAME,
+  SESSIONS_STORAGE_NAME,
+} from '../src/store/sessions';
 import {
   createSession,
   entryLog,
@@ -9,6 +14,9 @@ import {
   NAV_LABEL,
   watchPageErrors,
 } from './helpers';
+
+const SESSIONS_KEY = storageKey(SESSIONS_STORAGE_NAME);
+const DROPPED_KEY = storageKey(DROPPED_SESSIONS_STORAGE_NAME);
 
 /** Shape of the backup file written by `exportAll`. */
 interface Backup {
@@ -87,21 +95,23 @@ async function openImport(page: Page): Promise<void> {
  */
 async function quarantineStoredSessions(page: Page): Promise<void> {
   await expect
-    .poll(() =>
-      page.evaluate(() => localStorage.getItem('riichinya:sessions:v1')),
-    )
+    .poll(() => page.evaluate(key => localStorage.getItem(key), SESSIONS_KEY))
     .not.toBeNull();
-  await page.evaluate(() => {
-    const raw = localStorage.getItem('riichinya:sessions:v1');
-    if (raw === null) {
-      throw new Error('the sessions store was not written');
-    }
-    localStorage.setItem('riichinya:sessions-dropped:v1', raw);
-    localStorage.setItem(
-      'riichinya:sessions:v1',
-      JSON.stringify({ data: [], version: 1 }),
-    );
-  });
+  await page.evaluate(
+    ({ droppedKey, sessionsKey, version }) => {
+      const raw = localStorage.getItem(sessionsKey);
+      if (raw === null) {
+        throw new Error('the sessions store was not written');
+      }
+      localStorage.setItem(droppedKey, raw);
+      localStorage.setItem(sessionsKey, JSON.stringify({ data: [], version }));
+    },
+    {
+      droppedKey: DROPPED_KEY,
+      sessionsKey: SESSIONS_KEY,
+      version: STORAGE_VERSION,
+    },
+  );
 }
 
 /** Session with one recorded hand, so the backup carries entries too. */
@@ -294,8 +304,9 @@ test('restores quarantined sessions from the dropped slot', async ({
   await expect(page.getByText(countsText(0, 0))).toBeVisible();
   await expect(page.getByText('隔离区保存了 1 个对局')).toBeVisible();
 
-  const droppedRaw = await page.evaluate(() =>
-    localStorage.getItem('riichinya:sessions-dropped:v1'),
+  const droppedRaw = await page.evaluate(
+    key => localStorage.getItem(key),
+    DROPPED_KEY,
   );
   expect(await downloadDropped(page)).toBe(droppedRaw);
 
@@ -313,9 +324,7 @@ test('restores quarantined sessions from the dropped slot', async ({
     page.getByRole('heading', { level: 3, name: '隔离数据' }),
   ).toBeHidden();
   expect(
-    await page.evaluate(() =>
-      localStorage.getItem('riichinya:sessions-dropped:v1'),
-    ),
+    await page.evaluate(key => localStorage.getItem(key), DROPPED_KEY),
   ).toBeNull();
 
   await navigate(page, '对局记分');
@@ -329,9 +338,9 @@ test('restores quarantined sessions from the dropped slot', async ({
 test('keeps a corrupt dropped payload downloadable', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/settings');
-  await page.evaluate(() => {
-    localStorage.setItem('riichinya:sessions-dropped:v1', '{"data": [');
-  });
+  await page.evaluate(key => {
+    localStorage.setItem(key, '{"data": [');
+  }, DROPPED_KEY);
   await page.reload();
 
   await expect(
