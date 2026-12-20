@@ -767,7 +767,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     hanClosed: 13,
     hanOpen: 13,
     key: 'daisangen',
-    stacking: '三元役牌不计；有包牌',
+    stacking: '三元役牌不计；包牌暂未计入',
     yakumanMultiplier: 1,
   },
   {
@@ -827,7 +827,7 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     hanClosed: 26,
     hanOpen: 26,
     key: 'daisuushii',
-    stacking: '二倍役满；有包牌；与字一色、四暗刻叠加',
+    stacking: '二倍役满；包牌暂未计入；与字一色、四暗刻叠加',
     yakumanMultiplier: 2,
   },
   {

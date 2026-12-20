@@ -133,11 +133,11 @@ const YAKU_TEXT: Record<YakuName, ReferenceYakuText> = {
   },
   daisangen: {
     description: '三元牌の刻子三副',
-    stacking: '三元牌の役牌は数えない。責任払いあり',
+    stacking: '三元牌の役牌は数えない。責任払いは未対応',
   },
   daisuushii: {
     description: '風牌の刻子四副。ダブル役満',
-    stacking: 'ダブル役満。責任払いあり。字一色・四暗刻と重なる',
+    stacking: 'ダブル役満。責任払いは未対応。字一色・四暗刻と重なる',
   },
   'double-riichi': {
     description: '第一巡に誰も鳴いていない時に立直する',
