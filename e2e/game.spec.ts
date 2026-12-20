@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { storageKey } from '../src/store/persistence';
 import {
   createSession,
   deleteEntry,
@@ -16,6 +17,9 @@ import {
 } from './helpers';
 
 const PLAYERS = ['玩家甲', '玩家乙', '玩家丙', '玩家丁'] as const;
+
+/** Storage key of the settings store, derived from the persistence version. */
+const SETTINGS_KEY = storageKey('settings');
 
 /** Uma the 四麻 preset pays per rank, in the display format of the board. */
 const YONMA_UMA = ['+15,000', '+5,000', '-5,000', '-15,000'] as const;
@@ -621,9 +625,7 @@ test('create dialog follows the default rule from settings', async ({
   await defaultRule.getByRole('button', { name: '三麻' }).click();
   // The store writes behind a debounce, so wait for the payload, not the UI.
   await expect
-    .poll(() =>
-      page.evaluate(() => localStorage.getItem('riichinya:settings:v1')),
-    )
+    .poll(() => page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY))
     .toContain('sanma');
 
   await page.goto('./#/game');
