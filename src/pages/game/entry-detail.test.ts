@@ -5,7 +5,7 @@ import {
   createSession,
   type SessionEntry,
 } from '../../store/sessions';
-import { entryLogLabel, handDetailLabel } from './entry-detail';
+import { entryLogLabel, handDetailLabel, hasHandRoles } from './entry-detail';
 import { handDetail } from './hand-quick';
 
 const QUICK_RON = {
@@ -151,5 +151,45 @@ describe('entry log label', () => {
     };
 
     expect(entryLogLabel(entry, 'ja')).toBe('立直 · 甲');
+  });
+
+  it('rebuilds riichi and adjust labels from details and current names', () => {
+    const session = createSession({
+      createdAt: 1,
+      name: '测试',
+      playerNames: ['甲', '乙', '丙', '丁'],
+      rule: 'yonma',
+    });
+    const first = session.players[0];
+    const second = session.players[1];
+    if (!first || !second) throw new Error('missing players');
+    const riichi: SessionEntry = {
+      createdAt: 2,
+      deltas: { [first.id]: -1000 },
+      detail: { declarerPlayerId: first.id, source: 'riichi' },
+      id: 'entry-riichi',
+      kind: 'riichi',
+      label: '立直 · 旧名',
+      potDelta: 1000,
+    };
+    const adjust: SessionEntry = {
+      createdAt: 3,
+      deltas: { [second.id]: 500 },
+      detail: { playerId: second.id, source: 'adjust' },
+      id: 'entry-adjust',
+      kind: 'adjust',
+      label: '修正 · 旧名',
+      potDelta: 0,
+    };
+    const renamed = session.players.map(player =>
+      player.id === first.id ? { ...player, name: '梅' } : player,
+    );
+
+    expect(entryLogLabel(riichi, 'ja', session.players)).toBe('立直 · 甲');
+    expect(entryLogLabel(riichi, 'zh', renamed)).toBe('立直 · 梅');
+    expect(entryLogLabel(adjust, 'ja', session.players)).toBe('修正 · 乙');
+    // A detail whose player is gone falls back to the stored label.
+    expect(entryLogLabel(riichi, 'ja', [])).toBe('立直 · 旧名');
+    expect(hasHandRoles(riichi)).toBe(false);
   });
 });

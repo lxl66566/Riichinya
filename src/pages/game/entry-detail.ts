@@ -1,19 +1,33 @@
 /**
- * Log labels rebuilt from a hand entry's structured `detail`. Entries keep
- * their stored `label` as a portable zh string; `detail` lets the log render
- * the same hand in the language of the UI.
+ * Log labels rebuilt from structured entry details. Entries keep their stored
+ * `label` as a portable zh string; `detail` lets the log render the same entry
+ * in the language of the UI and with current player names.
  */
 import { YAKU_META } from '../../core/yaku-catalog';
 import type { Locale } from '../../i18n/locale';
 import { messagesFor } from '../../i18n/messages';
 import { limitLabel, seatLabel, winMethodLabel } from '../../i18n/terms';
-import type { HandEntryDetail, SessionEntry } from '../../store/sessions';
+import type {
+  EntryDetail,
+  HandEntryDetail,
+  SessionEntry,
+  SessionPlayer,
+} from '../../store/sessions';
+
+/** Label of a score correction, e.g. `修正 · 甲`. */
+export function adjustEntryLabel(playerName: string, locale: Locale): string {
+  return messagesFor(locale).correctionEntryLabel(playerName);
+}
 
 /** Log label of one entry: localized from its detail, stored `label` otherwise. */
-export function entryLogLabel(entry: SessionEntry, locale: Locale): string {
+export function entryLogLabel(
+  entry: SessionEntry,
+  locale: Locale,
+  players: readonly SessionPlayer[] = [],
+): string {
   return entry.detail === undefined
     ? entry.label
-    : handDetailLabel(entry.detail, locale);
+    : entryDetailLabel(entry.detail, entry.label, locale, players);
 }
 
 export function handDetailLabel(
@@ -64,7 +78,10 @@ export function handDetailLabel(
 /** True when a hand record stores enough roles to be re-calculated in place. */
 export function hasHandRoles(entry: SessionEntry): boolean {
   const detail = entry.detail;
-  if (detail === undefined) {
+  if (
+    detail === undefined ||
+    (detail.source !== 'calculator' && detail.source !== 'quick')
+  ) {
     return false;
   }
   if (
@@ -74,4 +91,35 @@ export function hasHandRoles(entry: SessionEntry): boolean {
     return false;
   }
   return detail.winMethod !== 'ron' || detail.discarderPlayerId !== undefined;
+}
+
+/** Label of a riichi declaration, e.g. `立直 · 甲`. */
+export function riichiEntryLabel(playerName: string, locale: Locale): string {
+  return `${messagesFor(locale).riichi} · ${playerName}`;
+}
+
+function entryDetailLabel(
+  detail: EntryDetail,
+  fallback: string,
+  locale: Locale,
+  players: readonly SessionPlayer[],
+): string {
+  if (detail.source === 'calculator' || detail.source === 'quick') {
+    return handDetailLabel(detail, locale);
+  }
+  if (detail.source === 'riichi') {
+    const name = playerNameOf(players, detail.declarerPlayerId);
+    return name === undefined ? fallback : riichiEntryLabel(name, locale);
+  }
+  const name = playerNameOf(players, detail.playerId);
+  return name === undefined ? fallback : adjustEntryLabel(name, locale);
+}
+
+function playerNameOf(
+  players: readonly SessionPlayer[],
+  playerId: string | undefined,
+): string | undefined {
+  return playerId === undefined
+    ? undefined
+    : players.find(player => player.id === playerId)?.name;
 }

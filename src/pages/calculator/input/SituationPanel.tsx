@@ -137,7 +137,7 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
           onChange={wind => {
             patch({ roundWind: wind });
           }}
-          options={(['east', 'south', 'west'] as const).map(wind => ({
+          options={seatsFor(props.value.rule).map(wind => ({
             label: seatLabel(wind, locale()),
             value: wind,
           }))}

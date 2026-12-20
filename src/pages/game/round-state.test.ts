@@ -51,4 +51,38 @@ describe('round state progression', () => {
     expect(next.roundWind).toBe('south');
     expect(next.roundNumber).toBe(1);
   });
+
+  it('reaches north after west 4 in yonma', () => {
+    const session = {
+      ...sessionOf(),
+      roundNumber: 4,
+      roundWind: 'west' as const,
+    };
+    const next = nextRoundState(session, 'rotate');
+
+    expect(next.roundWind).toBe('north');
+    expect(next.roundNumber).toBe(1);
+    expect(next.dealerPlayerId).toBe(session.players[1]?.id);
+  });
+
+  it('stays at the final round marker instead of wrapping', () => {
+    const yonma = {
+      ...sessionOf(),
+      roundNumber: 4,
+      roundWind: 'north' as const,
+    };
+    const yonmaNext = nextRoundState(yonma, 'rotate');
+    expect(yonmaNext.roundWind).toBeUndefined();
+    expect(yonmaNext.roundNumber).toBeUndefined();
+    expect(yonmaNext.dealerPlayerId).toBe(yonma.players[1]?.id);
+
+    const sanma = {
+      ...sessionOf('sanma'),
+      roundNumber: 3,
+      roundWind: 'west' as const,
+    };
+    const sanmaNext = nextRoundState(sanma, 'rotate');
+    expect(sanmaNext.roundWind).toBeUndefined();
+    expect(sanmaNext.roundNumber).toBeUndefined();
+  });
 });

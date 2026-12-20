@@ -6,6 +6,7 @@ import NumberStepper from '../../components/ui/NumberStepper';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
+import { seatsFor } from '../../core/rules';
 import type { Direction } from '../../core/types';
 import { seatLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
@@ -40,7 +41,7 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
   const [error, setError] = createSignal('');
 
   const windOptions = createMemo<readonly SegmentedOption<Direction>[]>(() =>
-    (['east', 'south', 'west'] as const).map(wind => ({
+    seatsFor(props.session.rule).map(wind => ({
       label: seatLabel(wind, locale()),
       value: wind,
     })),

@@ -47,7 +47,7 @@ describe('entry validation helpers', () => {
   it('summarizes the deltas of an entry for the delete confirmation', () => {
     const session = createSession({
       name: '测试对局',
-      playerNames: ['甲', '乙'],
+      playerNames: ['甲', '乙', '丙', '丁'],
       rule: 'yonma',
     });
     const entry: SessionEntry = {
@@ -60,10 +60,10 @@ describe('entry validation helpers', () => {
     };
 
     expect(entryDeltaSummary(session, entry, 'zh')).toBe(
-      '甲 -1,000 · 乙 0 · 供托 +1,000',
+      '甲 -1,000 · 乙 0 · 丙 0 · 丁 0 · 供托 +1,000',
     );
     expect(entryDeltaSummary(session, entry, 'ja')).toBe(
-      '甲 -1,000 · 乙 0 · 供託 +1,000',
+      '甲 -1,000 · 乙 0 · 丙 0 · 丁 0 · 供託 +1,000',
     );
   });
 });

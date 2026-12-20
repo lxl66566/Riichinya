@@ -14,13 +14,21 @@ import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
 import { useMessages } from '../../i18n/use-messages';
-import type {
-  EntryKind,
-  HandEntryDetail,
-  Session,
-  SessionEntry,
+import {
+  type EntryDetail,
+  type EntryKind,
+  potBeforeEntry,
+  RIICHI_STICK_VALUE,
+  type Session,
+  type SessionEntry,
 } from '../../store/sessions';
-import { parseIntegerInput, signedPoints, sumDeltas } from './deltas';
+import {
+  formatPoints,
+  parseIntegerInput,
+  signedPoints,
+  sumDeltas,
+} from './deltas';
+import { riichiEntryLabel } from './entry-detail';
 import { PointsField, TextField } from './Fields';
 
 export interface EntryDialogProps {
@@ -35,7 +43,7 @@ export interface EntryDialogProps {
 export interface EntryDraft {
   deltas: Record<string, number>;
   /** Cleared on edits, so a hand-edited label wins over the stored detail. */
-  detail?: HandEntryDetail | undefined;
+  detail?: EntryDetail | undefined;
   kind: EntryKind;
   label: string;
   potDelta: number;
@@ -49,6 +57,11 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
     { label: t().kindRiichi, value: 'riichi' },
     { label: t().kindAdjust, value: 'adjust' },
   ]);
+  const declarerOptions = (): SegmentedOption<string>[] =>
+    props.session.players.map(player => ({
+      label: player.name,
+      value: player.id,
+    }));
   const [kind, setKind] = createSignal<EntryKind>(
     untrack(() => props.entry?.kind ?? 'hand'),
   );
@@ -66,12 +79,58 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
     ),
   );
   const [potText, setPotText] = createSignal(
-    untrack(() => String(props.entry?.potDelta ?? 0)),
+    untrack(() =>
+      String(props.entry?.kind === 'adjust' ? props.entry.potDelta : 0),
+    ),
+  );
+  const [declarerId, setDeclarerId] = createSignal(
+    untrack(() => {
+      const detail = props.entry?.detail;
+      if (
+        detail?.source === 'riichi' &&
+        detail.declarerPlayerId !== undefined &&
+        props.session.players.some(
+          player => player.id === detail.declarerPlayerId,
+        )
+      ) {
+        return detail.declarerPlayerId;
+      }
+      if (props.entry?.kind === 'riichi') {
+        const payer = Object.entries(props.entry.deltas).find(
+          ([, delta]) => delta < 0,
+        )?.[0];
+        if (
+          payer !== undefined &&
+          props.session.players.some(player => player.id === payer)
+        ) {
+          return payer;
+        }
+      }
+      return props.session.players[0]?.id ?? '';
+    }),
+  );
+  const [sticksText, setSticksText] = createSignal(
+    untrack(() => {
+      const potDelta = props.entry?.potDelta ?? 0;
+      return props.entry?.kind === 'riichi' &&
+        potDelta > 0 &&
+        potDelta % RIICHI_STICK_VALUE === 0
+        ? String(potDelta / RIICHI_STICK_VALUE)
+        : '1';
+    }),
   );
   const [error, setError] = createSignal('');
 
+  // Pot replayed before the entry being edited; a new entry sees the whole pot.
+  const potBefore = (): number => potBeforeEntry(props.session, props.entry);
+  const autoPotDelta = (): number => (kind() === 'hand' ? 0 - potBefore() : 0);
+
   const liveSum = createMemo<number | undefined>(() => {
-    let sum = parseIntegerInput(potText());
+    if (kind() === 'riichi') {
+      return undefined;
+    }
+    let sum =
+      kind() === 'adjust' ? parseIntegerInput(potText()) : autoPotDelta();
     if (sum === undefined) {
       return undefined;
     }
@@ -96,10 +155,44 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
     label();
     deltaTexts();
     potText();
+    declarerId();
+    sticksText();
     setError('');
   });
 
   const submit = () => {
+    if (kind() === 'riichi') {
+      const declarer = props.session.players.find(
+        player => player.id === declarerId(),
+      );
+      if (!declarer) {
+        setError(t().gamePlayerMissing);
+        return;
+      }
+      const sticks = parseIntegerInput(sticksText());
+      if (sticks === undefined || sticks < 1) {
+        setError(t().entryRiichiSticksRequired);
+        return;
+      }
+      const amount = sticks * RIICHI_STICK_VALUE;
+      const deltas: Record<string, number> = {};
+      for (const player of props.session.players) {
+        deltas[player.id] = player.id === declarer.id ? -amount : 0;
+      }
+      const failure = props.onSubmit({
+        deltas,
+        detail: { declarerPlayerId: declarer.id, source: 'riichi' },
+        kind: 'riichi',
+        label: riichiEntryLabel(declarer.name, 'zh'),
+        potDelta: amount,
+      });
+      if (failure === undefined) {
+        props.onClose();
+      } else {
+        setError(failure);
+      }
+      return;
+    }
     const entryLabel = label().trim();
     if (entryLabel === '') {
       setError(t().entryNoteRequired);
@@ -114,7 +207,8 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       }
       deltas[player.id] = value;
     }
-    const potDelta = parseIntegerInput(potText());
+    const potDelta =
+      kind() === 'adjust' ? parseIntegerInput(potText()) : autoPotDelta();
     if (potDelta === undefined) {
       setError(t().potDeltaIntegerRequired);
       return;
@@ -161,36 +255,63 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
           options={kindOptions()}
           value={kind()}
         />
-        <TextField
-          label={t().entryNoteField}
-          onChange={setLabel}
-          placeholder={t().entryNotePlaceholder}
-          value={label()}
-        />
-        <p class="game-form-hint">
-          {kind() === 'adjust' ? t().entryAdjustHint : t().entrySumHint}
-          {liveSum() === undefined
-            ? undefined
-            : t().entryLiveSum(signedPoints(liveSum() ?? 0))}
-        </p>
-        <div class="game-field-row">
-          <For each={props.session.players}>
-            {player => (
-              <PointsField
-                label={player.name}
-                onChange={value => {
-                  updateDelta(player.id, value);
-                }}
-                value={deltaTexts()[player.id] ?? '0'}
-              />
-            )}
-          </For>
-        </div>
-        <PointsField
-          label={t().potDeltaField}
-          onChange={setPotText}
-          value={potText()}
-        />
+        <Show when={kind() !== 'riichi'}>
+          <TextField
+            label={t().entryNoteField}
+            onChange={setLabel}
+            placeholder={t().entryNotePlaceholder}
+            value={label()}
+          />
+        </Show>
+        <Show when={kind() === 'riichi'}>
+          <div class="game-field">
+            <span class="game-field-label">{t().riichiDeclarers}</span>
+            <SegmentedControl
+              label={t().riichiDeclarers}
+              onChange={setDeclarerId}
+              options={declarerOptions()}
+              value={declarerId()}
+            />
+          </div>
+          <PointsField
+            label={t().riichiSticksField}
+            onChange={setSticksText}
+            value={sticksText()}
+          />
+        </Show>
+        <Show when={kind() !== 'riichi'}>
+          <p class="game-form-hint">
+            {kind() === 'adjust' ? t().entryAdjustHint : t().entrySumHint}
+            {liveSum() === undefined
+              ? undefined
+              : t().entryLiveSum(signedPoints(liveSum() ?? 0))}
+          </p>
+          <Show when={kind() === 'hand'}>
+            <p class="game-form-hint">
+              {t().entryHandPotHint(formatPoints(potBefore()))}
+            </p>
+          </Show>
+          <div class="game-field-row">
+            <For each={props.session.players}>
+              {player => (
+                <PointsField
+                  label={player.name}
+                  onChange={value => {
+                    updateDelta(player.id, value);
+                  }}
+                  value={deltaTexts()[player.id] ?? '0'}
+                />
+              )}
+            </For>
+          </div>
+          <Show when={kind() === 'adjust'}>
+            <PointsField
+              label={t().potDeltaField}
+              onChange={setPotText}
+              value={potText()}
+            />
+          </Show>
+        </Show>
         <Show when={error() !== ''}>
           <p class="game-form-error">{error()}</p>
         </Show>

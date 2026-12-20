@@ -64,7 +64,8 @@ describe('standings board rows', () => {
   });
 
   it('leaves uma and the projection unset for an incomplete 四麻 table', () => {
-    const board = boardRows(sessionOf('yonma', ['甲', '乙', '丙']));
+    const full = sessionOf('yonma', ['甲', '乙', '丙', '丁']);
+    const board = boardRows({ ...full, players: full.players.slice(0, 3) });
 
     expect(board.full).toBe(false);
     expect(board.rows).toHaveLength(3);

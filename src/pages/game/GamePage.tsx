@@ -36,7 +36,12 @@ import {
   formatPoints,
   signedPoints,
 } from './deltas';
-import { entryLogLabel, hasHandRoles } from './entry-detail';
+import {
+  adjustEntryLabel,
+  entryLogLabel,
+  hasHandRoles,
+  riichiEntryLabel,
+} from './entry-detail';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog, { type EntryLogUndo } from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
@@ -277,13 +282,15 @@ function GamePage(): JSX.Element {
   };
 
   /** Undo affordance of one session; the target belongs to the session it came from. */
-  const undoFor = (sessionId: string): EntryLogUndo | undefined => {
+  const undoFor = (session: Session): EntryLogUndo | undefined => {
     const target = deleted();
-    if (target?.sessionId !== sessionId) {
+    if (target?.sessionId !== session.id) {
       return undefined;
     }
     return {
-      label: t().undoDeletedEntry(entryLogLabel(target.entry, locale())),
+      label: t().undoDeletedEntry(
+        entryLogLabel(target.entry, locale(), session.players),
+      ),
       onUndo: handleUndoDelete,
     };
   };
@@ -297,9 +304,10 @@ function GamePage(): JSX.Element {
       store.addEntry(session.id, {
         createdAt: nextEntryCreatedAt(session),
         deltas: { [playerId]: -RIICHI_STICK_VALUE },
+        detail: { declarerPlayerId: playerId, source: 'riichi' },
         id: newId(),
         kind: 'riichi',
-        label: `${t().riichi} · ${player.name}`,
+        label: riichiEntryLabel(player.name, 'zh'),
         potDelta: RIICHI_STICK_VALUE,
       });
     } catch (caught) {
@@ -325,9 +333,10 @@ function GamePage(): JSX.Element {
       store.addEntry(session.id, {
         createdAt: nextEntryCreatedAt(session),
         deltas: { [playerId]: delta },
+        detail: { playerId, source: 'adjust' },
         id: newId(),
         kind: 'adjust',
-        label: t().correctionEntryLabel(player.name),
+        label: adjustEntryLabel(player.name, 'zh'),
         potDelta: 0,
       });
       return undefined;
@@ -495,7 +504,7 @@ function GamePage(): JSX.Element {
                 setDialog({ entry, kind: 'editEntry' });
               }}
               session={session()}
-              undo={undoFor(session().id)}
+              undo={undoFor(session())}
             />
           </div>
         )}
@@ -561,7 +570,7 @@ function GamePage(): JSX.Element {
         {target => (
           <ConfirmDialog
             body={t().deleteEntryBody(
-              entryLogLabel(target().entry, locale()),
+              entryLogLabel(target().entry, locale(), target().session.players),
               entryDeltaSummary(target().session, target().entry, locale()),
             )}
             confirmLabel={t().remove}

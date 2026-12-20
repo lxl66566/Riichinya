@@ -1,3 +1,4 @@
+import { seatsFor } from '../../core/rules';
 /**
  * Round progression helpers. The table stores its current dealer, round wind,
  * hand number and honba explicitly; the quick actions only propose the next
@@ -28,12 +29,20 @@ export function nextRoundState(
     session.players[0];
   const nextNumber = session.roundNumber + 1;
   if (nextNumber > RULE_PLAYER_COUNT[session.rule]) {
-    return {
-      dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
-      honba: 0,
-      roundNumber: 1,
-      roundWind: nextWind(session.roundWind),
-    };
+    const nextWind = followingWind(session);
+    // The last wind of the rule has no further round; rotating keeps the
+    // finished marker instead of wrapping back to its first hand.
+    return nextWind === session.roundWind
+      ? {
+          dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
+          honba: 0,
+        }
+      : {
+          dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
+          honba: 0,
+          roundNumber: 1,
+          roundWind: nextWind,
+        };
   }
   return {
     dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
@@ -47,13 +56,9 @@ export function roundLabelText(session: Session): string {
   return `${seatLabel(session.roundWind, 'ja')}${String(session.roundNumber)}局`;
 }
 
-function nextWind(wind: Direction): Direction {
-  switch (wind) {
-    case 'east':
-      return 'south';
-    case 'south':
-      return 'west';
-    default:
-      return wind;
-  }
+/** Next wind in the rule's seat order, or the same wind at the last one. */
+function followingWind(session: Session): Direction {
+  const winds = seatsFor(session.rule);
+  const index = winds.indexOf(session.roundWind);
+  return winds[Math.min(index + 1, winds.length - 1)] ?? session.roundWind;
 }

@@ -21,12 +21,14 @@ import { winMethodLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   dealerSeatIndex,
+  entryWriteFailures,
+  potBeforeEntry,
   RIICHI_STICK_VALUE,
   type CalculatorHandDetail,
   type HandEntryDetail,
   type Session,
-  sessionPot,
   type SessionEntry,
+  sessionPot,
 } from '../../store/sessions';
 import {
   DELTA_CHIP_CLASS,
@@ -80,7 +82,12 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
   const t = useMessages();
   const locale = useLocale();
   const stored = untrack(() => props.entry);
-  const storedDetail = stored?.detail;
+  const storedDetail = (() => {
+    const detail = stored?.detail;
+    return detail?.source === 'calculator' || detail?.source === 'quick'
+      ? detail
+      : undefined;
+  })();
   const calculatorEdit = storedDetail?.source === 'calculator';
   const editing = stored !== undefined;
 
@@ -114,7 +121,11 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
     if (stored !== undefined && stored.potDelta % RIICHI_STICK_VALUE === 0) {
       return String(Math.max(0, -stored.potDelta / RIICHI_STICK_VALUE));
     }
-    return '0';
+    // A new hand collects the whole pot, so the field starts at its stick count.
+    const pot = sessionPot(props.session);
+    return pot % RIICHI_STICK_VALUE === 0
+      ? String(pot / RIICHI_STICK_VALUE)
+      : String(Math.floor(pot / RIICHI_STICK_VALUE));
   });
   const initialHonba = untrack(() =>
     storedDetail !== undefined
@@ -240,9 +251,21 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       const winMethod = effectiveMethod();
       const honbaValue = requireInteger(currentHonba(), t().honbaField, t());
       const sticks = requireInteger(sticksText(), t().riichiSticks, t());
-      const availablePot = sessionPot(props.session) - (stored?.potDelta ?? 0);
+      // Replay the entries before this one, so an edit sees the pot it had when
+      // it was recorded rather than the pot after later entries.
+      const availablePot = potBeforeEntry(props.session, stored);
+      if (availablePot % RIICHI_STICK_VALUE !== 0) {
+        throw new Error(t().quickPotNotWhole(availablePot));
+      }
       assertPotCovers(sticks, availablePot);
       const potDelta = 0 - sticks * RIICHI_STICK_VALUE;
+      const potIssue = entryWriteFailures(
+        { deltas: {}, id: stored?.id ?? 'preview', kind: 'hand', potDelta },
+        availablePot,
+      )[0];
+      if (potIssue?.code === 'potLeftover') {
+        throw new Error(t().quickPotLeftover(potIssue.pot, sticks));
+      }
       const discarderPlayer = players[discarderSeat()];
       if (winMethod === 'ron' && discarderPlayer === undefined) {
         throw new Error(t().gamePlayerMissing);

@@ -82,7 +82,7 @@ function EntryLog(props: EntryLogProps): JSX.Element {
                     {t()[KIND_BADGES[entry.kind].label]}
                   </Badge>
                   <span class="font-semibold wrap-anywhere">
-                    {entryLogLabel(entry, locale())}
+                    {entryLogLabel(entry, locale(), props.session.players)}
                   </span>
                 </div>
                 <div class="flex gap-1">

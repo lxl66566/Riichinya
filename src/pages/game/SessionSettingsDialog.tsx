@@ -10,11 +10,14 @@ import {
   type JSX,
 } from 'solid-js';
 
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { cx } from '../../components/ui/cx';
 import Dialog from '../../components/ui/Dialog';
 import Hint from '../../components/ui/Hint';
+import SegmentedControl, {
+  type SegmentedOption,
+} from '../../components/ui/SegmentedControl';
+import type { RuleKind } from '../../core/types';
 import { useMessages } from '../../i18n/use-messages';
 import {
   RULE_PLAYER_COUNT,
@@ -24,7 +27,7 @@ import {
 } from '../../store/sessions';
 import { parseIntegerInput, signedPoints } from './deltas';
 import { PointsField, TextField } from './Fields';
-import { parseSettlementFields } from './session-form';
+import { parseSettlementFields, sessionPresetFields } from './session-form';
 
 export interface SessionSettingsDialogProps {
   onClose: () => void;
@@ -39,15 +42,19 @@ export interface SessionSettingsDraft {
 }
 
 /**
- * Edits the name and preset of a stored table in one dialog. The fields start
- * at the stored values so a single wrong value stays one edit away; the rule
- * stays fixed because a live log cannot change seat count, and players are
- * renamed from the board instead.
+ * Edits the name, rule and preset of a stored table in one dialog. The fields
+ * start at the stored values so a single wrong value stays one edit away;
+ * players are renamed from the board instead.
  */
 function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
   const t = useMessages();
   const stored = untrack(() => props.session);
-  const playerCount = RULE_PLAYER_COUNT[stored.rule];
+  const ruleOptions = createMemo<readonly SegmentedOption<RuleKind>[]>(() => [
+    { label: t().ruleName('yonma'), value: 'yonma' },
+    { label: t().ruleName('sanma'), value: 'sanma' },
+  ]);
+  const [rule, setRule] = createSignal<RuleKind>(stored.rule);
+  const playerCount = (): number => RULE_PLAYER_COUNT[rule()];
   const [name, setName] = createSignal(stored.name);
   const [startScore, setStartScore] = createSignal(String(stored.startScore));
   const [returnScore, setReturnScore] = createSignal(
@@ -73,12 +80,22 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
     setError('');
   });
 
+  const changeRule = (next: RuleKind) => {
+    setRule(next);
+    // The new rule brings its own uma count; seats beyond its table are dropped.
+    setUmaTexts(sessionPresetFields(next).uma);
+    setOrder(
+      stored.players.slice(0, RULE_PLAYER_COUNT[next]).map(player => player.id),
+    );
+    setError('');
+  };
+
   // Warns instead of blocking, like the create dialog: a host may deliberately
   // run an uneven table.
   const drift = createMemo(() => {
     const table = parseSettlementFields(
       { returnScore: returnScore(), startScore: startScore(), uma: umaTexts() },
-      playerCount,
+      playerCount(),
     );
     return table === undefined ? 0 : settlementDrift(table);
   });
@@ -177,7 +194,7 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
       return;
     }
     const uma: number[] = [];
-    for (const text of umaTexts().slice(0, playerCount)) {
+    for (const text of umaTexts().slice(0, playerCount())) {
       const value = parseIntegerInput(text);
       if (value === undefined) {
         setError(t().umaIntegerRequired);
@@ -190,6 +207,7 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
       table: {
         playerOrder: order(),
         returnScore: returnScoreValue,
+        rule: rule(),
         startScore: startScoreValue,
         uma,
       },
@@ -223,9 +241,12 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
         />
         <div class="game-field">
           <span class="game-field-label">{t().rule}</span>
-          <div>
-            <Badge tone="neutral">{t().ruleName(stored.rule)}</Badge>
-          </div>
+          <SegmentedControl
+            label={t().rule}
+            onChange={changeRule}
+            options={ruleOptions()}
+            value={rule()}
+          />
         </div>
         <div class="game-field-row">
           <PointsField
@@ -246,7 +267,7 @@ function SessionSettingsDialog(props: SessionSettingsDialogProps): JSX.Element {
             <Hint text={t().umaHint} />
           </span>
           <div class="game-field-row">
-            <Index each={umaTexts().slice(0, playerCount)}>
+            <Index each={umaTexts().slice(0, playerCount())}>
               {(uma, rank) => (
                 <PointsField
                   label={t().rankLabel(rank + 1)}

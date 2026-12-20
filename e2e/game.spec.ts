@@ -429,7 +429,15 @@ test('declares riichi and settles the pot in a quick hand', async ({
   // 親荣和 30符3翻 (5800) plus the stick the winner takes back out of the pot.
   await page.getByRole('button', { name: '快速和了' }).click();
   const hand = page.getByRole('dialog', { name: '快速和了' });
-  await fillField(hand.getByLabel('供托（立直棒）'), '1');
+  const sticks = hand.getByLabel('供托（立直棒）');
+  // A new hand starts with the whole pot and may not leave part of it behind.
+  await expect(sticks).toHaveValue('1');
+  await fillField(sticks, '0');
+  await expect(hand).toContainText(
+    '牌局还有 1000 点供托未取走，已填 0 根；和了必须取走全部供托',
+  );
+  await expect(hand.getByRole('button', { name: '记录和了' })).toBeDisabled();
+  await fillField(sticks, '1');
   await hand.getByRole('button', { name: '记录和了' }).click();
 
   await expect(page.getByText('供托 0')).toBeVisible();
@@ -491,25 +499,25 @@ test('rejects a quick hand that overdraws the pot', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
-test('manual entry moves the pot and checks the balance', async ({ page }) => {
+test('manual entry records a riichi and checks the hand balance', async ({
+  page,
+}) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
   await createSession(page, { name: '手动供托', playerNames: PLAYERS });
 
+  // A riichi entry only asks for the declarer and the stick count.
   await page.getByRole('button', { name: '手动录入' }).click();
-  const dialog = page.getByRole('dialog', { name: '手动录入' });
+  let dialog = page.getByRole('dialog', { name: '手动录入' });
   await dialog
     .getByRole('group', { name: '记录类型' })
     .getByRole('button', { name: '立直' })
     .click();
-  await fillField(dialog.getByLabel('说明'), '立直 · 玩家丁');
-  await fillField(dialog.getByLabel('供托增减'), '1000');
-
-  // A pot move has to be paid by a player, so the balance check rejects it.
-  await dialog.getByRole('button', { name: '保存' }).click();
-  await expect(dialog).toContainText('点数与供托合计必须为 0，当前为 +1,000');
-
-  await fillField(dialog.getByLabel('玩家丁'), '-1000');
+  await dialog
+    .getByRole('group', { name: '立直者' })
+    .getByRole('button', { name: '玩家丁' })
+    .click();
+  await expect(dialog.getByLabel('供托（立直棒）')).toHaveValue('1');
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(dialog).toBeHidden();
 
@@ -525,6 +533,29 @@ test('manual entry moves the pot and checks the balance', async ({ page }) => {
   const entry = entryLog(page).getByRole('listitem');
   await expect(entry).toContainText('立直 · 玩家丁');
   await expect(entry).toContainText('+1,000');
+
+  // A hand takes the whole pot, so the balance check rejects deltas that do not
+  // end at zero against it.
+  await page.getByRole('button', { name: '手动录入' }).click();
+  dialog = page.getByRole('dialog', { name: '手动录入' });
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toContainText('请填写记录说明');
+  await fillField(dialog.getByLabel('说明'), '手动静和');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toContainText('点数与供托合计必须为 0，当前为 -1,000');
+  await fillField(dialog.getByLabel('玩家甲'), '1000');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByText('供托 0')).toBeVisible();
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '26,000',
+    '+1,000',
+    '+15,000',
+    '+16,000',
+  ]);
 
   expectNoPageErrors(errors);
 });
@@ -1022,15 +1053,23 @@ test('corrects the preset of a table that already has entries', async ({
     ['4位', '玩家丁', '22,000', '-3,000', '-15,000', '-18,000'],
   ]);
 
-  // The rule stays fixed: switching would leave seats and log in a table that
-  // deals a different count, so the dialog only shows the stored rule.
+  // The rule is switchable, but with a live log the store keeps the old rule;
+  // the dialog shows the stored rule as the active option.
   await page.getByRole('button', { name: '牌局设置' }).click();
-  await expect(dialog.getByRole('group', { name: '规则' })).toHaveCount(0);
-  await expect(dialog.getByText('四麻', { exact: true })).toBeVisible();
+  const ruleGroup = dialog.getByRole('group', { name: '规则' });
+  await expect(ruleGroup).toBeVisible();
+  await expect(ruleGroup.getByRole('button', { name: '四麻' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(dialog.getByLabel('4位')).toHaveValue('-15');
   await expect(
     dialog.getByRole('button', { name: /^拖动 .* 以调整座位顺序$/ }),
   ).toHaveCount(4);
+  await ruleGroup.getByRole('button', { name: '三麻' }).click();
+  await expect(dialog.getByLabel('3位')).toHaveValue('-15');
+  await dialog.getByRole('button', { name: '保存' }).click();
+  await expect(dialog).toContainText('该对局有 4 名玩家，切换规则需要 3 名');
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('四麻', { exact: true })).toBeVisible();
