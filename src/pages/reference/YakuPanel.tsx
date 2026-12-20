@@ -62,6 +62,10 @@ function YakuPanel(props: YakuPanelProps): JSX.Element {
     })).filter(entry => entry.rows.length > 0),
   );
 
+  const matchCount = createMemo(() =>
+    yakuGroups().reduce((sum, entry) => sum + entry.rows.length, 0),
+  );
+
   return (
     <section class={props.class} id="reference-yaku">
       <h2 class="ref-heading pt-3 text-base font-bold">{t().refPanelYaku}</h2>
@@ -91,6 +95,21 @@ function YakuPanel(props: YakuPanelProps): JSX.Element {
       </div>
       <p class="pt-1 text-xs text-[var(--text-muted)]">
         {t().refYakuMobileHint}
+      </p>
+      {/* A single live region for the match count; with no match it becomes the
+          visible empty state instead of leaving the list area blank. */}
+      <p
+        aria-live="polite"
+        class={
+          yakuGroups().length === 0
+            ? 'pt-3 text-sm text-[var(--text-muted)]'
+            : 'sr-only'
+        }
+        role="status"
+      >
+        {yakuGroups().length === 0
+          ? t().refYakuEmpty
+          : t().refYakuCount(matchCount())}
       </p>
       <For each={yakuGroups()}>
         {entry => (

@@ -317,6 +317,8 @@ export const zh: Messages = {
   refTsumoSplitHint: '自摸：闲家/庄家（庄家支付双倍）',
   refWindPairNote: '* 连风牌（场风与自风相同）雀头按4符计。',
   refYakuClosed: '门清',
+  refYakuCount: count => `共 ${String(count)} 个役种`,
+  refYakuEmpty: '没有匹配的役种',
   refYakuExample: '示例手牌',
   refYakuMobileHint: '数字为门清/副露翻数，0 为无役',
   refYakuOpen: '副露',

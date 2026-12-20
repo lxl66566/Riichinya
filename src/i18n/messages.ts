@@ -292,6 +292,9 @@ export interface Messages {
   refTsumoSplitHint: string;
   refWindPairNote: string;
   refYakuClosed: string;
+  /** Announcement of the filtered yaku count; the argument is the match count. */
+  refYakuCount: (count: number) => string;
+  refYakuEmpty: string;
   refYakuExample: string;
 
   refYakuMobileHint: string;

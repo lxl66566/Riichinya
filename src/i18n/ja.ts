@@ -328,6 +328,8 @@ export const ja: Messages = {
   refTsumoSplitHint: 'ツモ：子/親（親は2倍を支払います）',
   refWindPairNote: '* 連風牌（場風と自風が同じ）の雀頭は4符です。',
   refYakuClosed: '門前',
+  refYakuCount: count => `該当する役は ${String(count)} 件`,
+  refYakuEmpty: '該当する役はありません',
   refYakuExample: '手牌例',
   refYakuMobileHint: '数字は門前/副露の翻数です。0 は無役',
   refYakuOpen: '副露',
@@ -364,7 +366,7 @@ export const ja: Messages = {
   roundNumberField: '局数',
   roundStateAdjust: '局況を調整',
   roundStateHint:
-    '局況の変更はこれからの記分だけに影響し、既存の記録はプレイヤー単位で残ります。',
+    '局況の変更は今後の記録にのみ影響し、既存の記録はプレイヤー単位で残ります。',
   roundStateRenchan: '連荘',
   roundStateRotate: '輪荘',
   roundStateSeats: '座席',

@@ -100,11 +100,21 @@ test('data tables follow the language switch', async ({ page }) => {
   const errors = watchPageErrors(page);
   await openReference(page);
 
-  await page.getByRole('button', { name: '语言' }).click();
-  await page
-    .getByRole('group', { name: '语言' })
-    .getByRole('button', { name: '日本語' })
-    .click();
+  const languageTrigger = page.getByRole('button', { name: '语言' });
+  await languageTrigger.click();
+  // The menu opens on the current choice, arrows move through the options and
+  // Escape closes it back onto the trigger.
+  await expect(page.getByRole('menuitemradio', { name: '中文' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    page.getByRole('menuitemradio', { name: '日本語' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(languageTrigger).toBeFocused();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  await languageTrigger.click();
+  await page.getByRole('menuitemradio', { name: '日本語' }).click();
 
   // The panel chrome was already Japanese; the catalog rows now follow it.
   await expect(
@@ -118,10 +128,7 @@ test('data tables follow the language switch', async ({ page }) => {
 
   // Back to Chinese for the steps after this spec within the same flow.
   await page.getByRole('button', { name: '言語' }).click();
-  await page
-    .getByRole('group', { name: '言語' })
-    .getByRole('button', { name: '中文' })
-    .click();
+  await page.getByRole('menuitemradio', { name: '中文' }).click();
   await expect(page.getByText('门清听牌宣言，押1000点')).toBeVisible();
 
   expectNoPageErrors(errors);
@@ -148,6 +155,13 @@ test('yaku filter narrows the table', async ({ page }) => {
   // Clearing the field brings the full catalog back.
   await panel(page, '役种表').getByRole('searchbox').fill('');
   await expect.poll(() => rows.count()).toBe(unfiltered);
+
+  // A query without a match shows the empty state in the live region.
+  await panel(page, '役种表').getByRole('searchbox').fill('不存在的役种');
+  await expect(rows).toHaveCount(0);
+  await expect(panel(page, '役种表').getByRole('status')).toHaveText(
+    '没有匹配的役种',
+  );
 
   expectNoPageErrors(errors);
 });
