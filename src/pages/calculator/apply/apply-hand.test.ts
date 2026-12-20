@@ -229,15 +229,44 @@ describe('pot settlement', () => {
       deltas: Object.fromEntries(
         session.players.map(player => [
           player.id,
-          player.id === first.id ? 1000 : 0,
+          player.id === first.id ? 2000 : 0,
         ]),
       ),
       id: 'hand',
       kind: 'hand',
       label: '和了',
-      potDelta: -1000,
+      potDelta: -2000,
     });
-    expect(potDeclarerIds(collected)).toEqual([second.id]);
+    expect(potDeclarerIds(collected)).toEqual([]);
+  });
+
+  it('attributes every stick of a multi-stick declarer to that player', () => {
+    const session = sessionOf('yonma');
+    const [first, second] = session.players;
+    if (!first || !second) throw new Error('missing players');
+    const declared = addEntries(session, [
+      {
+        createdAt: 0,
+        deltas: { [first.id]: -2000 },
+        id: 'riichi-east',
+        kind: 'riichi',
+        label: '立直 · 东',
+        potDelta: 2000,
+      },
+      {
+        createdAt: 1,
+        deltas: { [second.id]: -1000 },
+        id: 'riichi-south',
+        kind: 'riichi',
+        label: '立直 · 南',
+        potDelta: 1000,
+      },
+    ]);
+
+    expect(potDeclarerIds(declared)).toEqual([first.id, first.id, second.id]);
+    expect(
+      applyBlockReason(handOf({ riichiSticks: 3 }), declared, 'south', 'zh'),
+    ).toBeUndefined();
   });
 
   it('blocks a hand that would leave part of the pot behind', () => {

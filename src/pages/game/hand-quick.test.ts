@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { entryWriteFailures, RIICHI_STICK_VALUE } from '../../store/sessions';
 import { handDetailLabel } from './entry-detail';
 import {
   assertPotCovers,
@@ -302,6 +303,27 @@ describe('riichi pot', () => {
     });
     expect(quickIssue(1, 1000)).toBeUndefined();
     expect(quickIssue(0, 0)).toBeUndefined();
+  });
+
+  it('matches the store take-all-pot invariant for whole-stick pots', () => {
+    for (const sticks of [0, 1, 2, 3]) {
+      for (const pot of [0, 1000, 2000, 3000]) {
+        const covered = quickIssue(sticks, pot) === undefined;
+        const settled =
+          entryWriteFailures(
+            {
+              deltas: {},
+              id: 'preview',
+              kind: 'hand',
+              potDelta: -sticks * RIICHI_STICK_VALUE,
+            },
+            pot,
+          ).length === 0;
+        // The typed underflow check and the store leftover check together
+        // accept exactly the hands that take the whole pot.
+        expect(covered && settled).toBe(sticks * RIICHI_STICK_VALUE === pot);
+      }
+    }
   });
 });
 

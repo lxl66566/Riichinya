@@ -222,8 +222,10 @@ export function potDeclarerIds(session: Session): (string | undefined)[] {
   const queue: (string | undefined)[] = [];
   for (const entry of session.entries) {
     if (entry.kind === 'riichi' && entry.potDelta > 0) {
+      // A riichi entry has one payer, who may move several sticks at once, so
+      // its negative delta names the declarer of every stick the entry added.
       const declarer = Object.entries(entry.deltas).find(
-        ([, delta]) => delta === -RIICHI_STICK_VALUE,
+        ([, delta]) => delta < 0,
       )?.[0];
       const count = Math.ceil(entry.potDelta / RIICHI_STICK_VALUE);
       for (let index = 0; index < count; index += 1) {

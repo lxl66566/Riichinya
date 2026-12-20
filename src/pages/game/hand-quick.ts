@@ -100,7 +100,11 @@ export class QuickHandError extends Error {
   }
 }
 
-/** Rejects a stick count the pot cannot pay; the hand entry credits them back. */
+/**
+ * Rejects a stick count the pot cannot pay; the hand entry credits them back.
+ * This is the quick dialog's typed underflow precondition; the store owns the
+ * hand take-all-pot invariant through `entryWriteFailures`.
+ */
 export function assertPotCovers(riichiSticks: number, pot: number): void {
   assertCount(riichiSticks, 'riichiSticks');
   const needed = riichiSticks * RIICHI_STICK_VALUE;
