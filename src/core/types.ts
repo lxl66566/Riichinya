@@ -8,6 +8,7 @@ import type {
   FuReason,
   Limit,
   MahjongTile,
+  Ruleset,
   StandardGroup,
   StandardPair,
   WaitType,
@@ -96,23 +97,10 @@ export interface Payment {
 export type RuleKind = 'sanma' | 'yonma';
 
 /**
- * Local rule switches, mirroring `Ruleset` in `riichi-score`. The 雀魂 preset
- * lives in `src/core/rules.ts`.
+ * Local rule switches: `Ruleset` without the red-five stock, which follows from
+ * the rule kind. The 雀魂 preset lives in `src/core/rules.ts`.
  */
-export interface RuleOptions {
-  doubleWindPairFu: 2 | 4;
-  doubleYakuman: {
-    daisuushii: boolean;
-    junseiChuuren: boolean;
-    kokushi13Wait: boolean;
-    suuankouTanki: boolean;
-  };
-  kansaiChiitoitsu: boolean;
-  kazoeYakuman: boolean;
-  kiriageMangan: boolean;
-  openPinfuMinimumFu: 20 | 30;
-  openTanyao: boolean;
-}
+export type RuleOptions = Omit<Ruleset, 'akaDora'>;
 
 export interface ScoreInterpretation {
   basicPoints: number;
@@ -129,6 +117,7 @@ export interface ScoreInterpretation {
   tiles?: Tile[];
   waitType: WaitType;
   yaku: YakuHit[];
+  /** Han of the listed yaku, dora excluded; equals `han` on a yakuman hand. */
   yakuHan: number;
 }
 

@@ -277,7 +277,8 @@ export const ja: Messages = {
   quickPreviewLabel: '記録：',
   quickTsumoChild: '子ツモ',
   quickTsumoDealer: '親ツモ',
-  quickYakumanHint: '13 飜から役満、26 飜でダブル役満です。',
+  quickYakumanHint:
+    '13 飜から役満です（数え役満はシングル役満として精算します）。',
   rankColumn: '着',
   rankLabel: rank => `${String(rank)}着`,
   recordHandButton: '和了を記録',

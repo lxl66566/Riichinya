@@ -353,15 +353,30 @@ describe('yakuman', () => {
     expect(child.payment.fromPlayers).toBe(32000);
   });
 
-  it('excludes ordinary yaku from the han of a yakuman hand', () => {
+  it('drops ordinary yaku from a yakuman hand so yakuHan matches han', () => {
     const interpretation = bestOf(
       handInput('19m19p19s1234567z1m', '1m', { riichi: true }),
     );
-    expect(yakuNames(interpretation)).toEqual(['kokushi-musou', 'riichi']);
-    expect(interpretation.yakuHan).toBe(27);
+    expect(yakuNames(interpretation)).toEqual(['kokushi-musou']);
+    expect(interpretation.yakuHan).toBe(26);
     expect(interpretation.han).toBe(26);
     expect(interpretation.basicPoints).toBe(16000);
     expect(interpretation.payment.ron?.amount).toBe(64000);
+  });
+
+  it('caps a five-stack yakuman at the quadruple tier', () => {
+    // 四暗刻単騎 (2) + 大四喜 (2) + 字一色 (1); the point table stops at four.
+    const interpretation = bestOf(handInput('111z222z333z444z55z', '5z'));
+    expect(yakuNames(interpretation).toSorted()).toEqual([
+      'daisuushii',
+      'suuankou',
+      'tsuuiisou',
+    ]);
+    expect(interpretation.limit).toBe('quadruple-yakuman');
+    expect(interpretation.yakuHan).toBe(52);
+    expect(interpretation.han).toBe(52);
+    expect(interpretation.basicPoints).toBe(32000);
+    expect(interpretation.payment.ron?.amount).toBe(128000);
   });
 
   it('ranks every interpretation by payout', () => {
@@ -655,7 +670,7 @@ describe('situations', () => {
     const interpretation = bestOf(
       handInput('19m19p19s1234567z1m', '1m', { chankan: true }),
     );
-    expect(yakuNames(interpretation)).toContain('kokushi-musou');
+    expect(yakuNames(interpretation)).toEqual(['kokushi-musou']);
     expect(interpretation.limit).toBe('double-yakuman');
   });
 
@@ -1026,13 +1041,24 @@ describe('validation', () => {
     ).toContain('tenhou-kita-conflict');
   });
 
-  it('ignores ura indicator copies when riichi is off', () => {
-    const input = handInput('234p345p555p678s22s', '2s', {
-      doraIndicators: ['1m'],
-      uraIndicators: ['5p'],
+  it('counts ura indicator copies toward the physical limits while riichi is off', () => {
+    // The hand holds two 5p; three ura copies would be five in total.
+    const tooMany = handInput('234m456m678p34s55p5s', '5s', {
+      uraIndicators: ['5p', '5p', '5p'],
     });
-    expect(codesOf(input)).toEqual([]);
-    expect(validateHandInput(input).warnings.map(issue => issue.code)).toEqual([
+    expect(codesOf(tooMany)).toContain('tile-copy-limit');
+    // A second red five in the ura row is impossible regardless of riichi.
+    const red = handInput('234m456m678p34s0p5s', '5s', {
+      uraIndicators: ['0p'],
+    });
+    expect(codesOf(red)).toContain('red-five-limit');
+    // Four 5p in the hand are legal while the ura row holds another tile.
+    const legal = handInput('234p345p555p678s22s', '2s', {
+      doraIndicators: ['1m'],
+      uraIndicators: ['3z'],
+    });
+    expect(codesOf(legal)).toEqual([]);
+    expect(validateHandInput(legal).warnings.map(issue => issue.code)).toEqual([
       'ura-needs-riichi',
     ]);
   });
@@ -1090,7 +1116,7 @@ describe('validation', () => {
           melds: [pon],
         }),
       ),
-    ).toEqual(['riichi-needs-closed-hand', 'ippatsu-needs-riichi']);
+    ).toEqual(['ippatsu-needs-riichi']);
   });
 
   it('keeps riichi legal beside an ankan', () => {
@@ -1124,5 +1150,26 @@ describe('validation', () => {
     );
     expect(errors).toEqual([]);
     expect(warnings.map(issue => issue.code)).toEqual(['ura-needs-riichi']);
+  });
+
+  it('warns when dora indicators outnumber the initial flip and own kans', () => {
+    const noKan = validateHandInput(
+      handInput('234m456m678p34s55p5s', '5s', {
+        doraIndicators: ['3s', '4s'],
+      }),
+    );
+    expect(noKan.errors).toEqual([]);
+    expect(noKan.warnings.map(issue => issue.code)).toEqual([
+      'dora-indicator-exceeds-kans',
+    ]);
+    // One ankan pays for the second indicator.
+    const ankan = validateHandInput(
+      handInput('234m456m678p55p', '4m', {
+        doraIndicators: ['3s', '4s'],
+        melds: [{ kind: 'ankan', tiles: ['1m', '1m', '1m', '1m'] }],
+      }),
+    );
+    expect(ankan.errors).toEqual([]);
+    expect(ankan.warnings).toEqual([]);
   });
 });

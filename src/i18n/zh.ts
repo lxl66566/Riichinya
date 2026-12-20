@@ -268,7 +268,7 @@ export const zh: Messages = {
   quickPreviewLabel: '记录：',
   quickTsumoChild: '闲家自摸',
   quickTsumoDealer: '亲家自摸',
-  quickYakumanHint: '13 翻起为役满，26 翻为二倍役满。',
+  quickYakumanHint: '13 翻起为役满（数え役满按单倍役满结算）。',
   rankColumn: '位',
   rankLabel: rank => `${String(rank)}位`,
   recordHandButton: '记录和了',

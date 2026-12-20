@@ -9,6 +9,9 @@ export const YAKUMAN_HAN = 13;
 /** Base points of a single yakuman, before the multiplier. */
 export const YAKUMAN_BASE = 8000;
 
+/** Largest yakuman stack the limit tiers and point table cover. */
+export const MAX_YAKUMAN_MULTIPLIER = 4;
+
 /** Capped base points of each limit tier. */
 export const MANGAN_BASE = 2000;
 export const HANEMAN_BASE = 3000;
@@ -95,7 +98,9 @@ export function basicPointsFor(
   yakumanMultiplier: number,
   rules: RuleOptions = SOUL_RULES,
 ): number {
-  if (yakumanMultiplier > 0) return YAKUMAN_BASE * yakumanMultiplier;
+  if (yakumanMultiplier > 0) {
+    return YAKUMAN_BASE * Math.min(yakumanMultiplier, MAX_YAKUMAN_MULTIPLIER);
+  }
   const tier = hanTierFor(han, fu, rules);
   return tier === undefined
     ? Math.min(fu * 2 ** (han + 2), MANGAN_BASE)

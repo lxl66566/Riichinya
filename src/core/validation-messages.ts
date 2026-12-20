@@ -22,6 +22,7 @@ export type ValidationCode =
   | 'chi-not-a-run'
   | 'chi-wrong-caller'
   | 'chiihou-invalid'
+  | 'dora-indicator-exceeds-kans'
   | 'dora-indicator-limit'
   | 'double-riichi-needs-riichi'
   | 'haitei-houtei-conflict'
@@ -108,26 +109,45 @@ const RULE_LABELS: Record<string, string> = {
   yonma: '四麻',
 };
 
+const RULE_SWITCH_LABELS: Record<string, string> = {
+  daisuushii: '大四喜双倍役满',
+  doubleWindPairFu: '连风牌雀头符数',
+  junseiChuuren: '纯正九莲宝灯双倍役满',
+  kansaiChiitoitsu: '关西七对子',
+  kazoeYakuman: '数え役满',
+  kiriageMangan: '切上满贯',
+  kokushi13Wait: '国士无双十三面双倍役满',
+  openPinfuMinimumFu: '副露平和最低符数',
+  openTanyao: '副露断幺九',
+  suuankouTanki: '四暗刻单骑双倍役满',
+};
+
 const seatOf = (params: ValidationParams, key: string): string =>
   labeled(params, key, SEAT_LABELS);
 const seat = (params: ValidationParams): string => seatOf(params, 'seat');
 const wind = (params: ValidationParams): string => seatOf(params, 'wind');
 const meldKind = (params: ValidationParams): string =>
   labeled(params, 'kind', MELD_LABELS);
+const meldOf = (params: ValidationParams): string =>
+  `${meldKind(params)} ${text(params, 'tiles')}`;
 const rule = (params: ValidationParams): string =>
   labeled(params, 'rule', RULE_LABELS);
+const ruleSwitch = (params: ValidationParams): string =>
+  labeled(params, 'name', RULE_SWITCH_LABELS);
 
 /** Chinese text the calculator renders. */
 export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
-  'ankan-has-called-tile': () => '暗杠没有鸣牌张',
-  'ankan-has-caller': () => '暗杠不需要鸣牌来源',
+  'ankan-has-called-tile': p => `暗杠没有鸣牌张：${meldOf(p)}`,
+  'ankan-has-caller': p => `暗杠不需要鸣牌来源：${meldOf(p)}`,
   'called-tile-out-of-range': p =>
     `鸣牌张位置 ${text(p, 'index')} 不在 ${meldKind(p)}的 ${text(p, 'size')} 张牌内`,
   'chankan-needs-ron': () => '抢杠只能荣和',
-  'chi-not-a-run': p => `${text(p, 'meld')} 不是顺子`,
+  'chi-not-a-run': p => `${meldOf(p)} 不是顺子`,
   'chi-wrong-caller': p =>
-    `${text(p, 'meld')} 只能吃上家 ${seatOf(p, 'kamicha')}，当前来自 ${seatOf(p, 'from')}`,
+    `${meldOf(p)} 只能吃上家 ${seatOf(p, 'kamicha')}，当前来自 ${seatOf(p, 'from')}`,
   'chiihou-invalid': () => '地和是闲家第一巡自摸',
+  'dora-indicator-exceeds-kans': p =>
+    `表宝牌指示牌 ${text(p, 'count')} 张，多于初始 1 张与自家杠（三麻拔北）的 ${text(p, 'expected')} 张；他家杠也会增加指示牌`,
   'dora-indicator-limit': p =>
     `表宝牌指示牌最多 ${text(p, 'max')} 张，当前 ${text(p, 'count')} 张`,
   'double-riichi-needs-riichi': () => '两立直包含立直',
@@ -135,7 +155,7 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'haitei-needs-tsumo': () => '海底只能自摸',
   'haitei-rinshan-conflict': () => '海底与岭上不能同时成立',
   'hand-size': p =>
-    `和了需要 14 张牌，当前 ${text(p, 'found')} 张，副露 ${text(p, 'melds')} 组`,
+    `和了需要 14 张牌（杠按 3 张计），当前 ${text(p, 'found')} 张，副露 ${text(p, 'melds')} 组`,
   'honba-invalid': p => `本场数是非负整数，当前 ${text(p, 'honba')}`,
   'houtei-chankan-conflict': () => '河底与抢杠不能同时成立',
   'houtei-needs-ron': () => '河底只能荣和',
@@ -143,18 +163,17 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'ippatsu-needs-riichi': () => '一发需要立直',
   'kita-needs-sanma': () => '只有三麻能拔北',
   'kita-range': p => `拔北数量为 0-${text(p, 'max')}，当前 ${text(p, 'kita')}`,
-  'meld-from-self': p => `不能鸣自己的舍牌：${text(p, 'meld')}`,
+  'meld-from-self': p => `不能鸣自己的舍牌：${meldOf(p)}`,
   'meld-needs-called-tile': p =>
-    `${meldKind(p)}需要鸣牌张的位置：${text(p, 'meld')}`,
-  'meld-needs-caller': p => `${meldKind(p)}需要鸣牌来源：${text(p, 'meld')}`,
-  'meld-not-identical': p => `${text(p, 'meld')} 不是刻子`,
-  'meld-seat-not-in-rule': p =>
-    `${rule(p)}没有 ${seat(p)} 家：${text(p, 'meld')}`,
+    `${meldKind(p)}需要鸣牌张的位置：${text(p, 'tiles')}`,
+  'meld-needs-caller': p => `${meldKind(p)}需要鸣牌来源：${text(p, 'tiles')}`,
+  'meld-not-identical': p => `${meldOf(p)} 不是相同的牌`,
+  'meld-seat-not-in-rule': p => `${rule(p)}没有 ${seat(p)} 家：${meldOf(p)}`,
   'meld-size': p =>
     `${meldKind(p)}需要 ${text(p, 'expected')} 张牌，当前 ${text(p, 'found')} 张`,
   'red-five-limit': p =>
     `${text(p, 'tile')} 赤牌有 ${text(p, 'count')} 张，只有 1 张`,
-  'riichi-needs-closed-hand': () => '立直与一发需要门清手，暗杠不算副露',
+  'riichi-needs-closed-hand': () => '立直需要门清手，暗杠不算副露',
   'riichi-stick-invalid': p => `供托数是非负整数，当前 ${text(p, 'sticks')}`,
   'rinshan-needs-kan': () => '岭上开花需要杠，或三麻的拔北',
   'rinshan-needs-tsumo': () => '岭上只能自摸',
@@ -162,10 +181,10 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'ron-needs-discarder': () => '荣和需要指定放铳家',
   'round-wind-not-in-rule': p => `${rule(p)}没有 ${wind(p)} 场风`,
   'rule-switch-not-allowed': p =>
-    `规则开关 ${text(p, 'name')} 只能取 ${text(p, 'allowed')}，当前 ${text(p, 'value')}`,
+    `规则开关 ${ruleSwitch(p)} 只能取 ${text(p, 'allowed')}，当前 ${text(p, 'value')}`,
   'rule-switch-not-boolean': p =>
-    `规则开关 ${text(p, 'name')} 应为布尔值，当前 ${text(p, 'value')}`,
-  'sanma-has-no-chi': p => `三麻没有吃：${text(p, 'meld')}`,
+    `规则开关 ${ruleSwitch(p)} 应为布尔值，当前 ${text(p, 'value')}`,
+  'sanma-has-no-chi': p => `三麻没有吃：${meldOf(p)}`,
   'seat-not-in-rule': p => `${rule(p)}没有 ${seat(p)} 家`,
   'tenhou-chiihou-conflict': () => '天和与地和不能同时成立',
   'tenhou-haitei-conflict': () => '天和与地和是第一张自摸牌，不能同时是海底',
@@ -190,16 +209,18 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
 export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
   {
     'ankan-has-called-tile': p =>
-      `An ankan has no called tile: ${text(p, 'meld')}.`,
-    'ankan-has-caller': p => `An ankan is never called: ${text(p, 'meld')}.`,
+      `An ankan has no called tile: ${meldOfEn(p)}.`,
+    'ankan-has-caller': p => `An ankan is never called: ${meldOfEn(p)}.`,
     'called-tile-out-of-range': p =>
       `Called tile index ${text(p, 'index')} is outside a ${text(p, 'kind')} of ${text(p, 'size')} tiles.`,
     'chankan-needs-ron': () => 'Chankan is a ron win.',
-    'chi-not-a-run': p => `${text(p, 'meld')} is not a sequence.`,
+    'chi-not-a-run': p => `${meldOfEn(p)} is not a sequence.`,
     'chi-wrong-caller': p =>
-      `${text(p, 'meld')} can only chi from ${text(p, 'kamicha')}, called from ${text(p, 'from')}.`,
+      `${meldOfEn(p)} can only chi from ${text(p, 'kamicha')}, called from ${text(p, 'from')}.`,
     'chiihou-invalid': () =>
       'Chiihou is a non-dealer winning on the first draw.',
+    'dora-indicator-exceeds-kans': p =>
+      `${text(p, 'count')} dora indicators exceed the ${text(p, 'expected')} from the initial flip plus your kans (and 抜き北 in sanma); other players' kans add indicators too.`,
     'dora-indicator-limit': p =>
       `${text(p, 'count')} dora indicators; a hand flips ${text(p, 'max')} at most.`,
     'double-riichi-needs-riichi': () =>
@@ -209,7 +230,7 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
     'haitei-rinshan-conflict': () =>
       'Haitei and rinshan are mutually exclusive.',
     'hand-size': p =>
-      `A winning hand has 14 tiles, found ${text(p, 'found')} with ${text(p, 'melds')} melds.`,
+      `A winning hand has 14 tiles (a kan counts three), found ${text(p, 'found')} with ${text(p, 'melds')} melds.`,
     'honba-invalid': p =>
       `Honba is a non-negative count; found ${text(p, 'honba')}.`,
     'houtei-chankan-conflict': () =>
@@ -221,21 +242,21 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
     'kita-range': p =>
       `Kita is a count of 0-${text(p, 'max')}; found ${text(p, 'kita')}.`,
     'meld-from-self': p =>
-      `A player cannot call from their own discard: ${text(p, 'meld')}.`,
+      `A player cannot call from their own discard: ${meldOfEn(p)}.`,
     'meld-needs-called-tile': p =>
-      `A ${text(p, 'kind')} needs the index of the called tile: ${text(p, 'meld')}.`,
+      `A ${text(p, 'kind')} needs the index of the called tile: ${text(p, 'tiles')}.`,
     'meld-needs-caller': p =>
-      `A ${text(p, 'kind')} needs the seat it was called from: ${text(p, 'meld')}.`,
+      `A ${text(p, 'kind')} needs the seat it was called from: ${text(p, 'tiles')}.`,
     'meld-not-identical': p =>
-      `${text(p, 'meld')} is not a set of identical tiles.`,
+      `${meldOfEn(p)} is not a set of identical tiles.`,
     'meld-seat-not-in-rule': p =>
-      `Seat ${text(p, 'seat')} does not exist in ${text(p, 'rule')}: ${text(p, 'meld')}.`,
+      `Seat ${text(p, 'seat')} does not exist in ${text(p, 'rule')}: ${meldOfEn(p)}.`,
     'meld-size': p =>
       `A ${text(p, 'kind')} is ${text(p, 'expected')} tiles; found ${text(p, 'found')}.`,
     'red-five-limit': p =>
       `${text(p, 'count')} red fives of ${text(p, 'tile')}; one exists.`,
     'riichi-needs-closed-hand': () =>
-      'Riichi and ippatsu need a closed hand; an ankan stays closed.',
+      'Riichi needs a closed hand; an ankan stays closed.',
     'riichi-stick-invalid': p =>
       `Riichi sticks are a non-negative count; found ${text(p, 'sticks')}.`,
     'rinshan-needs-kan': () =>
@@ -250,7 +271,7 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
       `Rule switch ${text(p, 'name')} is one of ${text(p, 'allowed')}; found ${text(p, 'value')}.`,
     'rule-switch-not-boolean': p =>
       `Rule switch ${text(p, 'name')} is a boolean; found ${text(p, 'value')}.`,
-    'sanma-has-no-chi': p => `Sanma has no chi: ${text(p, 'meld')}.`,
+    'sanma-has-no-chi': p => `Sanma has no chi: ${meldOfEn(p)}.`,
     'seat-not-in-rule': p =>
       `Seat ${text(p, 'seat')} does not exist in ${text(p, 'rule')}.`,
     'tenhou-chiihou-conflict': () =>
@@ -288,4 +309,9 @@ export function createValidationIssue(
     message: VALIDATION_MESSAGES_EN[code](params ?? {}),
     params,
   };
+}
+
+/** English meld label: the raw kind id beside its formatted tiles. */
+function meldOfEn(params: ValidationParams): string {
+  return `${text(params, 'kind')} ${text(params, 'tiles')}`;
 }

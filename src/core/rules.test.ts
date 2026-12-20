@@ -106,10 +106,11 @@ describe('limit tiers', () => {
     );
   });
 
-  it('multiplies stacked yakuman', () => {
+  it('multiplies stacked yakuman and caps the stack at quadruple', () => {
     expect(YAKUMAN_HAN).toBe(13);
     expect(basicPointsFor(0, 0, 1)).toBe(8000);
     expect(basicPointsFor(0, 0, 2)).toBe(16000);
+    expect(basicPointsFor(0, 0, 5)).toBe(32000);
     expect(limitFor(0, 0, 2)).toBe('double-yakuman');
     expect(limitFor(0, 0, 3)).toBe('triple-yakuman');
     expect(limitFor(0, 0, 5)).toBe('quadruple-yakuman');

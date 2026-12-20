@@ -18,6 +18,7 @@ import {
   basicPointsFor,
   limitFor,
   limitMultiplier,
+  MAX_YAKUMAN_MULTIPLIER,
   seatsFor,
   YAKUMAN_HAN,
 } from './rules';
@@ -119,10 +120,12 @@ export function validateHandInput(input: HandInput): HandValidation {
     fail(errors, 'kita-needs-sanma');
   }
   const kitaTiles = kitaInRange ? kitaNorths(input.kita) : [];
+  // Ura indicators are physical tiles of the dead wall even while no riichi is
+  // declared; `countHandDora` decides whether they score.
   const physicalTiles = [
     ...handTiles,
     ...input.doraIndicators,
-    ...(isRiichiInput(input) ? input.uraIndicators : []),
+    ...input.uraIndicators,
     ...kitaTiles,
   ].filter(isTile);
 
@@ -208,6 +211,19 @@ export function validateHandInput(input: HandInput): HandValidation {
       max: input.doraIndicators.length,
     });
   }
+  // The initial flip plus one per own kan (and per 北 set aside in sanma)
+  // explains more indicators; other players' kans also flip indicators, so a
+  // surplus is only a hint.
+  const expectedIndicators =
+    1 +
+    input.melds.filter(isKanMeld).length +
+    (input.rule === 'sanma' && kitaInRange ? input.kita : 0);
+  if (input.doraIndicators.length > expectedIndicators) {
+    fail(warnings, 'dora-indicator-exceeds-kans', {
+      count: input.doraIndicators.length,
+      expected: expectedIndicators,
+    });
+  }
   return { errors, warnings };
 }
 
@@ -248,8 +264,12 @@ function hasWinningTile(input: HandInput): boolean {
   return input.winningTileSet !== false;
 }
 
-function isRiichiInput(input: HandInput): boolean {
-  return input.riichi || input.doubleRiichi;
+function isKanMeld(meld: MeldInput): boolean {
+  return (
+    meld.kind === 'daiminkan' ||
+    meld.kind === 'ankan' ||
+    meld.kind === 'shouminkan'
+  );
 }
 
 /** Already sorted and normalised, so ranks differ by exactly one within a suit. */
@@ -272,6 +292,11 @@ function kitaNorths(count: number): Tile[] {
   return Array.from<Tile>({ length: count }).fill(NORTH);
 }
 
+/** Params of one meld label, built only when a problem is reported. */
+function meldParams(meld: MeldInput): ValidationParams {
+  return { kind: meld.kind, tiles: formatTiles(meld.tiles) };
+}
+
 function toFuEntry(listing: FuListing): FuEntry {
   return { reason: listing.reason, value: listing.value };
 }
@@ -281,20 +306,27 @@ function toInterpretation(
   dora: DoraCount,
   input: HandInput,
 ): ScoreInterpretation {
-  const yaku = listing.yaku.map(toYakuHit);
-  const yakuHan = yaku.reduce((total, hit) => total + hit.han, 0);
-  const yakumanMultiplier = yaku.reduce(
-    (total, hit) => total + limitMultiplier(hit.limit),
-    0,
-  );
-  // A yakuman pays its fixed tier, so neither dora nor the ordinary yaku
-  // beside a yakuman reach the payment; `han` reports the tier alone
-  // (13 × stack), matching the 雀魂 result screen, and `yakuHan` keeps the full
-  // badge total. Payments read `yakumanMultiplier` through `basicPoints`.
-  const han =
+  const hits = listing.yaku.map(toYakuHit);
+  const yakumanHits = hits.filter(hit => hit.limit !== undefined);
+  // A yakuman hand counts only its yakuman yaku: the fixed tier replaces both
+  // the ordinary yaku and dora beside it. The real stack is capped with the
+  // payout tiers, so `yakuHan`, `han` and the limit agree.
+  const yaku = yakumanHits.length > 0 ? yakumanHits : hits;
+  const yakumanMultiplier =
+    yakumanHits.length === 0
+      ? 0
+      : Math.min(
+          yakumanHits.reduce(
+            (total, hit) => total + limitMultiplier(hit.limit),
+            0,
+          ),
+          MAX_YAKUMAN_MULTIPLIER,
+        );
+  const yakuHan =
     yakumanMultiplier > 0
       ? YAKUMAN_HAN * yakumanMultiplier
-      : yakuHan + dora.total;
+      : yaku.reduce((total, hit) => total + hit.han, 0);
+  const han = yakumanMultiplier > 0 ? yakuHan : yakuHan + dora.total;
   const fu = listing.fu;
   const basicPoints = basicPointsFor(han, fu, yakumanMultiplier, input.rules);
   const shared = {
@@ -401,15 +433,10 @@ function toYakuHit(listing: YakuListing): YakuHit {
 
 /** Situations that could not have happened in that combination. */
 function validateFlags(input: HandInput, errors: HandValidationIssue[]): void {
-  const hasKan = input.melds.some(
-    meld =>
-      meld.kind === 'daiminkan' ||
-      meld.kind === 'ankan' ||
-      meld.kind === 'shouminkan',
-  );
+  const hasKan = input.melds.some(isKanMeld);
   // An ankan stays closed, so riichi survives beside ankans only.
   const hasOpenMeld = input.melds.some(meld => meld.kind !== 'ankan');
-  if ((input.riichi || input.doubleRiichi || input.ippatsu) && hasOpenMeld) {
+  if ((input.riichi || input.doubleRiichi) && hasOpenMeld) {
     fail(errors, 'riichi-needs-closed-hand');
   }
   // Rinshan draws the replacement tile of a kan, or of a 北 set aside in sanma.
@@ -463,7 +490,6 @@ function validateMeld(
   input: HandInput,
   errors: HandValidationIssue[],
 ): void {
-  const label = `${meld.kind} ${formatTiles(meld.tiles)}`;
   const expectedSize = meld.kind === 'chi' || meld.kind === 'pon' ? 3 : 4;
   if (meld.tiles.length !== expectedSize) {
     fail(errors, 'meld-size', {
@@ -476,29 +502,33 @@ function validateMeld(
 
   const tiles = sortTiles(meld.tiles).map(normalizeTile);
   if (meld.kind === 'chi') {
-    if (input.rule === 'sanma')
-      fail(errors, 'sanma-has-no-chi', { meld: label });
-    if (!isRunOfThree(tiles)) fail(errors, 'chi-not-a-run', { meld: label });
+    if (input.rule === 'sanma') {
+      fail(errors, 'sanma-has-no-chi', meldParams(meld));
+    }
+    if (!isRunOfThree(tiles)) {
+      fail(errors, 'chi-not-a-run', meldParams(meld));
+    }
   } else if (new Set(tiles).size !== 1) {
-    fail(errors, 'meld-not-identical', { meld: label });
+    fail(errors, 'meld-not-identical', meldParams(meld));
   }
 
   if (meld.kind === 'ankan') {
-    if (meld.from !== undefined)
-      fail(errors, 'ankan-has-caller', { meld: label });
+    if (meld.from !== undefined) {
+      fail(errors, 'ankan-has-caller', meldParams(meld));
+    }
     if (meld.calledIndex !== undefined) {
-      fail(errors, 'ankan-has-called-tile', { meld: label });
+      fail(errors, 'ankan-has-called-tile', meldParams(meld));
     }
     return;
   }
 
   if (meld.from === undefined) {
-    fail(errors, 'meld-needs-caller', { kind: meld.kind, meld: label });
+    fail(errors, 'meld-needs-caller', meldParams(meld));
   } else if (meld.from === input.seatWind) {
-    fail(errors, 'meld-from-self', { meld: label });
+    fail(errors, 'meld-from-self', meldParams(meld));
   } else if (!seatsFor(input.rule).includes(meld.from)) {
     fail(errors, 'meld-seat-not-in-rule', {
-      meld: label,
+      ...meldParams(meld),
       rule: input.rule,
       seat: meld.from,
     });
@@ -511,16 +541,16 @@ function validateMeld(
     const kamicha = seatIndex === -1 ? undefined : seats.at(seatIndex - 1);
     if (kamicha !== undefined && meld.from !== kamicha) {
       fail(errors, 'chi-wrong-caller', {
+        ...meldParams(meld),
         from: meld.from,
         kamicha,
-        meld: label,
       });
     }
   }
 
   const { calledIndex } = meld;
   if (calledIndex === undefined) {
-    fail(errors, 'meld-needs-called-tile', { kind: meld.kind, meld: label });
+    fail(errors, 'meld-needs-called-tile', meldParams(meld));
   } else if (
     !Number.isInteger(calledIndex) ||
     calledIndex < 0 ||

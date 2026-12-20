@@ -838,7 +838,9 @@ test('keeps the palette in place while appending tiles', async ({ page }) => {
   // The first tile turns the empty draft into a hand that does not add up; the
   // problem replaces the tray hint in the same row instead of adding one.
   await palette.getByRole('button', { exact: true, name: '一万' }).click();
-  await expect(input).toContainText('和了需要 14 张牌，当前 1 张');
+  await expect(input).toContainText(
+    '和了需要 14 张牌（杠按 3 张计），当前 1 张',
+  );
   await palette.getByRole('button', { exact: true, name: '二万' }).click();
 
   const after = await palette.boundingBox();

@@ -39,7 +39,9 @@ export type ScoreTier =
   | 'double-yakuman'
   | 'haneman'
   | 'mangan'
+  | 'quadruple-yakuman'
   | 'sanbaiman'
+  | 'triple-yakuman'
   | 'yakuman';
 
 export interface TierScoreRow extends ScoreAmounts {
@@ -55,7 +57,9 @@ export const TIER_LABELS: Record<ScoreTier, string> = {
   'double-yakuman': '二倍役满',
   haneman: '跳满',
   mangan: '满贯',
+  'quadruple-yakuman': '四倍役满',
   sanbaiman: '三倍满',
+  'triple-yakuman': '三倍役满',
   yakuman: '役满',
 };
 
@@ -77,6 +81,8 @@ const TIER_ROWS: readonly Omit<TierScoreRow, keyof ScoreAmounts>[] = [
   { basicPoints: 6000, hanMax: 12, hanMin: 11, tier: 'sanbaiman' },
   { basicPoints: 8000, hanMax: null, hanMin: 13, tier: 'yakuman' },
   { basicPoints: 16000, hanMax: null, hanMin: null, tier: 'double-yakuman' },
+  { basicPoints: 24000, hanMax: null, hanMin: null, tier: 'triple-yakuman' },
+  { basicPoints: 32000, hanMax: null, hanMin: null, tier: 'quadruple-yakuman' },
 ];
 
 export function buildFuScoreRows(): readonly FuScoreRow[] {

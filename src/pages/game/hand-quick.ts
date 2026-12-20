@@ -27,7 +27,7 @@ import type {
 } from '../../core/types';
 import { RIICHI_STICK_VALUE, type QuickHandDetail } from '../../store/sessions';
 
-/** 13 han is one yakuman and 26 is two; the quick table tops out there. */
+/** 13 han is one yakuman; 26 is the largest count the quick table accepts. */
 export const MAX_QUICK_HAN = YAKUMAN_HAN * 2;
 
 export interface HandLabelInput {
@@ -140,12 +140,9 @@ export function hanFuDeltas(input: HanFuPaymentInput): number[] {
   assertHanFuInput(input);
   return paymentDeltas(
     input,
-    basicPointsFor(
-      input.han,
-      input.fu,
-      yakumanMultiplierFor(input.han),
-      ruleOptionsFor(input.rule),
-    ),
+    // Kazoe yakuman counts 13 or more han as a single yakuman, as the
+    // calculator and README do; stacked yakuman need explicit yaku tiers.
+    basicPointsFor(input.han, input.fu, 0, ruleOptionsFor(input.rule)),
   );
 }
 
@@ -341,9 +338,4 @@ function paymentOnly(
     yaku: [],
     yakuHan: 0,
   };
-}
-
-/** A 13-han entry is a yakuman; 26 han doubles it. */
-function yakumanMultiplierFor(han: number): number {
-  return han >= YAKUMAN_HAN ? Math.floor(han / YAKUMAN_HAN) : 0;
 }

@@ -19,6 +19,7 @@ const CODES: readonly ValidationCode[] = [
   'chi-not-a-run',
   'chi-wrong-caller',
   'chiihou-invalid',
+  'dora-indicator-exceeds-kans',
   'dora-indicator-limit',
   'double-riichi-needs-riichi',
   'hand-size',
@@ -78,7 +79,6 @@ const SAMPLE_PARAMS: ValidationParams = {
   kind: 'pon',
   kita: 1,
   max: 5,
-  meld: 'chi 234s',
   melds: 1,
   name: 'kazoeYakuman',
   rule: 'sanma',
@@ -86,6 +86,7 @@ const SAMPLE_PARAMS: ValidationParams = {
   size: 3,
   sticks: 1,
   tile: '0m',
+  tiles: '234s',
   value: 3,
   wind: 'north',
 };
@@ -119,9 +120,35 @@ describe('validation message catalog', () => {
     expect(createValidationIssue('hand-size', { found: 11, melds: 0 })).toEqual(
       {
         code: 'hand-size',
-        message: 'A winning hand has 14 tiles, found 11 with 0 melds.',
+        message:
+          'A winning hand has 14 tiles (a kan counts three), found 11 with 0 melds.',
         params: { found: 11, melds: 0 },
       },
+    );
+  });
+
+  it('labels a meld with its localized kind instead of the raw id', () => {
+    const issue = createValidationIssue('meld-not-identical', {
+      kind: 'pon',
+      tiles: '1z2z3z',
+    });
+    expect(formatValidationIssue(issue, 'zh')).toBe('碰 1z2z3z 不是相同的牌');
+    expect(formatValidationIssue(issue, 'ja')).toBe(
+      'ポン 1z2z3z は同じ牌ではありません',
+    );
+  });
+
+  it('names a rule switch with a readable label', () => {
+    const issue = createValidationIssue('rule-switch-not-allowed', {
+      allowed: '20/30',
+      name: 'openPinfuMinimumFu',
+      value: '25',
+    });
+    expect(formatValidationIssue(issue, 'zh')).toBe(
+      '规则开关 副露平和最低符数 只能取 20/30，当前 25',
+    );
+    expect(formatValidationIssue(issue, 'ja')).toBe(
+      'ルールスイッチ 副露平和の最低符 は 20/30 のいずれかです。現在 25',
     );
   });
 });

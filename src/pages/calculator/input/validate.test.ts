@@ -15,7 +15,9 @@ describe('validateHandInput', () => {
     const issues = validateHandInput(sampleHand(['1m', '2m']), 'zh');
     expect(issues.some(issue => issue.level === 'error')).toBe(true);
     // The UI renders `message`, so it has to be the Chinese catalog text.
-    expect(issues[0]?.message).toBe('和了需要 14 张牌，当前 2 张，副露 0 组');
+    expect(issues[0]?.message).toBe(
+      '和了需要 14 张牌（杠按 3 张计），当前 2 张，副露 0 组',
+    );
 
     const noCaller = { ...sampleHand(COMPLETE_HAND), from: undefined };
     expect(

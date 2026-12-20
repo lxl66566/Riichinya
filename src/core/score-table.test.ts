@@ -144,6 +144,14 @@ describe('tier rows', () => {
       childTsumo: { dealer: 32000, nonDealer: 16000 },
       dealerRon: 96000,
     });
+    expect(tierOf('triple-yakuman')).toMatchObject({
+      childRon: 96000,
+      dealerRon: 144000,
+    });
+    expect(tierOf('quadruple-yakuman')).toMatchObject({
+      childRon: 128000,
+      dealerRon: 192000,
+    });
   });
 
   it('has no gaps in the han ranges', () => {

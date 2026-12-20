@@ -65,7 +65,7 @@ describe('han/fu payments', () => {
     expect(deltas).toEqual([0, 12000, 0, -12000]);
   });
 
-  it('pays a single yakuman at 8000 base and a double at 16000', () => {
+  it('pays 13 and 26 han as a single yakuman', () => {
     const common = {
       dealerSeat: 0,
       discarderSeat: 3,
@@ -77,10 +77,12 @@ describe('han/fu payments', () => {
       winnerSeat: 1,
     };
     const single = hanFuDeltas({ ...common, han: 13 });
-    const double = hanFuDeltas({ ...common, han: 26 });
+    const kazoe = hanFuDeltas({ ...common, han: 26 });
 
+    // 雀魂 counts 13+ han as one yakuman tier; stacked yakuman come from
+    // stored calculator tiers, not from a han multiple.
     expect(single).toEqual([0, 32000, 0, -32000]);
-    expect(double).toEqual([0, 64000, 0, -64000]);
+    expect(kazoe).toEqual([0, 32000, 0, -32000]);
   });
 
   it('keeps the stored limit tier when a calculator record is edited', () => {
