@@ -4,7 +4,7 @@ import { COMPLETE_HAND, sampleHand } from './hand-fixtures';
 import { type HandState, clearHandInput } from './hand-state';
 import { makeMeld } from './melds';
 import { canSetIndicator } from './tile-limits';
-import { validateHandInput } from './validate';
+import { validateHandInput, visibleHandIssues } from './validate';
 
 describe('validateHandInput', () => {
   it('accepts a complete closed hand with a ron caller', () => {
@@ -65,6 +65,18 @@ describe('validateHandInput', () => {
     expect(validateHandInput(illegal, 'zh').map(issue => issue.code)).toContain(
       'chi-wrong-caller',
     );
+  });
+
+  it('hides errors on an empty draft while keeping warnings', () => {
+    const draft = sampleHand([]);
+    const issues = validateHandInput(draft, 'zh');
+
+    expect(issues.some(issue => issue.level === 'error')).toBe(true);
+    expect(visibleHandIssues(draft, issues)).toEqual([]);
+
+    const partial = sampleHand(['1m']);
+    const partialIssues = validateHandInput(partial, 'zh');
+    expect(visibleHandIssues(partial, partialIssues)).toEqual(partialIssues);
   });
 
   it('limits dora indicators and clears the hand', () => {

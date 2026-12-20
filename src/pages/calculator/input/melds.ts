@@ -13,6 +13,7 @@ import type { HandState } from './hand-state';
 import { kamichaOf } from './seats';
 import { copyKey, sortHandTiles, tileRank, tileSuit } from './tiles';
 
+export const MAX_KANS = 4;
 export const MAX_MELDS = 4;
 
 export const MELD_KINDS: readonly MeldKind[] = [
@@ -42,6 +43,14 @@ export function canAddMeld(input: HandInput, kind: MeldKind): MeldOptionState {
 
 export function isCalledMeld(kind: MeldKind): boolean {
   return kind !== 'ankan';
+}
+
+export function isKanMeld(kind: MeldKind): boolean {
+  return kind === 'daiminkan' || kind === 'shouminkan' || kind === 'ankan';
+}
+
+export function kanCount(melds: readonly MeldInput[]): number {
+  return melds.filter(meld => isKanMeld(meld.kind)).length;
 }
 
 /** Moves the picked concealed tiles into a new meld. */

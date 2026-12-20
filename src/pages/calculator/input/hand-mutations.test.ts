@@ -4,6 +4,7 @@ import { defaultRuleOptions } from '../input-state';
 import { COMPLETE_HAND, sampleHand } from './hand-fixtures';
 import {
   appendTile,
+  appendTiles,
   appendTilesTracked,
   markWinningTile,
   removeClosedTiles,
@@ -18,6 +19,7 @@ import {
   remainingTiles,
   type HandState,
 } from './hand-state';
+import { makeMeld } from './melds';
 import { canAddTile } from './tile-limits';
 import { isTileLegal } from './tiles';
 
@@ -44,7 +46,7 @@ describe('appendTile', () => {
     expect(remainingTiles(input)).toBe(14);
   });
 
-  it('keeps a kan hand enterable and moves the old winning tile back', () => {
+  it('keeps one pending kan tile and rejects tiles past the physical limit', () => {
     const input = appendTile(sampleHand(COMPLETE_HAND), '9s');
 
     expect(isWinningTileSet(input)).toBe(true);
@@ -53,6 +55,36 @@ describe('appendTile', () => {
     expect(input.closedTiles).toHaveLength(14);
     expect(input.closedTiles).toContain('3p');
     expect(handTileCount(input)).toBe(15);
+
+    const overflow = appendTile(input, '1s');
+    expect(overflow).toBe(input);
+    expect(handTileCount(overflow)).toBe(15);
+  });
+
+  it('raises the physical limit by one per declared kan', () => {
+    const kan = makeMeld(
+      sampleHand(['1m', '1m', '1m', '1m']),
+      'ankan',
+      [0, 1, 2, 3],
+    );
+    const filled = appendTiles(kan, [
+      '1p',
+      '2p',
+      '3p',
+      '4p',
+      '5p',
+      '6p',
+      '7p',
+      '8p',
+      '9p',
+      '1s',
+      '2s',
+      '3s',
+    ]);
+
+    expect(kan.melds).toHaveLength(1);
+    expect(handTileCount(filled)).toBe(12);
+    expect(appendTile(filled, '4s')).toBe(filled);
   });
 
   it('rejects a fifth copy, counting dora indicators as physical copies', () => {
@@ -131,16 +163,15 @@ describe('appendTilesTracked', () => {
     ]);
   });
 
-  it('sends the last face past capacity to the winning slot', () => {
+  it('sends the face past capacity to the winning slot', () => {
     const input = sampleHand(COMPLETE_HAND);
-    const { landings, next } = appendTilesTracked(input, ['9s', '1z']);
+    const { landings, next } = appendTilesTracked(input, ['9s']);
 
-    expect(next.winningTile).toBe('1z');
+    expect(next.winningTile).toBe('9s');
     expect(landings.at(-1)).toEqual({
       slot: { kind: 'winning' },
-      tile: '1z',
+      tile: '9s',
     });
-    expect(landings[0]?.slot.kind).toBe('closed');
   });
 
   it('drops rejected faces without spending a landing', () => {

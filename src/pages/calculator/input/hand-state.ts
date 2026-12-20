@@ -13,7 +13,7 @@ import type {
   RuleOptions,
   Tile,
 } from '../../../core/types';
-import { meldTiles } from './melds';
+import { MAX_KANS, kanCount, meldTiles } from './melds';
 import { kamichaOf } from './seats';
 
 export type HandState = HandInput & {
@@ -76,6 +76,11 @@ export function createHandState(rule: RuleKind, rules: RuleOptions): HandState {
   };
 }
 
+/** Tiles the hand physically holds: concealed tiles, the winning tile and melds. */
+export function handPhysicalTileCount(input: HandInput): number {
+  return handTileCount(input) + meldTiles(input.melds).length;
+}
+
 export function handTileCount(input: HandInput): number {
   return input.closedTiles.length + (isWinningTileSet(input) ? 1 : 0);
 }
@@ -91,7 +96,9 @@ export function inputTiles(input: HandInput): Tile[] {
     ...(isWinningTileSet(input) ? [input.winningTile] : []),
     ...meldTiles(input.melds),
     ...input.doraIndicators,
-    ...(input.riichi || input.doubleRiichi ? input.uraIndicators : []),
+    // Ura indicators occupy physical tiles even before riichi is declared;
+    // only scoring and the riichi warning filter them by the declaration.
+    ...input.uraIndicators,
     ...Array.from<Tile>({ length: kitaCount }).fill('4z'),
   ];
 }
@@ -117,6 +124,14 @@ export function isWinningTileSet(input: HandInput): boolean {
     return flag === true;
   }
   return input.closedTiles.length >= closedCapacity(input);
+}
+
+/**
+ * Physical ceiling for the hand: the 14 hand slots, one extra tile per declared
+ * kan and one pending kan tile entered before the kan is declared.
+ */
+export function maxHandTiles(input: HandInput): number {
+  return HAND_SLOTS + Math.min(kanCount(input.melds), MAX_KANS) + 1;
 }
 
 export function remainingTiles(input: HandInput): number {

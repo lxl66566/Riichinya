@@ -8,7 +8,9 @@ import {
   type HandState,
   type TileRef,
   closedCapacity,
+  handPhysicalTileCount,
   isWinningTileSet,
+  maxHandTiles,
 } from './hand-state';
 import { canAddTile } from './tile-limits';
 import { isTileLegal, sortHandTiles } from './tiles';
@@ -32,7 +34,11 @@ export interface TileLanding {
 export function appendTile(input: HandState, tile: Tile): HandState {
   // The replaced winning tile moves into the concealed hand, so the full input
   // owns the copy budget.
-  if (!isTileLegal(tile, input.rule) || !canAddTile(input, tile)) {
+  if (
+    !isTileLegal(tile, input.rule) ||
+    !canAddTile(input, tile) ||
+    handPhysicalTileCount(input) >= maxHandTiles(input)
+  ) {
     return input;
   }
   const replacesWinning =

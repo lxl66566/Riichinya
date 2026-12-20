@@ -36,7 +36,7 @@ import SituationPanel from './SituationPanel';
 import { flyAppendedTiles } from './tile-flight';
 import TilePalette, { type PalettePick } from './TilePalette';
 import { useHandShortcuts } from './useHandShortcuts';
-import { validateHandInput, type HandIssue } from './validate';
+import { validateHandInput, visibleHandIssues } from './validate';
 
 export interface HandInputPanelProps {
   canRedo: boolean;
@@ -72,12 +72,10 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
   };
   const issues = createMemo(() => validateHandInput(props.value, locale()));
   const visibleIssues = createMemo(() =>
-    isInputEmpty(props.value)
-      ? issues().filter((issue: HandIssue) => issue.level === 'warning')
-      : issues(),
+    visibleHandIssues(props.value, issues()),
   );
   const errors = createMemo(() =>
-    visibleIssues().filter((issue: HandIssue) => issue.level === 'error'),
+    visibleIssues().filter(issue => issue.level === 'error'),
   );
   /** Single-line status under the tray; the result rail lists the rest. */
   const status = createMemo(() => {

@@ -16,7 +16,8 @@ import { useMessages } from '../../../i18n/use-messages';
 import { localizeEngineError } from '../../../i18n/validation';
 import { getSettingsStore } from '../../../store/settings';
 import ApplyHandDialog from '../apply/ApplyHandDialog';
-import type { HandIssue } from '../input/validate';
+import { isInputEmpty } from '../input/hand-state';
+import { visibleHandIssues, type HandIssue } from '../input/validate';
 import { createAnnouncedText } from '../live-text';
 import { copyText } from './copy-text';
 import FuBreakdown from './FuBreakdown';
@@ -87,14 +88,18 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   const active = createMemo(
     () => interpretations()[activeIndex()] ?? props.result.best,
   );
+  const visibleIssues = createMemo(() =>
+    visibleHandIssues(props.hand, props.issues),
+  );
   const problems = createMemo(() => {
-    const reported = props.issues
+    const reported = visibleIssues()
       .filter(issue => issue.level === 'error')
       .map(issue => issue.message);
-    // A rejected hand is already reported with localized text; the engine only
-    // adds its own problems for input that passed validation.
+    // An empty draft has nothing to report, and a rejected hand is already
+    // reported with localized text; the engine only adds its own problems for
+    // input that passed validation.
     const engine =
-      reported.length > 0
+      reported.length > 0 || isInputEmpty(props.hand)
         ? []
         : props.result.errors.map(error =>
             localizeEngineError(error, locale()),
@@ -102,7 +107,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
     return [...new Set([...reported, ...engine])].slice(0, 6);
   });
   const warnings = createMemo(() =>
-    props.issues
+    visibleIssues()
       .filter(issue => issue.level === 'warning')
       .map(issue => issue.message),
   );

@@ -11,7 +11,10 @@ export type IndicatorSlot = 'dora' | 'ura';
 
 export const MAX_DORA_INDICATORS = 5;
 
-/** Whether `tile` can be added once more without breaking the copy limits. */
+/**
+ * Whether `tile` can be added once more without breaking the copy limits. Ura
+ * indicators hold physical copies whether or not riichi is declared.
+ */
 export function canAddTile(
   input: HandInput,
   tile: Tile,
