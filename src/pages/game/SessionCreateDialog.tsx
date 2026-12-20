@@ -24,11 +24,8 @@ import {
 import { getSettingsStore } from '../../store/settings';
 import { parseIntegerInput, signedPoints } from './deltas';
 import { PointsField, TextField } from './Fields';
-import {
-  parseSettlementFields,
-  seedSessionForm,
-  sessionPresetFields,
-} from './session-form';
+import { parseSettlementFields, seedSessionForm } from './session-form';
+import { switchRuleFields } from './session-rule-fields';
 
 export interface SessionCreateDialogProps {
   existingCount: number;
@@ -72,11 +69,19 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
   });
 
   const applyRule = (next: RuleKind) => {
+    const fields = switchRuleFields(
+      {
+        returnScore: returnScore(),
+        startScore: startScore(),
+        uma: umaTexts(),
+      },
+      rule(),
+      next,
+    );
     setRule(next);
-    const preset = sessionPresetFields(next);
-    setStartScore(preset.startScore);
-    setReturnScore(preset.returnScore);
-    setUmaTexts(preset.uma);
+    setStartScore(fields.startScore);
+    setReturnScore(fields.returnScore);
+    setUmaTexts(fields.uma);
   };
 
   const updatePlayerName = (seat: number, value: string) => {

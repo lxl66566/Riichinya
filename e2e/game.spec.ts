@@ -77,9 +77,21 @@ test('selecting text inside a dialog keeps it open', async ({ page }) => {
   await page.mouse.up();
   await expect(dialog).toBeVisible();
 
+  // The page behind the backdrop cannot scroll while the dialog is open.
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+    )
+    .toBe('hidden');
+
   // A press and release that both sit on the backdrop closes.
   await page.mouse.click(10, 10);
   await expect(dialog).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+    )
+    .not.toBe('hidden');
   expectNoPageErrors(errors);
 });
 
@@ -335,10 +347,7 @@ test('renders the whole app in Japanese after the switch', async ({ page }) => {
 
   // The header switch is the only one a desktop viewport renders.
   await page.getByRole('button', { name: '语言' }).click();
-  await page
-    .getByRole('group', { name: '语言' })
-    .getByRole('button', { name: '日本語' })
-    .click();
+  await page.getByRole('menuitemradio', { name: '日本語' }).click();
 
   // Game page: shell, board and the recorded hand all follow the language.
   await expect(page.getByRole('heading', { name: '対局記録' })).toBeVisible();
@@ -598,6 +607,27 @@ test('create dialog follows the default rule from settings', async ({
   expectNoPageErrors(errors);
 });
 
+test('switching the rule keeps customized score fields', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: '新建对局' }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+
+  await fillField(dialog.getByLabel('起手分数'), '30000');
+  await dialog
+    .getByRole('group', { name: '规则' })
+    .getByRole('button', { name: '三麻' })
+    .click();
+
+  // The typed start score survives; untouched fields follow the new rule.
+  await expect(dialog.getByLabel('起手分数')).toHaveValue('30000');
+  await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('35000');
+  await expect(dialog.getByLabel('1位')).toHaveValue('15');
+  await expect(dialog.getByLabel('3位')).toHaveValue('-15');
+
+  expectNoPageErrors(errors);
+});
+
 test('create dialog warns when the table cannot settle', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
@@ -673,8 +703,20 @@ test('field hints reveal explanations outside the scrolling form', async ({
   );
 
   // Keyboard focus reveals the same panel, so the marker is not hover-only.
-  await dialog.getByRole('button', { name: /结算基准/ }).focus();
-  await expect(dialog.getByText(/返点差 = 点数 − 返点/)).toBeVisible();
+  const marker = dialog.getByRole('button', { name: /结算基准/ });
+  const returnPanel = dialog.getByText(/返点差 = 点数 − 返点/);
+  await marker.focus();
+  await expect(returnPanel).toBeVisible();
+
+  // A click pins the panel open past the pointer leaving, and Escape closes
+  // only the panel while the dialog stays.
+  await marker.click();
+  await page.mouse.move(0, 0);
+  await expect(returnPanel).toBeVisible();
+  await expect(marker).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(returnPanel).toBeHidden();
+  await expect(dialog).toBeVisible();
 
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
