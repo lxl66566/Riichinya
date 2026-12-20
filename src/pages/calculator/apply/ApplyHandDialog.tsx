@@ -33,7 +33,7 @@ import {
 import { getSettingsStore } from '../../../store/settings';
 import { activeSessionId } from '../../game/active-session';
 import { formatPoints, signedPoints } from '../../game/deltas';
-import { handDetailLabel } from '../../game/entry-detail';
+import { handDetailLabel, riichiEntryLabel } from '../../game/entry-detail';
 import { describeStoreError } from '../../game/store-errors';
 import {
   type StickDeclarer,
@@ -268,9 +268,10 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       declarations.push({
         createdAt: base + offset,
         deltas: { [item.player.id]: -RIICHI_STICK_VALUE },
+        detail: { declarerPlayerId: item.player.id, source: 'riichi' },
         id: newId(),
         kind: 'riichi',
-        label: `${messagesFor('zh').riichi} · ${item.player.name}`,
+        label: riichiEntryLabel(item.player.name, 'zh'),
         potDelta: RIICHI_STICK_VALUE,
       });
     }

@@ -1,11 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { HAND_DRAFT_STORAGE_NAME } from '../src/pages/calculator/input-state';
+import { storageKey } from '../src/store/persistence';
 import {
   createSession,
   entryLog,
   expectBoardRow,
   expectCentered,
   expectNoPageErrors,
+  fillField,
   standingsRow,
   watchPageErrors,
 } from './helpers';
@@ -762,6 +765,16 @@ test('records a riichi declarer that differs from the winner', async ({
     '-18,000',
   ]);
 
+  // The riichi record stores its declarer, so the log follows a rename.
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '改名' })
+    .click();
+  const rename = page.getByRole('dialog', { name: '重命名玩家' });
+  await fillField(rename.getByLabel('玩家名称'), '梅');
+  await rename.getByRole('button', { name: '保存' }).click();
+  await expect(rename).toBeHidden();
+  await expect(log.getByRole('listitem').last()).toContainText('立直 · 梅');
+
   expectNoPageErrors(errors);
 });
 
@@ -1049,6 +1062,77 @@ test('undoes a palette swipe as one step and redoes it', async ({ page }) => {
   // Ctrl+Z walks the same stack.
   await page.keyboard.press('Control+z');
   await expect(tray(page).getByRole('button')).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
+test('keeps undo history across route switches', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('123m');
+
+  const undo = page
+    .getByRole('region', { name: '手牌输入' })
+    .getByRole('button', { exact: true, name: '撤销' });
+  const redo = page
+    .getByRole('region', { name: '手牌输入' })
+    .getByRole('button', { exact: true, name: '重做' });
+  await expect(tray(page).getByRole('button')).toHaveCount(3);
+  await undo.click();
+  await expect(tray(page).getByRole('button')).toHaveCount(0);
+
+  const nav = page.getByRole('navigation', { name: '主导航' }).first();
+  await nav.getByRole('link', { name: '役种与点数表' }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '点数表' }),
+  ).toBeVisible();
+  await nav.getByRole('link', { name: '点数计算' }).click();
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+
+  // The remounted page keeps both stacks; redo restores the dropped run.
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await expect(tray(page).getByRole('button')).toHaveCount(3);
+
+  expectNoPageErrors(errors);
+});
+
+test('shows the write-failure banner when the draft cannot be saved', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+
+  // Let the mount write land before making only the draft key reject writes.
+  await page.waitForTimeout(300);
+  const draftKey = storageKey(HAND_DRAFT_STORAGE_NAME);
+  await page.evaluate(key => {
+    const original = Storage.prototype.setItem.bind(localStorage);
+    Storage.prototype.setItem = function (name: string, value: string) {
+      if (name === key && localStorage.getItem('block-draft') === '1') {
+        throw new DOMException('quota exceeded', 'QuotaExceededError');
+      }
+      original(name, value);
+    };
+    original('block-draft', '1');
+  }, draftKey);
+
+  await page.keyboard.type('123m');
+  const banner = page
+    .getByRole('alert')
+    .filter({ hasText: '用户数据未能保存到本地存储' });
+  await expect(banner).toBeVisible();
+
+  // A later successful draft write clears the banner.
+  await page.evaluate(() => {
+    localStorage.removeItem('block-draft');
+  });
+  await page.keyboard.type('4m');
+  await expect(banner).toBeHidden();
 
   expectNoPageErrors(errors);
 });

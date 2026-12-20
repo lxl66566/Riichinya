@@ -6,7 +6,7 @@
  * Storage versioning comes from the persistence envelope, so the payload keeps
  * no version of its own.
  */
-import type { Accessor } from 'solid-js';
+import { createEffect, createSignal, type Accessor } from 'solid-js';
 import * as v from 'valibot';
 
 import { ruleOptionsFor } from '../../core/rules';
@@ -102,6 +102,8 @@ export interface HandInputDraft {
   dispose(): void;
   /** Writes a pending debounced value immediately. */
   flush(): void;
+  /** True while the last flushed write was rejected; clears on the next success. */
+  lastWriteFailed: Accessor<boolean>;
   set(next: HandState): void;
   value: Accessor<HandState>;
 }
@@ -136,6 +138,7 @@ export function createHandInputDraft(
     flush: () => {
       persisted.flush();
     },
+    lastWriteFailed: persisted.lastWriteFailed,
     set: next => {
       persisted.set({ hand: next });
     },
@@ -176,4 +179,26 @@ export function readStoredDraft(
 /** Name, schema migration and storage every draft reader shares. */
 function draftLoadOptions(storage?: StorageLike): LoadOptions {
   return { migrate: migrateHandDraft, storage };
+}
+
+const [draftWriteFailed, setDraftWriteFailed] = createSignal(false);
+
+/** Write-failure state of the calculator draft, shown by the app banner. */
+export function calculatorDraftWriteFailed(): boolean {
+  return draftWriteFailed();
+}
+
+/**
+ * Publishes one draft's write state; a rejected write outlives the page until a
+ * later draft reports a successful one.
+ */
+export function reportDraftWriteState(draft: HandInputDraft): void {
+  setDraftWriteFailed(draft.lastWriteFailed());
+}
+
+/** Keeps the app banner in sync with a draft until the calling owner is disposed. */
+export function trackDraftWriteState(draft: HandInputDraft): void {
+  createEffect(() => {
+    reportDraftWriteState(draft);
+  });
 }

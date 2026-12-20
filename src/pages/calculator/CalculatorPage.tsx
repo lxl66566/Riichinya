@@ -5,11 +5,22 @@ import type { HandInput, ScoreResult } from '../../core/types';
 import { getSessionsStore } from '../../store/sessions';
 import { getSettingsStore } from '../../store/settings';
 import { activeSessionId, resolveActiveSession } from '../game/active-session';
-import { createHandHistory } from './hand-history';
-import { createHandInputDraft, validateHandInput } from './input-state';
+import { createHandHistory, sameHand, type HandHistory } from './hand-history';
+import {
+  createHandInputDraft,
+  reportDraftWriteState,
+  trackDraftWriteState,
+  validateHandInput,
+  type HandInputDraft,
+} from './input-state';
 import HandInputPanel from './input/HandInputPanel';
 import { sessionSituationPatch } from './input/session-defaults';
 import ResultPanel from './result/ResultPanel';
+
+// The page remounts on every route switch, so the undo stacks live at module
+// scope and commits write into the draft of the current visit.
+let sharedHistory: HandHistory | undefined;
+let activeDraft: HandInputDraft | undefined;
 
 function CalculatorPage(): JSX.Element {
   const settings = getSettingsStore();
@@ -23,16 +34,27 @@ function CalculatorPage(): JSX.Element {
     undefined,
     defaults,
   );
-  const history = createHandHistory({
+  const history = (sharedHistory ??= createHandHistory({
     initial: draft.value(),
     onCommit: state => {
-      draft.set(state);
+      activeDraft?.set(state);
     },
-  });
+  }));
+  // Session defaults or another tab can change the restored draft; the stacks
+  // stay only while the restored hand matches the last recorded state.
+  if (!sameHand(history.value(), draft.value())) {
+    history.reset(draft.value());
+  }
+  activeDraft = draft;
+  trackDraftWriteState(draft);
   // Pages remount on route change; dropping the draft's persistence listeners
-  // keeps each visit from leaking them.
+  // keeps each visit from leaking them, and the final flush reports its result.
   onCleanup(() => {
     draft.dispose();
+    reportDraftWriteState(draft);
+    if (activeDraft === draft) {
+      activeDraft = undefined;
+    }
   });
 
   const input = (): HandInput => history.value();

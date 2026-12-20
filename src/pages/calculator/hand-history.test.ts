@@ -78,6 +78,29 @@ describe('createHandHistory', () => {
     expect(history.canUndo()).toBe(false);
   });
 
+  it('replaces the state and drops both stacks on reset', () => {
+    const committed: string[][] = [];
+    const history = createHandHistory({
+      initial: emptyHand(),
+      onCommit: state => {
+        committed.push(state.closedTiles);
+      },
+    });
+    history.set(appendTiles(history.value(), ['1m']));
+    history.set(appendTiles(history.value(), ['2m']));
+    history.undo();
+    expect(history.canUndo()).toBe(true);
+    expect(history.canRedo()).toBe(true);
+
+    const restored = appendTiles(emptyHand(), ['9s']);
+    history.reset(restored);
+
+    expect(history.value().closedTiles).toEqual(['9s']);
+    expect(history.canUndo()).toBe(false);
+    expect(history.canRedo()).toBe(false);
+    expect(committed.at(-1)).toEqual(['9s']);
+  });
+
   it('caps the undo depth and ignores an empty stack', () => {
     const history = createHandHistory({
       initial: emptyHand(),

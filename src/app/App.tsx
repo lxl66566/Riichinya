@@ -5,6 +5,7 @@ import UpdateBanner from '../components/ui/UpdateBanner';
 import { LOCALE_TAGS } from '../i18n/locale';
 import { useMessages } from '../i18n/use-messages';
 import CalculatorPage from '../pages/calculator/CalculatorPage';
+import { calculatorDraftWriteFailed } from '../pages/calculator/input-state';
 import GamePage from '../pages/game/GamePage';
 import ReferencePage from '../pages/reference/ReferencePage';
 import SettingsPage from '../pages/settings/SettingsPage';
@@ -76,7 +77,13 @@ function App(): JSX.Element {
           <UpdateBanner class="mb-3" />
           {/* A failed write outlives the page, so the banner has no dismiss; it
               clears itself when a later write succeeds. */}
-          <Show when={settings.lastWriteFailed() || sessions.lastWriteFailed()}>
+          <Show
+            when={
+              settings.lastWriteFailed() ||
+              sessions.lastWriteFailed() ||
+              calculatorDraftWriteFailed()
+            }
+          >
             <p
               class="mb-3 rounded-[var(--radius-md)] border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]"
               role="alert"

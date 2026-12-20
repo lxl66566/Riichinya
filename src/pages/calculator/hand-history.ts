@@ -3,7 +3,7 @@
  * entry, including a whole palette gesture; the stacks hold whole states, so
  * undo restores sorting, melds and the winning marker together.
  */
-import { createMemo, createSignal, type Accessor } from 'solid-js';
+import { createSignal, type Accessor } from 'solid-js';
 
 import type { HandState } from './input/hand-state';
 
@@ -14,6 +14,8 @@ export interface HandHistory {
   canRedo: Accessor<boolean>;
   canUndo: Accessor<boolean>;
   redo(): void;
+  /** Replaces the current state and drops both stacks, e.g. a restored draft. */
+  reset(state: HandState): void;
   /** Records an edit; duplicates of the current state are ignored. */
   set(next: HandState): void;
   undo(): void;
@@ -39,8 +41,8 @@ export function createHandHistory(options: HandHistoryOptions): HandHistory {
     present: options.initial,
   });
   const value = (): HandState => history().present;
-  const canUndo = createMemo(() => history().past.length > 0);
-  const canRedo = createMemo(() => history().future.length > 0);
+  const canUndo = (): boolean => history().past.length > 0;
+  const canRedo = (): boolean => history().future.length > 0;
   const commit = (next: HistoryState): void => {
     setHistory(next);
     options.onCommit(next.present);
@@ -59,6 +61,9 @@ export function createHandHistory(options: HandHistoryOptions): HandHistory {
         past: [...current.past, current.present],
         present: next,
       });
+    },
+    reset: next => {
+      commit({ future: [], past: [], present: next });
     },
     set: next => {
       const current = history();
@@ -88,6 +93,6 @@ export function createHandHistory(options: HandHistoryOptions): HandHistory {
 }
 
 /** States are plain data snapshots; equal payloads must not burn a history step. */
-function sameHand(a: HandState, b: HandState): boolean {
+export function sameHand(a: HandState, b: HandState): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }

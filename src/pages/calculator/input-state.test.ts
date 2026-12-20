@@ -18,6 +18,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Storage whose writes reject while `exhausted` is true. */
+class QuotaStorage extends FakeStorage {
+  exhausted = true;
+
+  override setItem(key: string, value: string): void {
+    if (this.exhausted) {
+      throw new Error('quota exceeded');
+    }
+    super.setItem(key, value);
+  }
+}
+
 describe('createHandInputDraft', () => {
   it('starts with an empty hand for the requested rule', () => {
     const draft = createHandInputDraft('sanma', new FakeStorage());
@@ -68,6 +80,27 @@ describe('createHandInputDraft', () => {
     const restored = createHandInputDraft('yonma', storage).value();
     expect(restored.closedTiles).toContain('0p');
     expect(akaDoraCount(restored)).toBe(1);
+  });
+
+  it('forwards a rejected draft write and clears it on a later success', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const storage = new QuotaStorage();
+    const draft = createHandInputDraft('yonma', storage);
+    draft.set(
+      appendTiles(createHandState('yonma', defaultRuleOptions()), ['1m']),
+    );
+
+    draft.flush();
+    expect(draft.lastWriteFailed()).toBe(true);
+    expect(storage.getItem(storageKey(HAND_DRAFT_STORAGE_NAME))).toBeNull();
+
+    storage.exhausted = false;
+    draft.flush();
+    expect(draft.lastWriteFailed()).toBe(false);
+    expect(createHandInputDraft('yonma', storage).value().closedTiles).toEqual([
+      '1m',
+    ]);
+    draft.dispose();
   });
 
   it('flushes a pending write on dispose', () => {
