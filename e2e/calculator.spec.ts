@@ -336,20 +336,14 @@ test('updates yaku names after a live language switch', async ({ page }) => {
   // The header switch keeps the calculator mounted, so the yaku badges must
   // re-render without a remount.
   await page.getByRole('button', { name: '语言' }).click();
-  await page
-    .getByRole('group', { name: '语言' })
-    .getByRole('button', { name: '日本語' })
-    .click();
+  await page.getByRole('menuitemradio', { name: '日本語' }).click();
   const jaYaku = page.getByRole('region', { name: '役とドラ' });
   await expect(jaYaku).toContainText('門前清自摸和');
   await expect(jaYaku).not.toContainText('门前清自摸和');
 
   // Back to Chinese for the steps after this spec within the same flow.
   await page.getByRole('button', { name: '言語' }).click();
-  await page
-    .getByRole('group', { name: '言語' })
-    .getByRole('button', { name: '中文' })
-    .click();
+  await page.getByRole('menuitemradio', { name: '中文' }).click();
   await expect(zhYaku).toContainText('门前清自摸和');
 
   expectNoPageErrors(errors);

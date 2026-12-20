@@ -104,7 +104,7 @@
   background: var(--surface-sunken);
 }
 
-.ui-lang-option[aria-pressed='true'] {
+.ui-lang-option[aria-checked='true'] {
   color: var(--accent);
   font-weight: 600;
 }
@@ -414,12 +414,14 @@
 /* --- dialog --- */
 /*
  * The preflight reset clears the UA margin that centers a modal dialog, so pin
- * the centering here instead of relying on it.
+ * the centering here instead of relying on it. `overscroll-behavior` keeps a
+ * scroll inside the dialog from chaining to the page behind it.
  */
 .ui-dialog {
   position: fixed;
   inset: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px);
   margin: auto;

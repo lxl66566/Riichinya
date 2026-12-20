@@ -1,4 +1,11 @@
-import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 
 /** Distance kept from the viewport edges when clamping the panel. */
 const VIEWPORT_MARGIN = 8;
@@ -6,7 +13,7 @@ const VIEWPORT_MARGIN = 8;
 const MARKER_GAP = 6;
 
 export interface HintProps {
-  /** Explanation revealed while the marker is hovered or focused. */
+  /** Explanation revealed while the marker is hovered, focused or tapped. */
   text: string;
 }
 
@@ -14,13 +21,17 @@ export interface HintProps {
  * Inline help marker. The panel is fixed-positioned from the marker's viewport
  * rect, because the surrounding forms scroll and would clip an absolutely
  * positioned panel; when there is no room above the marker it flips below.
+ * Touch taps toggle the panel because touch browsers do not hover.
  */
 function Hint(props: HintProps): JSX.Element {
+  const panelId = createUniqueId();
   const [open, setOpen] = createSignal(false);
+  const [pinned, setPinned] = createSignal(false);
   let marker: HTMLButtonElement | undefined;
   let panel: HTMLSpanElement | undefined;
 
   const hide = (): void => {
+    setPinned(false);
     setOpen(false);
   };
 
@@ -50,6 +61,47 @@ function Hint(props: HintProps): JSX.Element {
     setOpen(true);
   };
 
+  const toggle = (): void => {
+    if (pinned()) {
+      hide();
+      return;
+    }
+    setPinned(true);
+    show();
+  };
+
+  // A panel opened by tap or click stays until the next press outside it or
+  // Escape; hover-opened panels close on leave or blur instead.
+  const onOutsidePointerDown = (event: PointerEvent): void => {
+    if (
+      event.target instanceof Node &&
+      marker?.contains(event.target) === true
+    ) {
+      return;
+    }
+    hide();
+  };
+  const onEscape = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      // Close the hint before an enclosing dialog handles the same key.
+      event.preventDefault();
+      hide();
+      marker?.focus();
+    }
+  };
+
+  createEffect(() => {
+    if (!open()) {
+      return;
+    }
+    document.addEventListener('pointerdown', onOutsidePointerDown);
+    document.addEventListener('keydown', onEscape);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', onOutsidePointerDown);
+      document.removeEventListener('keydown', onEscape);
+    });
+  });
+
   onMount(() => {
     // A fixed panel would hang behind the marker when the form scrolls.
     window.addEventListener('scroll', hide, true);
@@ -61,12 +113,27 @@ function Hint(props: HintProps): JSX.Element {
   return (
     <>
       <button
+        aria-describedby={panelId}
+        aria-expanded={open()}
         aria-label={props.text}
         class="ui-hint-marker"
         onBlur={hide}
-        onFocus={show}
-        onPointerEnter={show}
-        onPointerLeave={hide}
+        onClick={toggle}
+        onFocus={() => {
+          if (!pinned()) {
+            show();
+          }
+        }}
+        onPointerEnter={event => {
+          if (event.pointerType !== 'touch') {
+            show();
+          }
+        }}
+        onPointerLeave={event => {
+          if (event.pointerType !== 'touch' && !pinned()) {
+            hide();
+          }
+        }}
         ref={node => {
           marker = node;
         }}
@@ -75,8 +142,8 @@ function Hint(props: HintProps): JSX.Element {
         ?
       </button>
       <span
-        aria-hidden="true"
         class={open() ? 'ui-hint-panel' : 'ui-hint-panel invisible'}
+        id={panelId}
         ref={node => {
           panel = node;
         }}

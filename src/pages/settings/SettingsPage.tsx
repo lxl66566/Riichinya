@@ -218,7 +218,9 @@ function SettingsPage(): JSX.Element {
     <div class="flex flex-col gap-4">
       <h1 class="text-xl font-bold">{t().nav('settings')}</h1>
 
-      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+      {/* The desktop header carries the same switch; only the phone layout has
+          no header, so the page-level section shows there. */}
+      <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4 min-[720px]:hidden">
         <h2 class="text-[15px] font-bold">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
       </section>

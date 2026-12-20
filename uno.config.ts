@@ -58,8 +58,9 @@ const shortcuts: Record<string, string> = {
   /* Single-line field; parents stretch it, so no width utility here. */
   'ui-field':
     'box-border h-[var(--field-h)] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5',
+  /* The marker glyph stays small; a pseudo-element grows the pointer area. */
   'ui-hint-marker':
-    'inline-flex size-[15px] shrink-0 cursor-help items-center justify-center rounded-full border border-[var(--border-strong)] bg-transparent p-0 text-[10px] leading-none text-[var(--text-muted)]',
+    "relative inline-flex size-[15px] shrink-0 cursor-help items-center justify-center rounded-full border border-[var(--border-strong)] bg-transparent p-0 text-[10px] leading-none text-[var(--text-muted)] after:absolute after:top-1/2 after:left-1/2 after:h-[var(--touch-target)] after:w-[var(--touch-target)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
   'ui-hint-panel':
     'pointer-events-none fixed z-50 w-max max-w-[16rem] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-2 py-1.5 text-left text-xs shadow-[var(--shadow-md)]',
 };
