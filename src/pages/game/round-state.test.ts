@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { createSession, MAX_HONBA, type Session } from '../../store/sessions';
-import { nextRoundState, roundLabelText } from './round-state';
+import {
+  advanceRoundForHand,
+  nextRoundState,
+  roundLabelText,
+} from './round-state';
 
 const CREATED_AT = 1_700_000_000_000;
 
@@ -92,5 +96,22 @@ describe('round state progression', () => {
     const sanmaNext = nextRoundState(sanma, 'rotate');
     expect(sanmaNext.roundWind).toBeUndefined();
     expect(sanmaNext.roundNumber).toBeUndefined();
+  });
+
+  it('advances a new hand by its winner role and ignores missing winners', () => {
+    const session = sessionOf();
+    const dealerId = session.dealerPlayerId;
+    const childId = session.players[1]?.id;
+
+    expect(advanceRoundForHand(session, dealerId)).toEqual({ honba: 1 });
+    expect(
+      advanceRoundForHand({ ...session, honba: MAX_HONBA }, dealerId),
+    ).toEqual({ honba: MAX_HONBA });
+    expect(advanceRoundForHand(session, childId)).toEqual({
+      dealerPlayerId: childId,
+      honba: 0,
+      roundNumber: 2,
+    });
+    expect(advanceRoundForHand(session, undefined)).toBeUndefined();
   });
 });

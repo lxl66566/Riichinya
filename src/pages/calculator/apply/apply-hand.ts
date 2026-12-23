@@ -118,6 +118,7 @@ export function handRecordDetail(
   input: HandInput,
   interpretation: ScoreInterpretation,
   roles: HandRecordRoles = {},
+  roundNumber?: number,
 ): CalculatorHandDetail {
   return {
     ...roles,
@@ -127,6 +128,7 @@ export function handRecordDetail(
     limit: interpretation.limit,
     points: interpretation.payment.totalReceipt,
     riichiSticks: input.riichiSticks,
+    ...(roundNumber === undefined ? {} : { roundNumber }),
     roundWind: input.roundWind,
     source: 'calculator',
     winMethod: input.winMethod,

@@ -21,24 +21,33 @@ export interface SessionSeed {
 /** Structured hand record; mirrors the quick and calculator variants of `handDetailSchema`. */
 export type StoredHandDetail =
   | {
+      dealerPlayerId?: string;
+      discarderPlayerId?: string;
       fu: number;
       han: number;
       honba: number;
       limit?: string;
       points: number;
+      riichiSticks?: number;
+      roundNumber?: number;
       roundWind: 'east' | 'north' | 'south' | 'west';
       source: 'calculator';
       winMethod: 'ron' | 'tsumo';
+      winnerPlayerId?: string;
       yaku: string[];
     }
   | {
+      dealerPlayerId?: string;
+      discarderPlayerId?: string;
       fu?: number;
       han?: number;
       honba: number;
+      riichiSticks?: number;
       roundText: string;
       source: 'quick';
       winMethod: 'ron' | 'tsumo';
       winnerIsDealer: boolean;
+      winnerPlayerId?: string;
     };
 
 /** Persisted session shape; mirrors `sessionsSchema` in the store. */

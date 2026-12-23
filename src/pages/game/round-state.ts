@@ -16,6 +16,26 @@ import {
 
 export type RoundAdvance = 'renchan' | 'rotate';
 
+/**
+ * Round patch after recording a new hand with a known winner: a dealer win
+ * repeats the hand (renchan, honba + 1 capped at MAX_HONBA), and any other
+ * winner rotates the dealer through `nextRoundState`. Editing an existing entry
+ * and manual entries without winner roles leave round state unchanged; deleting
+ * entries never rolls it back.
+ */
+export function advanceRoundForHand(
+  session: Session,
+  winnerPlayerId: string | undefined,
+): SessionStatePatch | undefined {
+  if (winnerPlayerId === undefined) {
+    return undefined;
+  }
+  return nextRoundState(
+    session,
+    winnerPlayerId === session.dealerPlayerId ? 'renchan' : 'rotate',
+  );
+}
+
 /** Next round state after a hand: renchan keeps the dealer and adds a honba. */
 export function nextRoundState(
   session: Session,

@@ -440,7 +440,7 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
       detail: data.detail,
       // The stored label is the zh rendering of the same detail.
       kind: 'hand',
-      label: handDetailLabel(data.detail, 'zh'),
+      label: handDetailLabel(data.detail, 'zh', props.session.players),
       potDelta: data.potDelta,
     });
     if (failure === undefined) {
@@ -630,7 +630,11 @@ function QuickHandDialog(props: QuickHandDialogProps): JSX.Element {
               <>
                 <p class="text-[13px] font-semibold">
                   {t().quickPreviewLabel}
-                  {handDetailLabel(data().detail, locale())}
+                  {handDetailLabel(
+                    data().detail,
+                    locale(),
+                    props.session.players,
+                  )}
                 </p>
                 <div class="flex flex-wrap gap-1.5">
                   <For each={previewChips()}>

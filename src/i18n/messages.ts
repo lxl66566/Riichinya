@@ -45,6 +45,7 @@ export interface Messages {
   applyNoSessionsLink: string;
   applyPot: (before: string) => string;
   applyPotAfter: (before: string, after: string) => string;
+  applyReading: string;
   applyRecorded: (name: string) => string;
   applyRecordedRiichi: (names: string) => string;
   applySelectSession: string;

@@ -34,14 +34,21 @@ export function entryLogLabel(
 export function handDetailLabel(
   detail: HandEntryDetail,
   locale: Locale,
+  players: readonly SessionPlayer[] = [],
 ): string {
   const t = messagesFor(locale);
   const parts: string[] = [];
+  const winner = playerNameOf(players, detail.winnerPlayerId);
   if (detail.source === 'calculator') {
     parts.push(
-      `${seatLabel(detail.roundWind, locale)}${t.recordRoundSuffix}`,
-      winMethodLabel(detail.winMethod, locale),
+      detail.roundNumber === undefined
+        ? `${seatLabel(detail.roundWind, locale)}${t.recordRoundSuffix}`
+        : `${seatLabel(detail.roundWind, locale)}${String(detail.roundNumber)}局`,
     );
+    if (winner !== undefined) {
+      parts.push(winner);
+    }
+    parts.push(winMethodLabel(detail.winMethod, locale));
     const yaku = detail.yaku.map(name => YAKU_META[name][locale]).join('、');
     parts.push(yaku === '' ? t.copyNoYaku : yaku);
     parts.push(
@@ -56,6 +63,9 @@ export function handDetailLabel(
   } else {
     if (detail.roundText !== '') {
       parts.push(detail.roundText);
+    }
+    if (winner !== undefined) {
+      parts.push(winner);
     }
     parts.push(
       detail.winMethod === 'ron'
@@ -103,8 +113,17 @@ function entryDetailLabel(
   locale: Locale,
   players: readonly SessionPlayer[],
 ): string {
-  if (detail.source === 'calculator' || detail.source === 'quick') {
-    return handDetailLabel(detail, locale);
+  // Manual entries without a detail keep their stored label, as do legacy
+  // calculator details without roundNumber. Quick details keep their free-text
+  // round; both hand variants add the winner name only when its player id
+  // still resolves.
+  if (detail.source === 'calculator') {
+    return detail.roundNumber === undefined
+      ? fallback
+      : handDetailLabel(detail, locale, players);
+  }
+  if (detail.source === 'quick') {
+    return handDetailLabel(detail, locale, players);
   }
   if (detail.source === 'riichi') {
     const name = playerNameOf(players, detail.declarerPlayerId);

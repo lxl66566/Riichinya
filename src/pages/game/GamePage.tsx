@@ -47,7 +47,11 @@ import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog, { type EntryLogUndo } from './EntryLog';
 import QuickHandDialog from './QuickHandDialog';
 import RenameDialog from './RenameDialog';
-import { nextRoundState, type RoundAdvance } from './round-state';
+import {
+  advanceRoundForHand,
+  nextRoundState,
+  type RoundAdvance,
+} from './round-state';
 import RoundStateBar from './RoundStateBar';
 import RoundStateDialog from './RoundStateDialog';
 import ScoreBoard from './ScoreBoard';
@@ -197,11 +201,25 @@ function GamePage(): JSX.Element {
     draft: EntryDraft,
   ): string | undefined => {
     try {
-      store.addEntry(session.id, {
-        ...draft,
-        createdAt: nextEntryCreatedAt(session),
-        id: newId(),
-      });
+      // Only new quick/calculator hands with known winner roles advance the
+      // round; manual entries without roles and edits leave it alone.
+      const winnerPlayerId =
+        draft.kind === 'hand' &&
+        (draft.detail?.source === 'quick' ||
+          draft.detail?.source === 'calculator')
+          ? draft.detail.winnerPlayerId
+          : undefined;
+      store.addEntries(
+        session.id,
+        [
+          {
+            ...draft,
+            createdAt: nextEntryCreatedAt(session),
+            id: newId(),
+          },
+        ],
+        advanceRoundForHand(session, winnerPlayerId),
+      );
       return undefined;
     } catch (caught) {
       return describeStoreError(caught, locale());

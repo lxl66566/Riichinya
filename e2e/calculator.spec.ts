@@ -353,6 +353,15 @@ test('switches between interpretations of the same hand', async ({ page }) => {
     '高点法: 2/2',
   );
 
+  // The apply dialog repeats the selected reading, not only the player deltas.
+  await result.getByRole('button', { name: '记入牌局' }).click();
+  const apply = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(apply).toContainText('记录读法');
+  await expect(apply).toContainText('七对子');
+  await expect(apply).toContainText('3,200点');
+  await apply.getByRole('button', { name: '取消' }).click();
+  await expect(apply).toBeHidden();
+
   expectNoPageErrors(errors);
 });
 
@@ -428,12 +437,14 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(dialog.getByLabel('对局')).toHaveValue(/.+/);
   await expect(dialog.getByLabel('和了者')).toHaveValue('south');
   // 南 wins 1300 from the 東 discarder, everyone else stays put.
+  await expect(dialog).toContainText('记录读法');
+  await expect(dialog).toContainText('东场 荣和 立直 40符 1翻 1,300点');
   await expect(dialog).toContainText('放铳者：东 玩家甲');
   await expect(dialog).toContainText('+1,300');
   await expect(dialog).toContainText('-1,300');
   // No stick taken, so the pot line stays put.
   await expect(dialog).toContainText('供托 0');
-  await expect(dialog).not.toContainText('记入后');
+  await expect(dialog).not.toContainText('→');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
   await expect(dialog).toBeHidden();
   const applyStatus = resultPanel(page).getByRole('status');
@@ -444,8 +455,10 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 2, name: '计算牌局' }),
   ).toBeVisible();
+  // A child win rotates the dealer to the next seat in the same write.
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
   await expect(entryLog(page).getByRole('listitem')).toContainText(
-    '东场 荣和 立直 40符 1翻 1,300点',
+    '东1局 玩家乙 荣和 立直 40符 1翻 1,300点',
   );
   await expectBoardRow(page, '玩家乙', [
     '1位',
@@ -554,6 +567,8 @@ test('records a hand to the rotated dealer seat', async ({ page }) => {
   );
 
   await page.goto('./#/game');
+  // The dealer win repeats the hand and adds a honba.
+  await expect(page.getByText('東2局 · 1本场 · 亲家 玩家乙')).toBeVisible();
   await expectBoardRow(page, '玩家乙', [
     '1位',
     '玩家乙',
@@ -607,8 +622,10 @@ test('records a hand to the rotated dealer seat', async ({ page }) => {
     '-15,000',
     '-16,300',
   ]);
+  // Editing the entry leaves the advanced round state untouched.
+  await expect(page.getByText('東2局 · 1本场 · 亲家 玩家乙')).toBeVisible();
   await expect(log.getByRole('listitem')).toContainText(
-    '东场 荣和 立直 40符 1翻 1,300点',
+    '东2局 玩家乙 荣和 立直 40符 1翻 1,300点',
   );
 
   expectNoPageErrors(errors);
@@ -698,7 +715,7 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   // The session pot now covers the stick the winner takes out.
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
-  await expect(dialog).toContainText('供托 1,000，记入后 0');
+  await expect(dialog).toContainText('供托 1,000 → 0');
   await expect(dialog).toContainText('牌局已记录立直：南 玩家乙');
   await expect(dialog).not.toContainText('补记立直');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
@@ -713,7 +730,7 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await expect(log.getByRole('listitem')).toHaveCount(2);
   // The receipt includes the 1000-point stick the winner lifts out of the pot.
   await expect(log.getByRole('listitem').first()).toContainText(
-    '东场 荣和 立直 40符 1翻 2,300点',
+    '东1局 玩家乙 荣和 立直 40符 1翻 2,300点',
   );
   await expectBoardRow(page, '玩家乙', [
     '1位',
@@ -791,7 +808,7 @@ test('records a riichi declarer that differs from the winner', async ({
   await dialog.getByLabel('立直者').selectOption('south');
   await expect(dialog).toContainText('补记立直：南 玩家乙');
   await expect(dialog).toContainText('供托 0');
-  await expect(dialog).not.toContainText('记入后');
+  await expect(dialog).not.toContainText('→');
   await expect(dialog).toContainText('+3,000');
   await expect(dialog).toContainText('-3,000');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
@@ -804,7 +821,9 @@ test('records a riichi declarer that differs from the winner', async ({
   await expect(page.getByText('供托 0')).toBeVisible();
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(2);
-  await expect(log.getByRole('listitem').first()).toContainText('东场 荣和');
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '东1局 玩家甲 荣和',
+  );
   await expect(log.getByRole('listitem').last()).toContainText('立直 · 玩家乙');
   await expectBoardRow(page, '玩家甲', [
     '1位',
@@ -861,11 +880,11 @@ test('apply dialog previews the pot after a declarer is chosen', async ({
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
   await expect(dialog.getByLabel('立直者')).toHaveValue('');
   await expect(dialog).toContainText('供托 1,000');
-  await expect(dialog).not.toContainText('记入后');
+  await expect(dialog).not.toContainText('→');
 
   await dialog.getByLabel('立直者').selectOption('south');
   await expect(dialog).toContainText('补记立直：南 玩家乙');
-  await expect(dialog).toContainText('供托 1,000，记入后 0');
+  await expect(dialog).toContainText('供托 1,000 → 0');
   await expect(dialog.getByRole('button', { name: '记入牌局' })).toBeEnabled();
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();

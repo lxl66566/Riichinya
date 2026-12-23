@@ -118,6 +118,35 @@ describe('hand detail labels', () => {
       '東場 ロン 断幺九 満貫 2本場 8,000点',
     );
   });
+
+  it('renders the recorded round number and a resolvable winner name', () => {
+    const detail: CalculatorHandDetail = {
+      ...CALCULATOR_DETAIL,
+      roundNumber: 2,
+      winnerPlayerId: 'winner',
+    };
+    const players = [{ id: 'winner', name: '乙' }];
+
+    expect(handDetailLabel(detail, 'zh', players)).toBe(
+      '东2局 乙 荣和 立直 40符 1翻 1,300点',
+    );
+    expect(handDetailLabel(detail, 'ja', players)).toBe(
+      '東2局 乙 ロン 立直 40符 1飜 1,300点',
+    );
+  });
+
+  it('adds the winner name to a quick hand when its player resolves', () => {
+    const detail = handDetail({ ...QUICK_RON, winnerPlayerId: 'winner' });
+    const players = [{ id: 'winner', name: '乙' }];
+
+    expect(handDetailLabel(detail, 'zh', players)).toBe(
+      '東1局 乙 荣和 30符 3翻',
+    );
+    expect(handDetailLabel(detail, 'ja', players)).toBe(
+      '東1局 乙 ロン 30符 3飜',
+    );
+    expect(handDetailLabel(detail, 'zh', [])).toBe('東1局 荣和 30符 3翻');
+  });
 });
 
 describe('entry log label', () => {
@@ -147,6 +176,61 @@ describe('entry log label', () => {
     };
 
     expect(entryLogLabel(entry, 'ja')).toBe('東1局 荣和 30符3翻');
+  });
+
+  it('keeps the stored label of a calculator detail without a round number', () => {
+    const session = createSession({
+      createdAt: 1,
+      name: '测试',
+      playerNames: ['甲', '乙', '丙', '丁'],
+      rule: 'yonma',
+    });
+    const entry: SessionEntry = {
+      createdAt: 2,
+      deltas: {},
+      detail: {
+        ...CALCULATOR_DETAIL,
+        winnerPlayerId: session.players[1]?.id,
+      },
+      id: 'entry-legacy-calculator',
+      kind: 'hand',
+      label: '东场 荣和 立直 40符 1翻 1,300点',
+      potDelta: 0,
+    };
+
+    expect(entryLogLabel(entry, 'ja', session.players)).toBe(entry.label);
+  });
+
+  it('renders a quick hand with its recorded round and winner name', () => {
+    const session = createSession({
+      createdAt: 1,
+      name: '测试',
+      playerNames: ['甲', '乙', '丙', '丁'],
+      rule: 'yonma',
+    });
+    const winner = session.players[1];
+    if (!winner) throw new Error('missing player');
+    const entry: SessionEntry = {
+      createdAt: 2,
+      deltas: {},
+      detail: handDetail({
+        dealerSeat: 0,
+        honba: 0,
+        round: '南3局',
+        winMethod: 'tsumo',
+        winnerPlayerId: winner.id,
+        winnerSeat: 1,
+      }),
+      id: 'entry-quick-winner',
+      kind: 'hand',
+      label: '南3局 乙 闲家自摸',
+      potDelta: 0,
+    };
+
+    expect(entryLogLabel(entry, 'zh', session.players)).toBe(
+      '南3局 乙 闲家自摸',
+    );
+    expect(entryLogLabel(entry, 'ja', session.players)).toBe('南3局 乙 子ツモ');
   });
 
   it('renders a stored riichi label unchanged', () => {

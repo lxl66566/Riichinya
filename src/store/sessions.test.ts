@@ -475,6 +475,32 @@ describe('riichi pot', () => {
     expect(parsed[0]?.entries[0]?.detail).toEqual(withDetail.detail);
   });
 
+  it('round-trips an optional round number on a calculator hand detail', () => {
+    const session = yonmaSession();
+    const entry = seatEntry(
+      session,
+      'hand',
+      [1000, -1000, 0, 0],
+      CREATED_AT + 1,
+    );
+    const detail = {
+      fu: 40,
+      han: 1,
+      honba: 0,
+      points: 1300,
+      roundNumber: 2,
+      roundWind: 'east' as const,
+      source: 'calculator' as const,
+      winMethod: 'ron' as const,
+      yaku: ['riichi' as const],
+    };
+
+    const parsed = v.parse(sessionsSchema, [
+      { ...session, entries: [{ ...entry, detail }] },
+    ]);
+    expect(parsed[0]?.entries[0]?.detail).toEqual(detail);
+  });
+
   it('accepts a stored detail for every yaku the catalog knows', () => {
     expect([...DETAIL_YAKU_IDS].toSorted()).toEqual(
       Object.keys(YAKU_META).toSorted(),
@@ -1056,6 +1082,47 @@ describe('round state', () => {
     expect(session.roundNumber).toBe(1);
     expect(session.honba).toBe(0);
     expect(dealerSeatIndex(session)).toBe(0);
+  });
+
+  it('applies an addEntries round patch in the same store write', () => {
+    const store = createSessionsStore(new FakeStorage());
+    const session = yonmaSession();
+    const child = session.players[1];
+    if (!child) throw new Error('missing player');
+    store.replaceSessions([session]);
+
+    store.addEntries(
+      session.id,
+      [seatEntry(session, 'draw', [1000, -1000, 0, 0], CREATED_AT + 1)],
+      { dealerPlayerId: child.id, honba: 0, roundNumber: 2 },
+    );
+
+    expect(store.value()[0]).toMatchObject({
+      dealerPlayerId: child.id,
+      honba: 0,
+      roundNumber: 2,
+    });
+    expect(store.value()[0]?.entries).toHaveLength(1);
+    store.dispose();
+  });
+
+  it('keeps entries unwritten when an addEntries round patch is invalid', () => {
+    const store = createSessionsStore(new FakeStorage());
+    const session = yonmaSession();
+    store.replaceSessions([session]);
+
+    expect(
+      rejection(() => {
+        store.addEntries(
+          session.id,
+          [seatEntry(session, 'draw', [1000, -1000, 0, 0], CREATED_AT + 1)],
+          { honba: MAX_HONBA + 1 },
+        );
+      }),
+    ).toEqual([{ code: 'honbaInvalid', count: MAX_HONBA + 1 }]);
+    expect(store.value()[0]?.entries).toEqual([]);
+    expect(store.value()[0]?.honba).toBe(0);
+    store.dispose();
   });
 
   it('rotates seat winds so the dealer is always east', () => {

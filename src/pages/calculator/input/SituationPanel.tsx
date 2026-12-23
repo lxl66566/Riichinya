@@ -188,6 +188,8 @@ function SituationPanel(props: SituationPanelProps): JSX.Element {
         </Show>
       </Field>
 
+      {/* The one-shot (ippatsu) chip stays on the riichi row: it is tied to
+          riichi and high-frequency, while other special wins live below. */}
       <Field hint={specialHint('riichi')} label={t().riichi}>
         <SegmentedControl
           label={t().riichi}

@@ -53,7 +53,9 @@ export interface CalculatorHandDetail extends HandRoleFields {
   limit?: LimitId;
   /** Received points including honba and the stick pot. */
   points: number;
-  /** Round wind of the scored hand; the label renders it as 东场/東場. */
+  /** Hand number within the round; legacy details omit it and keep their stored label. */
+  roundNumber?: number;
+  /** Round wind of the scored hand; legacy labels render it as 东场/東場. */
   roundWind: Direction;
   source: 'calculator';
   winMethod: WinMethod;
@@ -238,6 +240,7 @@ const entryDetailSchema = v.variant('source', [
     honba: integerSchema,
     limit: v.optional(v.picklist(LIMIT_IDS)),
     points: integerSchema,
+    roundNumber: v.optional(integerSchema),
     roundWind: v.picklist(['east', 'north', 'south', 'west']),
     source: v.literal('calculator'),
     winMethod: v.picklist(['ron', 'tsumo']),
@@ -375,8 +378,12 @@ export type SessionFailure =
   | { code: 'unknownPlayers'; entryId: string; playerIds: string[] };
 
 export interface SessionsStore extends PersistentSignal<Session[]> {
-  /** Appends several entries atomically, in the order given. */
-  addEntries(sessionId: string, entries: readonly SessionEntry[]): void;
+  /** Appends entries and applies a round-state patch in one atomic write. */
+  addEntries(
+    sessionId: string,
+    entries: readonly SessionEntry[],
+    patch?: SessionStatePatch,
+  ): void;
   addEntry(sessionId: string, entry: SessionEntry): void;
   addSession(session: Session): void;
   deleteEntry(sessionId: string, entryId: string): void;
@@ -550,8 +557,11 @@ export function createSessionsStore(
 
   return {
     ...persisted,
-    addEntries: (sessionId, entries) => {
-      update(sessionId, session => addEntries(session, entries));
+    addEntries: (sessionId, entries, patch) => {
+      update(sessionId, session => {
+        const next = addEntries(session, entries);
+        return patch === undefined ? next : updateSessionState(next, patch);
+      });
     },
     addEntry: (sessionId, entry) => {
       update(sessionId, session => addEntry(session, entry));

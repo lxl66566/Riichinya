@@ -34,6 +34,7 @@ import { getSettingsStore } from '../../../store/settings';
 import { activeSessionId } from '../../game/active-session';
 import { formatPoints, signedPoints } from '../../game/deltas';
 import { handDetailLabel, riichiEntryLabel } from '../../game/entry-detail';
+import { advanceRoundForHand } from '../../game/round-state';
 import { describeStoreError } from '../../game/store-errors';
 import {
   type StickDeclarer,
@@ -206,6 +207,13 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       ? t().applyPot(formatPoints(before))
       : t().applyPotAfter(formatPoints(before), formatPoints(after));
   });
+  /** Recorded reading summary, so coinciding player deltas still show the reading. */
+  const readingText = createMemo(() =>
+    handDetailLabel(
+      handRecordDetail(props.hand, props.interpretation),
+      locale(),
+    ),
+  );
   const canSubmit = (): boolean =>
     selected() !== undefined && blockReason() === undefined;
 
@@ -276,26 +284,36 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       });
     }
     try {
-      const detail = handRecordDetail(props.hand, props.interpretation, {
-        dealerPlayerId: session.dealerPlayerId,
-        ...(props.hand.winMethod === 'ron' && discarderItem !== undefined
-          ? { discarderPlayerId: discarderItem.player.id }
-          : {}),
-        winnerPlayerId: winner.player.id,
-      });
-      store.addEntries(session.id, [
-        ...declarations,
+      const detail = handRecordDetail(
+        props.hand,
+        props.interpretation,
         {
-          createdAt: base + declarations.length,
-          deltas: deltaById,
-          detail,
-          id: newId(),
-          kind: 'hand',
-          // The stored label is the zh rendering of the same detail.
-          label: handDetailLabel(detail, 'zh'),
-          potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
+          dealerPlayerId: session.dealerPlayerId,
+          ...(props.hand.winMethod === 'ron' && discarderItem !== undefined
+            ? { discarderPlayerId: discarderItem.player.id }
+            : {}),
+          winnerPlayerId: winner.player.id,
         },
-      ]);
+        session.roundNumber,
+      );
+      // Pot declarations, the hand entry and the round advance share one write.
+      store.addEntries(
+        session.id,
+        [
+          ...declarations,
+          {
+            createdAt: base + declarations.length,
+            deltas: deltaById,
+            detail,
+            id: newId(),
+            kind: 'hand',
+            // The stored label is the zh rendering of the same detail.
+            label: handDetailLabel(detail, 'zh', session.players),
+            potDelta: 0 - props.hand.riichiSticks * RIICHI_STICK_VALUE,
+          },
+        ],
+        advanceRoundForHand(session, winner.player.id),
+      );
       props.onRecorded(session.name);
       props.onClose();
     } catch (caught) {
@@ -320,6 +338,13 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       title={t().applyTitle}
     >
       <div class="flex max-h-[62dvh] flex-col gap-3.5 overflow-y-auto">
+        <div class="flex flex-col gap-1 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5">
+          <span class="text-[13px] text-[var(--text-muted)]">
+            {t().applyReading}
+          </span>
+          <span class="text-[13px] font-semibold">{readingText()}</span>
+        </div>
+
         <Show
           fallback={
             <p class="text-sm text-[var(--text-muted)]">
@@ -447,6 +472,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
             </div>
           </Show>
 
+          {/* Read-only pot info; edits belong in the calculator or round state. */}
           <Show when={potText()}>
             {text => <p class="text-xs text-[var(--text-muted)]">{text()}</p>}
           </Show>

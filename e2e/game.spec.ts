@@ -115,9 +115,12 @@ test('quick hand focuses the score field and submits on Enter', async ({
   await page.keyboard.press('Enter');
 
   await expect(hand).toBeHidden();
+  await expect(page.getByText('東1局 · 1本场 · 亲家 玩家甲')).toBeVisible();
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 40符 2翻');
+  await expect(log.getByRole('listitem')).toContainText(
+    '東1局 玩家甲 荣和 40符 2翻',
+  );
   expectNoPageErrors(errors);
 });
 
@@ -176,7 +179,9 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
 
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
+  await expect(log.getByRole('listitem')).toContainText(
+    '東1局 玩家甲 荣和 30符 3翻',
+  );
   await expect(log.getByRole('listitem')).toContainText('+3,900');
   // 返点差 = 点数 - 返点, 马点 from the 四麻 preset, 预计 = both applied.
   await expectBoardRow(page, '玩家甲', [
@@ -315,8 +320,12 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   await fillField(hand.getByLabel('番数'), '3');
   await fillField(hand.getByLabel('符数'), '30');
   await hand.getByRole('button', { name: '记录和了' }).click();
+  // The child win rotates the dealer to the next seat and advances the hand.
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
   const log = entryLog(page);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
+  await expect(log.getByRole('listitem')).toContainText(
+    '東1局 玩家乙 荣和 30符 3翻',
+  );
   await expectBoardRow(page, '玩家乙', [
     '1位',
     '玩家乙',
@@ -368,7 +377,9 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   await edit.getByRole('button', { name: '保存' }).click();
   await expect(edit).toBeHidden();
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
+  await expect(log.getByRole('listitem')).toContainText(
+    '東1局 玩家乙 荣和 30符 3翻',
+  );
   await expectBoardRow(page, '玩家乙', [
     '1位',
     '玩家乙',
@@ -407,7 +418,9 @@ test('renders the whole app in Japanese after the switch', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '対局記録' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '現在の点数' })).toBeVisible();
   const log = page.getByRole('list', { name: '記録一覧' });
-  await expect(log.getByRole('listitem')).toContainText('東1局 ロン 30符 3飜');
+  await expect(log.getByRole('listitem')).toContainText(
+    '東1局 玩家甲 ロン 30符 3飜',
+  );
 
   const nav = page.getByRole('navigation', { name: 'メインナビゲーション' });
   await nav.getByRole('link', { exact: true, name: '設定' }).click();
@@ -522,7 +535,7 @@ test('declares riichi and settles the pot in a quick hand', async ({
   ]);
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東1局 荣和 30符 3翻',
+    '東1局 玩家甲 荣和 30符 3翻',
   );
   await expect(log.getByRole('listitem').first()).toContainText('-1,000');
 
@@ -619,6 +632,8 @@ test('manual entry records a riichi and checks the hand balance', async ({
     '+15,000',
     '+16,000',
   ]);
+  // Manual entries carry no winner roles, so the round state stays put.
+  await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
 
   expectNoPageErrors(errors);
 });
@@ -1065,13 +1080,15 @@ test('undo restores a deleted entry at its old position', async ({ page }) => {
   await expect(log.getByRole('listitem')).toHaveCount(1);
   await expectBoardRows(page, PAID_STICK_ROWS);
   await expect(undo).toBeVisible();
-  await expect(undo).toHaveAccessibleName('撤销删除「東1局 荣和 30符 3翻」');
+  await expect(undo).toHaveAccessibleName(
+    '撤销删除「東1局 玩家甲 荣和 30符 3翻」',
+  );
 
   await undo.click();
   await expect(undo).toBeHidden();
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東1局 荣和 30符 3翻',
+    '東1局 玩家甲 荣和 30符 3翻',
   );
   await expectBoardRows(page, PAID_POT_ROWS);
 

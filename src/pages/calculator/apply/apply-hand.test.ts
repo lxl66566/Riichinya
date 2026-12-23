@@ -407,4 +407,22 @@ describe('handRecordDetail', () => {
       '東場 ロン 断幺九 満貫 2本場 8,000点',
     );
   });
+
+  it('records the session round number and renders the winner name', () => {
+    const detail = handRecordDetail(
+      handOf(),
+      interpretationOf('yonma', 'ron'),
+      { winnerPlayerId: 'winner' },
+      2,
+    );
+    const players = [{ id: 'winner', name: '乙' }];
+
+    expect(detail.roundNumber).toBe(2);
+    expect(handDetailLabel(detail, 'zh', players)).toBe(
+      '东2局 乙 荣和 断幺九 满贯 8,000点',
+    );
+    expect(handDetailLabel(detail, 'ja', players)).toBe(
+      '東2局 乙 ロン 断幺九 満貫 8,000点',
+    );
+  });
 });

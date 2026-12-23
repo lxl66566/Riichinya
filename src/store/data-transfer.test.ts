@@ -19,6 +19,7 @@ import { FakeStorage } from './fake-storage';
 import { storageKey } from './persistence';
 import {
   addEntry,
+  type CalculatorHandDetail,
   createSession,
   type Session,
   type SessionEntry,
@@ -125,6 +126,49 @@ describe('validateImport', () => {
       ok: true,
       snapshot: { draft, sessions: [], settings: defaultSettings },
     });
+  });
+
+  it('keeps a calculator hand round number through export and import', () => {
+    const session = createSession({
+      createdAt: CREATED_AT,
+      name: '回合牌局',
+      playerNames: ['甲', '乙', '丙', '丁'],
+      rule: 'yonma',
+    });
+    const deltas: Record<string, number> = {};
+    for (const player of session.players) {
+      deltas[player.id] = player === session.players[0] ? 12000 : -4000;
+    }
+    const detail: CalculatorHandDetail = {
+      fu: 40,
+      han: 1,
+      honba: 0,
+      points: 12000,
+      roundNumber: 2,
+      roundWind: 'east',
+      source: 'calculator',
+      winMethod: 'ron',
+      yaku: ['riichi'],
+    };
+    const withEntry = addEntry(session, {
+      createdAt: CREATED_AT + 1,
+      deltas,
+      detail,
+      id: 'entry-round',
+      kind: 'hand',
+      label: '东2局 荣和',
+      potDelta: 0,
+    });
+    const result = validateImport(
+      exportAll(
+        { sessions: [withEntry], settings: defaultSettings },
+        CREATED_AT,
+      ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.snapshot.sessions[0]?.entries[0]?.detail).toEqual(detail);
   });
 
   it('skips a corrupt draft and keeps the rest', () => {
