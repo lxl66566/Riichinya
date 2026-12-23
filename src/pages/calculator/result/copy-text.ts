@@ -3,6 +3,7 @@ import type { HandInput, ScoreInterpretation } from '../../../core/types';
 import type { Locale } from '../../../i18n/locale';
 import { messagesFor } from '../../../i18n/messages';
 import { winMethodLabel, yakuName } from '../../../i18n/terms';
+import { formatPoints } from '../../game/deltas';
 import { doraChips, fuEntryText, yakuBadge } from './labels';
 import { limitLabel } from './limit';
 import { paymentText } from './payment-text';
@@ -39,7 +40,8 @@ export function copyText(input: CopyTextInput): string {
   if (notes.length > 0) {
     lines.push(notes.join(' '));
   }
-  lines.push(t.copyReceipt(payment.totalReceipt));
+  // Grouped like the result card so copied receipts match the UI.
+  lines.push(t.copyReceipt(formatPoints(payment.totalReceipt)));
   const yaku = interpretation.yaku
     .map(hit => `${yakuName(hit.name, locale)} ${yakuBadge(hit, locale).han}`)
     .join(' / ');

@@ -65,7 +65,7 @@ export interface Messages {
   copyDora: string;
   copyFu: (fu: number, raw: number) => string;
   copyNoYaku: string;
-  copyReceipt: (total: number) => string;
+  copyReceipt: (total: string) => string;
   copyYaku: string;
   // --- score correction dialog ---
   correctAdjustHint: (points: string) => string;

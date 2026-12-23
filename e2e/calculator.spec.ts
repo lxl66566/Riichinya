@@ -356,6 +356,34 @@ test('switches between interpretations of the same hand', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('merges interpretations with the same displayed outcome', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  // 11223344556677m yields six engine readings; four display the same 30符10翻
+  // 倍满 outcome and collapse, while distinct fu/han readings stay selectable.
+  await enterHand(page, '11223344556677m');
+
+  const result = resultPanel(page);
+  await expect(result).toContainText('24,000点');
+  await expect(yakuPanel(page)).toContainText('七对子');
+  const picker = result.getByRole('group', { name: /高点法/ });
+  await expect(picker).toHaveAttribute('aria-label', '高点法: 1/3');
+  await expect(picker.getByRole('button')).toHaveCount(3);
+  await expect(picker.getByRole('button', { name: '#4' })).toHaveCount(0);
+
+  await picker.getByRole('button', { name: '#2' }).click();
+  await expect(picker).toHaveAttribute('aria-label', '高点法: 2/3');
+  await expect(yakuPanel(page)).toContainText('平和');
+  await expect(yakuPanel(page)).toContainText('合计 10 翻');
+  await picker.getByRole('button', { name: '#3' }).click();
+  await expect(picker).toHaveAttribute('aria-label', '高点法: 3/3');
+  await expect(yakuPanel(page)).not.toContainText('平和');
+  await expect(yakuPanel(page)).toContainText('合计 9 翻');
+
+  expectNoPageErrors(errors);
+});
+
 test('updates yaku names after a live language switch', async ({ page }) => {
   const errors = watchPageErrors(page);
   await enterHand(page, PINFU_KEYS);
@@ -1289,7 +1317,7 @@ test('copies the plain-text result and opens the shortcut help', async ({
   expect(copied.replaceAll('\r\n', '\n')).toBe(
     [
       '荣和 1,300点',
-      '受取 1300点',
+      '受取 1,300点',
       '役: 立直 1翻',
       '40符 1翻',
       '符: 40符 (原始 34符)',
@@ -1313,6 +1341,49 @@ test('copies the plain-text result and opens the shortcut help', async ({
   await expect(help).toBeVisible();
   await help.getByRole('button', { name: '关闭' }).click();
   await expect(help).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('keeps the desktop result rail in document flow', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '南');
+  await choose(page, '立直', '立直');
+
+  const result = resultPanel(page);
+  const rail = await result.evaluate(element => {
+    const style = getComputedStyle(element);
+    return {
+      maxHeight: style.maxHeight,
+      overflowY: style.overflowY,
+      position: style.position,
+      scrollOverflow: element.scrollHeight - element.clientHeight,
+    };
+  });
+  expect(rail.position).toBe('static');
+  expect(rail.overflowY).toBe('visible');
+  expect(rail.maxHeight).toBe('none');
+  expect(rail.scrollOverflow).toBeLessThanOrEqual(1);
+
+  // The page scroll reaches the headline, actions and status without clipping.
+  const heading = result.getByRole('heading', { name: '和了结果' });
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const copy = result.getByRole('button', { name: '复制结果' });
+  await copy.scrollIntoViewIfNeeded();
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  await copy.click();
+  const status = result.getByRole('status');
+  await expect(status).toContainText('已复制结果');
+  await expect(status).toBeInViewport({ ratio: 1 });
+  const scrollY = await page.evaluate(() => window.scrollY);
+  expect(scrollY).toBeGreaterThan(0);
+  await heading.scrollIntoViewIfNeeded();
+  await expect(heading).toBeInViewport({ ratio: 1 });
 
   expectNoPageErrors(errors);
 });

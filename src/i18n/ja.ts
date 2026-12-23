@@ -61,7 +61,7 @@ export const ja: Messages = {
   copyDora: 'ドラ',
   copyFu: (fu, raw) => `符: ${String(fu)}符 (素 ${String(raw)}符)`,
   copyNoYaku: '役なし',
-  copyReceipt: total => `受取 ${String(total)}点`,
+  copyReceipt: total => `受取 ${total}点`,
   copyYaku: '役',
   // --- score correction dialog ---
   correctAdjustHint: points => `${points} 点の調整です。`,

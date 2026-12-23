@@ -61,7 +61,7 @@ export const zh: Messages = {
   copyDora: '宝牌',
   copyFu: (fu, raw) => `符: ${String(fu)}符 (原始 ${String(raw)}符)`,
   copyNoYaku: '无役',
-  copyReceipt: total => `受取 ${String(total)}点`,
+  copyReceipt: total => `受取 ${total}点`,
   copyYaku: '役',
   // --- score correction dialog ---
   correctAdjustHint: points => `调整 ${points} 点。`,

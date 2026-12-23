@@ -79,7 +79,7 @@ describe('copyText', () => {
       [
         '满贯',
         '荣和 8,000点',
-        '受取 8000点',
+        '受取 8,000点',
         '役: 断幺九 1翻 / 平和 1翻',
         '30符 4翻',
         '符: 30符 (原始 30符)',
@@ -108,6 +108,6 @@ describe('copyText', () => {
     });
 
     expect(text).toContain('本场2 +600 供托1 +1,000');
-    expect(text).toContain('受取 9600点');
+    expect(text).toContain('受取 9,600点');
   });
 });

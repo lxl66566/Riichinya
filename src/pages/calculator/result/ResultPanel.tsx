@@ -27,7 +27,10 @@ import { createAnnouncedText } from '../live-text';
 import { copyText } from './copy-text';
 import FuBreakdown from './FuBreakdown';
 import HandDisplay from './HandDisplay';
-import { interpretationChoice } from './interpretation-signature';
+import {
+  dedupeInterpretations,
+  interpretationChoice,
+} from './interpretation-signature';
 import ResultCard from './ResultCard';
 import YakuList from './YakuList';
 
@@ -79,8 +82,11 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const interpretations = (): ScoreResult['interpretations'] =>
-    props.result.interpretations;
+  // Readings with the same displayed scoring outcome collapse to the first
+  // (highest-ranked) one, so the selector, copy and apply share one list.
+  const interpretations = createMemo<ScoreResult['interpretations']>(() =>
+    dedupeInterpretations(props.result.interpretations),
+  );
   // A stored choice must not carry over to different readings; the count alone
   // would keep the index when the readings change content.
   const choice = createMemo(() => interpretationChoice(interpretations()));
@@ -186,10 +192,9 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   };
 
   return (
-    <section
-      aria-label={t().resultRegion}
-      class="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:max-h-[calc(100dvh-var(--header-h)-32px)] lg:overflow-y-auto lg:overscroll-contain"
-    >
+    // The rail stays in document flow on desktop: no sticky positioning or
+    // inner scroll, so the page scroll reaches the headline, actions and status.
+    <section aria-label={t().resultRegion} class="min-w-0">
       <Show
         fallback={
           <div class="calc-card items-start">
