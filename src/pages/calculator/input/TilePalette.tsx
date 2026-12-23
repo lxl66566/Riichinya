@@ -68,6 +68,8 @@ interface Swipe {
   aborted: boolean;
   /** Crossed the horizontal slop; later moves pick faces. */
   armed: boolean;
+  /** Face the pointer last visited; each move fills the run from here. */
+  cursor: HTMLElement;
   originRow: Element | null;
   picks: Map<TileValue, HTMLElement>;
   pointerId: number;
@@ -84,7 +86,7 @@ function paletteHit(node: EventTarget | null): PaletteHit | undefined {
   if (element === null) {
     return undefined;
   }
-  const tile = ALL_TILES.find(entry => entry === element.dataset.paletteValue);
+  const tile = tileOf(element);
   return tile === undefined ? undefined : { element, tile };
 }
 
@@ -110,6 +112,23 @@ function PaletteTile(props: PaletteTileProps): JSX.Element {
       <TileView size="sm" tile={props.tile} />
     </button>
   );
+}
+
+/** Faces of one row in layout order, skipping faces the rule hides. */
+function rowHits(row: Element | null): readonly PaletteHit[] {
+  if (row === null) {
+    return [];
+  }
+  return Array.from(
+    row.querySelectorAll<HTMLElement>('[data-palette-tile]'),
+  ).flatMap(element => {
+    const tile = tileOf(element);
+    return tile === undefined ? [] : [{ element, tile }];
+  });
+}
+
+function tileOf(element: HTMLElement): TileValue | undefined {
+  return ALL_TILES.find(entry => entry === element.dataset.paletteValue);
 }
 
 /**
@@ -202,6 +221,7 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     swipe = {
       aborted: false,
       armed: false,
+      cursor: hit.element,
       originRow: hit.element.parentElement,
       picks,
       pointerId: event.pointerId,
@@ -212,7 +232,8 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
   };
   /**
    * Extends a horizontal run inside the pressed row. Touch pointers keep
-   * implicit capture, so the palette hit-tests the moved pointer instead.
+   * implicit capture, so the palette hit-tests the moved pointer instead; the
+   * run covers every face between consecutive hits.
    */
   const extendSwipe = (event: PointerEvent): void => {
     const active = swipe;
@@ -245,18 +266,34 @@ function TilePalette(props: TilePaletteProps): JSX.Element {
     const hit = paletteHit(
       document.elementFromPoint(event.clientX, event.clientY),
     );
-    if (
-      hit === undefined ||
-      hit.element.parentElement !== active.originRow ||
-      active.picks.has(hit.tile)
-    ) {
+    if (hit === undefined || hit.element.parentElement !== active.originRow) {
       return;
     }
-    if (notifyBlocked(blockOf(hit.tile, [...active.picks.keys()]))) {
+    const row = rowHits(active.originRow);
+    const from = row.findIndex(entry => entry.element === active.cursor);
+    const to = row.findIndex(entry => entry.element === hit.element);
+    if (from < 0 || to < 0) {
       return;
     }
-    active.picks.set(hit.tile, hit.element);
-    syncPending();
+    active.cursor = hit.element;
+    const step = to > from ? 1 : -1;
+    let changed = false;
+    // Fast drags skip intermediate pointer events, so every face between the
+    // last visit and this one joins the run.
+    for (let index = from + step; index !== to + step; index += step) {
+      const entry = row[index];
+      if (entry === undefined || active.picks.has(entry.tile)) {
+        continue;
+      }
+      if (notifyBlocked(blockOf(entry.tile, [...active.picks.keys()]))) {
+        continue;
+      }
+      active.picks.set(entry.tile, entry.element);
+      changed = true;
+    }
+    if (changed) {
+      syncPending();
+    }
   };
   const finishSwipe = (event: PointerEvent): void => {
     const active = swipe;

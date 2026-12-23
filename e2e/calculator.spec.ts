@@ -1127,6 +1127,35 @@ test('appends a run by swiping the palette', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('fills the faces a fast palette swipe jumps over', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  await page.keyboard.press('Delete');
+
+  const palette = page.getByRole('region', { name: '牌选择器' });
+  const from = await palette
+    .getByRole('button', { exact: true, name: '一万' })
+    .boundingBox();
+  const to = await palette
+    .getByRole('button', { exact: true, name: '五万' })
+    .boundingBox();
+  if (from === null || to === null) {
+    throw new Error('the palette is not laid out');
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  // One move event skips the faces between the endpoints.
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 1,
+  });
+  await page.mouse.up();
+
+  await expect(tray(page).getByRole('button')).toHaveCount(5);
+
+  expectNoPageErrors(errors);
+});
+
 test('ignores a vertical drag across the palette', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/calculator');
