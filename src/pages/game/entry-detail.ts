@@ -13,6 +13,7 @@ import type {
   SessionEntry,
   SessionPlayer,
 } from '../../store/sessions';
+import { formatPoints } from './deltas';
 
 /** Label of a score correction, e.g. `修正 · 甲`. */
 export function adjustEntryLabel(playerName: string, locale: Locale): string {
@@ -37,23 +38,21 @@ export function handDetailLabel(
   const t = messagesFor(locale);
   const parts: string[] = [];
   if (detail.source === 'calculator') {
-    // Both languages print the traditional wind glyph and the Japanese yaku
-    // names, matching the labels the calculator has always stored.
     parts.push(
-      `${seatLabel(detail.roundWind, 'ja')}${t.recordRoundSuffix}`,
+      `${seatLabel(detail.roundWind, locale)}${t.recordRoundSuffix}`,
       winMethodLabel(detail.winMethod, locale),
     );
-    const yaku = detail.yaku.map(name => YAKU_META[name].ja).join('、');
+    const yaku = detail.yaku.map(name => YAKU_META[name][locale]).join('、');
     parts.push(yaku === '' ? t.copyNoYaku : yaku);
     parts.push(
       detail.limit === undefined
-        ? t.fuHanCompact(detail.fu, detail.han)
+        ? t.fuHan(detail.fu, detail.han)
         : limitLabel(detail.limit, locale),
     );
     if (detail.honba > 0) {
       parts.push(`${String(detail.honba)}${t.recordHonba}`);
     }
-    parts.push(`${String(detail.points)}${t.pointUnit}`);
+    parts.push(`${formatPoints(detail.points)}${t.pointUnit}`);
   } else {
     if (detail.roundText !== '') {
       parts.push(detail.roundText);
@@ -66,7 +65,7 @@ export function handDetailLabel(
           : t.quickTsumoChild,
     );
     if (detail.fu !== undefined && detail.han !== undefined) {
-      parts.push(t.fuHanCompact(detail.fu, detail.han));
+      parts.push(t.fuHan(detail.fu, detail.han));
     }
     if (detail.honba > 0) {
       parts.push(`${String(detail.honba)}${t.quickHonba}`);

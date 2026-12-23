@@ -57,7 +57,7 @@ test('scores a hand after reloading offline', async ({ context, page }) => {
   await page.keyboard.type(RIICHI_KEYS);
   await choose(page, '自风', '南');
   await choose(page, '立直', '立直');
-  await expect(resultPanel(page)).toContainText('1300点');
+  await expect(resultPanel(page)).toContainText('1,300点');
 
   expectNoPageErrors(errors);
 });

@@ -32,13 +32,13 @@ const CALCULATOR_DETAIL: CalculatorHandDetail = {
 describe('hand detail labels', () => {
   it('rebuilds the zh quick-hand label byte-for-byte', () => {
     expect(handDetailLabel(handDetail(QUICK_RON), 'zh')).toBe(
-      '東1局 荣和 30符3翻',
+      '東1局 荣和 30符 3翻',
     );
   });
 
   it('renders the same quick hand fully in Japanese', () => {
     expect(handDetailLabel(handDetail(QUICK_RON), 'ja')).toBe(
-      '東1局 ロン 30符3飜',
+      '東1局 ロン 30符 3飜',
     );
   });
 
@@ -55,10 +55,10 @@ describe('hand detail labels', () => {
     const dealer = handDetail(tsumoInput);
     const child = handDetail({ ...tsumoInput, winnerSeat: 2 });
 
-    expect(handDetailLabel(dealer, 'zh')).toBe('亲家自摸 40符4翻 2本场');
-    expect(handDetailLabel(dealer, 'ja')).toBe('親ツモ 40符4飜 2本場');
-    expect(handDetailLabel(child, 'zh')).toBe('闲家自摸 40符4翻 2本场');
-    expect(handDetailLabel(child, 'ja')).toBe('子ツモ 40符4飜 2本場');
+    expect(handDetailLabel(dealer, 'zh')).toBe('亲家自摸 40符 4翻 2本场');
+    expect(handDetailLabel(dealer, 'ja')).toBe('親ツモ 40符 4飜 2本場');
+    expect(handDetailLabel(child, 'zh')).toBe('闲家自摸 40符 4翻 2本场');
+    expect(handDetailLabel(child, 'ja')).toBe('子ツモ 40符 4飜 2本場');
   });
 
   it('omits fu/han of a direct-payment quick hand', () => {
@@ -75,13 +75,28 @@ describe('hand detail labels', () => {
 
   it('rebuilds the zh calculator label byte-for-byte', () => {
     expect(handDetailLabel(CALCULATOR_DETAIL, 'zh')).toBe(
-      '東场 荣和 立直 40符1翻 1300点',
+      '东场 荣和 立直 40符 1翻 1,300点',
     );
   });
 
   it('renders the same calculator hand fully in Japanese', () => {
     expect(handDetailLabel(CALCULATOR_DETAIL, 'ja')).toBe(
-      '東場 ロン 立直 40符1飜 1300点',
+      '東場 ロン 立直 40符 1飜 1,300点',
+    );
+  });
+
+  it('renders calculator yaku names in the UI locale', () => {
+    const detail: CalculatorHandDetail = {
+      ...CALCULATOR_DETAIL,
+      han: 2,
+      yaku: ['iipeiko', 'chanta'],
+    };
+
+    expect(handDetailLabel(detail, 'zh')).toBe(
+      '东场 荣和 一杯口、混全带幺九 40符 2翻 1,300点',
+    );
+    expect(handDetailLabel(detail, 'ja')).toBe(
+      '東場 ロン 一盃口、混全帯幺九 40符 2飜 1,300点',
     );
   });
 
@@ -97,10 +112,10 @@ describe('hand detail labels', () => {
     };
 
     expect(handDetailLabel(detail, 'zh')).toBe(
-      '東场 荣和 断幺九 满贯 2本场 8000点',
+      '东场 荣和 断幺九 满贯 2本场 8,000点',
     );
     expect(handDetailLabel(detail, 'ja')).toBe(
-      '東場 ロン 断幺九 満貫 2本場 8000点',
+      '東場 ロン 断幺九 満貫 2本場 8,000点',
     );
   });
 });
@@ -117,8 +132,8 @@ describe('entry log label', () => {
       potDelta: 0,
     };
 
-    expect(entryLogLabel(entry, 'zh')).toBe('東1局 荣和 30符3翻');
-    expect(entryLogLabel(entry, 'ja')).toBe('東1局 ロン 30符3飜');
+    expect(entryLogLabel(entry, 'zh')).toBe('東1局 荣和 30符 3翻');
+    expect(entryLogLabel(entry, 'ja')).toBe('東1局 ロン 30符 3飜');
   });
 
   it('falls back to the stored label of a legacy entry', () => {

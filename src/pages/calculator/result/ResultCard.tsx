@@ -97,7 +97,11 @@ function ResultCard(props: ResultCardProps): JSX.Element {
             )}
           </li>
         </Show>
-        <li>{t().fuHan(props.interpretation.fu, props.interpretation.han)}</li>
+        <Show when={props.interpretation.limit === undefined}>
+          <li>
+            {t().fuHan(props.interpretation.fu, props.interpretation.han)}
+          </li>
+        </Show>
       </ul>
       <ul aria-label={t().resultShares} class="flex flex-wrap gap-x-2 gap-y-1">
         <For each={payment().shares}>

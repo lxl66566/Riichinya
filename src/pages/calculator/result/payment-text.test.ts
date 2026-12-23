@@ -32,10 +32,11 @@ function textOf(
   rule: RuleKind,
   seatWind: Direction,
   winMethod: WinMethod,
+  locale: 'ja' | 'zh' = 'zh',
 ): ReturnType<typeof paymentText> {
   return paymentText({
     honba,
-    locale: 'zh',
+    locale,
     payment,
     riichiSticks: 3,
     rule,
@@ -69,9 +70,9 @@ describe('paymentText', () => {
       'ron',
     );
 
-    expect(text.amount).toBe('8000');
+    expect(text.amount).toBe('8,000');
     expect(text.honba).toBe('本场2 +600');
-    expect(text.sticks).toBe('供托3 +3000');
+    expect(text.sticks).toBe('供托3 +3,000');
     expect(text.totalReceipt).toBe(11600);
     expect(text.shares).toEqual([
       { amount: 8600, count: 1, kind: 'discarder' },
@@ -87,7 +88,7 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000-2000');
+    expect(text.amount).toBe('4,000-2,000');
     expect(text.honba).toBe('本场2 +600');
     expect(text.totalReceipt).toBe(8600);
     expect(text.shares).toEqual([
@@ -96,7 +97,7 @@ describe('paymentText', () => {
     ]);
   });
 
-  it('announces a dealer tsumo as オール for all three payers', () => {
+  it('announces a dealer tsumo as 每家 for all three payers', () => {
     const text = textOf(
       0,
       tsumo(2000, 0, 'yonma', 'east'),
@@ -105,9 +106,36 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000全');
+    expect(text.amount).toBe('每家 4,000');
     expect(text.totalReceipt).toBe(12000);
     expect(text.shares).toEqual([{ amount: 4000, count: 3, kind: 'each' }]);
+  });
+
+  it('keeps オール for a dealer tsumo in Japanese', () => {
+    const text = textOf(
+      0,
+      tsumo(2000, 0, 'yonma', 'east'),
+      'yonma',
+      'east',
+      'tsumo',
+      'ja',
+    );
+
+    expect(text.amount).toBe('4,000オール');
+  });
+
+  it('groups thousands in honba and stick bonuses', () => {
+    const text = textOf(
+      4,
+      ron(2000, 4, 'yonma', 'south', 3),
+      'yonma',
+      'south',
+      'ron',
+    );
+
+    expect(text.amount).toBe('8,000');
+    expect(text.honba).toBe('本场4 +1,200');
+    expect(text.sticks).toBe('供托3 +3,000');
   });
 
   it('pays a sanma child tsumo from the dealer and one child only', () => {
@@ -119,7 +147,7 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000-2000');
+    expect(text.amount).toBe('4,000-2,000');
     expect(text.honba).toBe('本场2 +400');
     expect(text.totalReceipt).toBe(6400);
     expect(text.shares).toEqual([
@@ -137,7 +165,7 @@ describe('paymentText', () => {
       'tsumo',
     );
 
-    expect(text.amount).toBe('4000全');
+    expect(text.amount).toBe('每家 4,000');
     expect(text.totalReceipt).toBe(8000);
     expect(text.shares).toEqual([{ amount: 4000, count: 2, kind: 'each' }]);
   });

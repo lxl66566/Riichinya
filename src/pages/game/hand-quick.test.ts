@@ -352,8 +352,8 @@ describe('hand details', () => {
       winnerSeat: 1,
     });
 
-    expect(handDetailLabel(detail, 'zh')).toBe('東1局 荣和 30符3翻');
-    expect(handDetailLabel(detail, 'ja')).toBe('東1局 ロン 30符3飜');
+    expect(handDetailLabel(detail, 'zh')).toBe('東1局 荣和 30符 3翻');
+    expect(handDetailLabel(detail, 'ja')).toBe('東1局 ロン 30符 3飜');
   });
 
   it('rebuilds a dealer tsumo label with honba', () => {
@@ -366,8 +366,8 @@ describe('hand details', () => {
       winnerSeat: 2,
     });
 
-    expect(handDetailLabel(detail, 'zh')).toBe('亲家自摸 40符4翻 2本场');
-    expect(handDetailLabel(detail, 'ja')).toBe('親ツモ 40符4飜 2本場');
+    expect(handDetailLabel(detail, 'zh')).toBe('亲家自摸 40符 4翻 2本场');
+    expect(handDetailLabel(detail, 'ja')).toBe('親ツモ 40符 4飜 2本場');
   });
 
   it('omits fu/han for direct payment entries', () => {

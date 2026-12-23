@@ -117,7 +117,7 @@ test('quick hand focuses the score field and submits on Enter', async ({
   await expect(hand).toBeHidden();
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 40符2翻');
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 40符 2翻');
   expectNoPageErrors(errors);
 });
 
@@ -176,7 +176,7 @@ test('records a 四麻 hand, corrects a total and persists it', async ({
 
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
   await expect(log.getByRole('listitem')).toContainText('+3,900');
   // 返点差 = 点数 - 返点, 马点 from the 四麻 preset, 预计 = both applied.
   await expectBoardRow(page, '玩家甲', [
@@ -316,7 +316,7 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   await fillField(hand.getByLabel('符数'), '30');
   await hand.getByRole('button', { name: '记录和了' }).click();
   const log = entryLog(page);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
   await expectBoardRow(page, '玩家乙', [
     '1位',
     '玩家乙',
@@ -368,7 +368,7 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   await edit.getByRole('button', { name: '保存' }).click();
   await expect(edit).toBeHidden();
   await expect(log.getByRole('listitem')).toHaveCount(1);
-  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符3翻');
+  await expect(log.getByRole('listitem')).toContainText('東1局 荣和 30符 3翻');
   await expectBoardRow(page, '玩家乙', [
     '1位',
     '玩家乙',
@@ -407,7 +407,7 @@ test('renders the whole app in Japanese after the switch', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '対局記録' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '現在の点数' })).toBeVisible();
   const log = page.getByRole('list', { name: '記録一覧' });
-  await expect(log.getByRole('listitem')).toContainText('東1局 ロン 30符3飜');
+  await expect(log.getByRole('listitem')).toContainText('東1局 ロン 30符 3飜');
 
   const nav = page.getByRole('navigation', { name: 'メインナビゲーション' });
   await nav.getByRole('link', { exact: true, name: '設定' }).click();
@@ -522,7 +522,7 @@ test('declares riichi and settles the pot in a quick hand', async ({
   ]);
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東1局 荣和 30符3翻',
+    '東1局 荣和 30符 3翻',
   );
   await expect(log.getByRole('listitem').first()).toContainText('-1,000');
 
@@ -1065,13 +1065,13 @@ test('undo restores a deleted entry at its old position', async ({ page }) => {
   await expect(log.getByRole('listitem')).toHaveCount(1);
   await expectBoardRows(page, PAID_STICK_ROWS);
   await expect(undo).toBeVisible();
-  await expect(undo).toHaveAccessibleName('撤销删除「東1局 荣和 30符3翻」');
+  await expect(undo).toHaveAccessibleName('撤销删除「東1局 荣和 30符 3翻」');
 
   await undo.click();
   await expect(undo).toBeHidden();
   await expect(log.getByRole('listitem')).toHaveCount(2);
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東1局 荣和 30符3翻',
+    '東1局 荣和 30符 3翻',
   );
   await expectBoardRows(page, PAID_POT_ROWS);
 

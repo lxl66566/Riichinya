@@ -78,7 +78,7 @@ describe('copyText', () => {
     expect(text).toBe(
       [
         '满贯',
-        '荣和 8000点',
+        '荣和 8,000点',
         '受取 8000点',
         '役: 断幺九 1翻 / 平和 1翻',
         '30符 4翻',
@@ -107,7 +107,7 @@ describe('copyText', () => {
       locale: 'zh',
     });
 
-    expect(text).toContain('本场2 +600 供托1 +1000');
+    expect(text).toContain('本场2 +600 供托1 +1,000');
     expect(text).toContain('受取 9600点');
   });
 });

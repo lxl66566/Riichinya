@@ -367,7 +367,7 @@ describe('handRecordDetail', () => {
 
     expect(
       handDetailLabel(handRecordDetail(handOf(), interpretation), 'zh'),
-    ).toBe('東场 荣和 断幺九、平和 30符2翻 2000点');
+    ).toBe('东场 荣和 断幺九、平和 30符 2翻 2,000点');
   });
 
   it('renders the same hand fully in Japanese', () => {
@@ -391,7 +391,7 @@ describe('handRecordDetail', () => {
 
     expect(
       handDetailLabel(handRecordDetail(handOf(), interpretation), 'ja'),
-    ).toBe('東場 ロン 断幺九、平和 30符2飜 2000点');
+    ).toBe('東場 ロン 断幺九、平和 30符 2飜 2,000点');
   });
 
   it('shows the limit tier instead of the han count and keeps honba', () => {
@@ -401,10 +401,10 @@ describe('handRecordDetail', () => {
     );
 
     expect(handDetailLabel(detail, 'zh')).toBe(
-      '東场 荣和 断幺九 满贯 2本场 8000点',
+      '东场 荣和 断幺九 满贯 2本场 8,000点',
     );
     expect(handDetailLabel(detail, 'ja')).toBe(
-      '東場 ロン 断幺九 満貫 2本場 8000点',
+      '東場 ロン 断幺九 満貫 2本場 8,000点',
     );
   });
 });

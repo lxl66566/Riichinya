@@ -125,6 +125,13 @@ test('scores a pinfu tsumo with yaku and fu rows', async ({ page }) => {
   await expect(result).toContainText('700-400');
   await expect(result).toContainText('1,500点');
   await expect(result).toContainText('20符 2翻');
+  const shares = result.getByRole('list', { name: '支付明细' });
+  await expect(
+    shares.getByRole('listitem').filter({ hasText: '亲家' }),
+  ).toContainText('2 倍');
+  await expect(
+    shares.getByRole('listitem').filter({ hasText: '闲家' }),
+  ).toContainText('×2');
 
   const yaku = yakuPanel(page);
   await expect(yaku).toContainText('门前清自摸和');
@@ -161,7 +168,7 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   await expect(ippatsuChip).toBeVisible();
 
   const result = resultPanel(page);
-  await expect(result).toContainText('1300点');
+  await expect(result).toContainText('1,300点');
   await expect(result).toContainText('40符 1翻');
 
   const yaku = yakuPanel(page);
@@ -180,7 +187,7 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   // 一发 adds one han: 40符2翻 pays 2600.
   await ippatsuChip.click();
   await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'true');
-  await expect(result).toContainText('2600点');
+  await expect(result).toContainText('2,600点');
   await expect(yaku).toContainText('役 2 翻 · 合计 2 翻');
   await expect(yaku).toContainText('一发');
 
@@ -290,7 +297,7 @@ test('dora indicators add han and fill the dora chips', async ({ page }) => {
   await row.click({ position: { x: (rowBox?.width ?? 0) - 5, y: 5 } });
   await expect(picker).toBeHidden();
 
-  await expect(resultPanel(page)).toContainText('5200点');
+  await expect(resultPanel(page)).toContainText('5,200点');
   await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 3 翻');
   await expect(
     page.getByRole('listitem', { name: '表宝牌 2 张' }),
@@ -314,6 +321,7 @@ test('switches between interpretations of the same hand', async ({ page }) => {
   const picker = result.getByRole('group', { name: /高点法/ });
   await expect(picker).toBeVisible();
   await expect(result).toContainText('8,000点');
+  await expect(result).not.toContainText('40符 4翻');
   await expect(yakuPanel(page)).toContainText('二杯口');
 
   // The 七対子 reading pays less; the selector drives the whole result rail.
@@ -364,7 +372,7 @@ test('records the scored hand into a session', async ({ page }) => {
   await choose(page, '立直', '立直');
   // The 放铳 select is explicit; the default keeps the seat chosen before 自风.
   await situationPanel(page).getByLabel('放铳').selectOption('east');
-  await expect(resultPanel(page)).toContainText('1300点');
+  await expect(resultPanel(page)).toContainText('1,300点');
 
   await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
   const dialog = page.getByRole('dialog', { name: '记入牌局' });
@@ -389,7 +397,7 @@ test('records the scored hand into a session', async ({ page }) => {
     page.getByRole('heading', { level: 2, name: '计算牌局' }),
   ).toBeVisible();
   await expect(entryLog(page).getByRole('listitem')).toContainText(
-    '東场 荣和 立直 40符1翻 1300点',
+    '东场 荣和 立直 40符 1翻 1,300点',
   );
   await expectBoardRow(page, '玩家乙', [
     '1位',
@@ -552,7 +560,7 @@ test('records a hand to the rotated dealer seat', async ({ page }) => {
     '-16,300',
   ]);
   await expect(log.getByRole('listitem')).toContainText(
-    '東场 荣和 立直 40符1翻 1300点',
+    '东场 荣和 立直 40符 1翻 1,300点',
   );
 
   expectNoPageErrors(errors);
@@ -614,7 +622,7 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   // The headline adds the stick the winner would lift out of the pot, which
   // the calculator already filled from the table's pot.
   await expect(resultPanel(page)).toContainText('2,300点');
-  await expect(resultPanel(page)).toContainText('供托1 +1000');
+  await expect(resultPanel(page)).toContainText('供托1 +1,000');
 
   // Editing the default back to 0 still trips the leftover guard.
   await situationPanel(page)
@@ -657,7 +665,7 @@ test('records a hand that takes a stick from the pot', async ({ page }) => {
   await expect(log.getByRole('listitem')).toHaveCount(2);
   // The receipt includes the 1000-point stick the winner lifts out of the pot.
   await expect(log.getByRole('listitem').first()).toContainText(
-    '東场 荣和 立直 40符1翻 2300点',
+    '东场 荣和 立直 40符 1翻 2,300点',
   );
   await expectBoardRow(page, '玩家乙', [
     '1位',
@@ -748,7 +756,7 @@ test('records a riichi declarer that differs from the winner', async ({
   await expect(page.getByText('供托 0')).toBeVisible();
   const log = entryLog(page);
   await expect(log.getByRole('listitem')).toHaveCount(2);
-  await expect(log.getByRole('listitem').first()).toContainText('東场 荣和');
+  await expect(log.getByRole('listitem').first()).toContainText('东场 荣和');
   await expect(log.getByRole('listitem').last()).toContainText('立直 · 玩家乙');
   await expectBoardRow(page, '玩家甲', [
     '1位',
@@ -1148,7 +1156,7 @@ test('flips a five to red with the corner chip and keeps it', async ({
   await enterHand(page, RIICHI_KEYS);
   await choose(page, '自风', '南');
   await choose(page, '立直', '立直');
-  await expect(resultPanel(page)).toContainText('1300点');
+  await expect(resultPanel(page)).toContainText('1,300点');
 
   // One 5p in 567p is picked and turned red from the selection bar.
   await selectTiles(page, ['五筒']);
@@ -1160,7 +1168,7 @@ test('flips a five to red with the corner chip and keeps it', async ({
     page.getByRole('listitem', { name: '赤宝牌 1 张' }),
   ).toBeVisible();
   await expect(yakuPanel(page)).toContainText('役 1 翻 · 合计 2 翻');
-  await expect(resultPanel(page)).toContainText('2600点');
+  await expect(resultPanel(page)).toContainText('2,600点');
 
   // The draft survives a reload, red five included.
   await page.reload();
@@ -1170,7 +1178,7 @@ test('flips a five to red with the corner chip and keeps it', async ({
   await expect(
     page.getByRole('listitem', { name: '赤宝牌 1 张' }),
   ).toBeVisible();
-  await expect(resultPanel(page)).toContainText('2600点');
+  await expect(resultPanel(page)).toContainText('2,600点');
 
   expectNoPageErrors(errors);
 });
@@ -1191,7 +1199,7 @@ test('scores a pon hand with toitoi and three concealed triplets', async ({
   await situationPanel(page).getByLabel('放铳').selectOption('east');
 
   const result = resultPanel(page);
-  await expect(result).toContainText('8000点');
+  await expect(result).toContainText('8,000点');
   await expect(yakuPanel(page)).toContainText('三暗刻');
   await expect(yakuPanel(page)).toContainText('对对和');
   expect(await fuRows(page)).toEqual([
@@ -1232,7 +1240,7 @@ test('scores sanma with a nuki dora and two payers', async ({ page }) => {
     .getByRole('button', { name: '拔北 增加' })
     .click();
   await expect(result).toContainText('2,000点');
-  await expect(result).toContainText('1300-700');
+  await expect(result).toContainText('1,300-700');
   await expect(yakuPanel(page)).toContainText('合计 3 翻');
   await expect(
     page.getByRole('listitem', { name: '拔北宝牌 1 张' }),
@@ -1260,7 +1268,7 @@ test('copies the plain-text result and opens the shortcut help', async ({
   // The Windows clipboard stores CRLF for the plain-text flavour.
   expect(copied.replaceAll('\r\n', '\n')).toBe(
     [
-      '荣和 1300点',
+      '荣和 1,300点',
       '受取 1300点',
       '役: 立直 1翻',
       '40符 1翻',

@@ -138,8 +138,6 @@ export interface Messages {
   fuField: string;
   fuHan: (fu: number, han: number) => string;
   // --- hand entry details ---
-  /** `40符1翻` style of record labels, without the space of `fuHan`. */
-  fuHanCompact: (fu: number, han: number) => string;
   fuItemColumn: string;
   fuNoteChiitoitsu: string;
   fuNoteOpenPinfu: string;
@@ -227,9 +225,9 @@ export interface Messages {
   paletteBlockUnavailable: string;
   paletteRejected: (count: number) => string;
   paymentAll: (amount: string) => string;
-  paymentHonba: (honba: number, bonus: number) => string;
+  paymentHonba: (honba: number, bonus: string) => string;
   paymentOfField: (name: string) => string;
-  paymentSticks: (sticks: number, bonus: number) => string;
+  paymentSticks: (sticks: number, bonus: string) => string;
   playerColumn: string;
   playerCount: (count: number) => string;
   playerDefaultName: (seat: number) => string;

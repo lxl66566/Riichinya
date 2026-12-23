@@ -53,11 +53,11 @@ export interface CalculatorHandDetail extends HandRoleFields {
   limit?: LimitId;
   /** Received points including honba and the stick pot. */
   points: number;
-  /** Round wind of the scored hand; the label renders it as 東场/東場. */
+  /** Round wind of the scored hand; the label renders it as 东场/東場. */
   roundWind: Direction;
   source: 'calculator';
   winMethod: WinMethod;
-  /** Yaku ids in scored order; labels render their Japanese names. */
+  /** Yaku ids in scored order; labels render their localized names. */
   yaku: YakuName[];
 }
 
