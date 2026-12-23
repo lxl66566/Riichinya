@@ -21,7 +21,7 @@ import { useMessages } from '../../../i18n/use-messages';
 import { localizeEngineError } from '../../../i18n/validation';
 import { getSettingsStore } from '../../../store/settings';
 import ApplyHandDialog from '../apply/ApplyHandDialog';
-import { isInputEmpty } from '../input/hand-state';
+import { isInputEmpty, remainingTiles } from '../input/hand-state';
 import { visibleHandIssues, type HandIssue } from '../input/validate';
 import { createAnnouncedText } from '../live-text';
 import { copyText } from './copy-text';
@@ -194,9 +194,11 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
         fallback={
           <div class="calc-card items-start">
             <h2 class="text-base font-bold">{t().resultTitle}</h2>
-            <p class="text-sm text-[var(--text-muted)]">
-              {t().resultEmptyHint}
-            </p>
+            <Show when={remainingTiles(props.hand) > 0}>
+              <p class="text-sm text-[var(--text-muted)]">
+                {t().resultEmptyHint}
+              </p>
+            </Show>
             <div>
               <Show when={problems().length > 0}>
                 <ProblemList
@@ -246,27 +248,6 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 winMethod={props.hand.winMethod}
               />
 
-              <div class="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => {
-                    void handleCopy();
-                  }}
-                  size="sm"
-                  variant="ghost"
-                >
-                  {t().resultCopy}
-                </Button>
-                <Button
-                  onClick={() => {
-                    setApplyNotice(undefined);
-                    setApplyOpen(true);
-                  }}
-                  size="sm"
-                >
-                  {t().resultApply}
-                </Button>
-              </div>
-
               <Show
                 when={applyNotice() !== undefined || copyStatus() !== undefined}
               >
@@ -289,6 +270,27 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                   </Show>
                 </div>
               </Show>
+
+              <div class="flex flex-wrap gap-2">
+                <Button
+                  onClick={() => {
+                    void handleCopy();
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {t().resultCopy}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setApplyNotice(undefined);
+                    setApplyOpen(true);
+                  }}
+                  size="sm"
+                >
+                  {t().resultApply}
+                </Button>
+              </div>
 
               <Show when={warnings().length > 0}>
                 <ul

@@ -58,6 +58,8 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
   const [error, setError] = createSignal('');
 
   const playerCount = () => RULE_PLAYER_COUNT[rule()];
+  const fieldRowClass = (): string =>
+    rule() === 'sanma' ? 'game-field-row--three' : 'game-field-row';
 
   // Warns instead of blocking: a host may deliberately run an uneven table.
   const drift = createMemo(() => {
@@ -176,7 +178,7 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
             value={rule()}
           />
         </div>
-        <div class="game-field-row">
+        <div class={fieldRowClass()}>
           <Index each={playerNames().slice(0, playerCount())}>
             {(playerName, seat) => (
               <TextField
@@ -208,7 +210,7 @@ function SessionCreateDialog(props: SessionCreateDialogProps): JSX.Element {
             {t().umaThousandField}
             <Hint text={t().umaHint} />
           </span>
-          <div class="game-field-row">
+          <div class={fieldRowClass()}>
             <Index each={umaTexts().slice(0, playerCount())}>
               {(uma, rank) => (
                 <PointsField

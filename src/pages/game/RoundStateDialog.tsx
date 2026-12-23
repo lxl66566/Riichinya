@@ -161,7 +161,6 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
             )}
           </For>
         </div>
-        <p class="game-form-hint">{t().roundStateHint}</p>
         {error() === '' ? undefined : <p class="game-form-error">{error()}</p>}
       </div>
     </Dialog>

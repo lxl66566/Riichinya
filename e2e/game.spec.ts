@@ -278,6 +278,13 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   // The dialog can correct every field back to the opening hand.
   await page.getByRole('button', { name: '调整局况' }).click();
   const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  // The hint stays in the round-state bar instead of repeating in the dialog.
+  await expect(
+    roundDialog.getByText('调整局况只影响之后的记分，已有记录按玩家保留。'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText('调整局况只影响之后的记分，已有记录按玩家保留。'),
+  ).toBeVisible();
   await roundDialog
     .getByRole('group', { name: '亲家' })
     .getByRole('button', { name: '玩家甲' })
@@ -648,6 +655,92 @@ test('create dialog follows the default rule from settings', async ({
 
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
+
+  expectNoPageErrors(errors);
+});
+
+test('new session dialog fits every field at 1280x800', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto('./#/game');
+  await page.getByRole('button', { name: /^新建(对局)?$/ }).click();
+  const dialog = page.getByRole('dialog', { name: '新建对局' });
+  const form = dialog.locator('.game-form');
+
+  // The four 马点 fields and the trailing hint stay visible without clipping.
+  await expect
+    .poll(() =>
+      form.evaluate(
+        element => element.scrollHeight - element.clientHeight <= 1,
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        element => element.scrollHeight - element.clientHeight <= 1,
+      ),
+    )
+    .toBe(true);
+  await expect(dialog.getByRole('button', { name: '创建' })).toBeInViewport({
+    ratio: 1,
+  });
+  await runInOrder(
+    ['玩家 1', '玩家 2', '玩家 3', '玩家 4', '1位', '2位', '3位', '4位'].map(
+      label => () =>
+        expect(dialog.getByLabel(label, { exact: true })).toBeInViewport({
+          ratio: 1,
+        }),
+    ),
+  );
+  await expect(
+    dialog.getByText(
+      '默认桌型与数值来自设置里的默认规则，可在此切换；之后仍可随时改分。',
+    ),
+  ).toBeInViewport({ ratio: 1 });
+
+  // 三麻 puts its three inputs on one row instead of leaving an empty cell.
+  await dialog
+    .getByRole('group', { name: '规则' })
+    .getByRole('button', { name: '三麻' })
+    .click();
+  await expect(dialog.getByLabel('玩家 4')).toBeHidden();
+  const rows = await dialog
+    .locator('.game-field-row--three')
+    .evaluateAll(elements =>
+      elements.map(element =>
+        [...element.children].map(child => {
+          const rect = child.getBoundingClientRect();
+          return { x: rect.x, y: rect.y };
+        }),
+      ),
+    );
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row).toHaveLength(3);
+    const [, middle, right] = row;
+    if (middle === undefined || right === undefined) {
+      throw new Error('sanma row is missing fields');
+    }
+    expect(new Set(row.map(cell => Math.round(cell.y))).size).toBe(1);
+    expect(right.x).toBeGreaterThan(middle.x);
+  }
+  await expect(dialog.getByLabel('3位', { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+
+  // The same form stays usable on a phone viewport.
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('玩家 3')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByLabel('3位', { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(
+    dialog.getByText(
+      '默认桌型与数值来自设置里的默认规则，可在此切换；之后仍可随时改分。',
+    ),
+  ).toBeInViewport({ ratio: 1 });
 
   expectNoPageErrors(errors);
 });

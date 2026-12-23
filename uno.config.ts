@@ -39,7 +39,9 @@ const shortcuts: Record<string, string> = {
   'game-field-label':
     'flex items-center gap-1 text-[13px] text-[var(--text-muted)]',
   'game-field-row': 'grid grid-cols-2 gap-x-3 gap-y-2',
-  'game-form': 'flex flex-col gap-3.5 max-h-[62dvh] overflow-y-auto',
+  'game-field-row--three': 'grid grid-cols-3 gap-x-3 gap-y-2',
+  'game-form':
+    'flex flex-col gap-3.5 max-h-[calc(100dvh-190px)] overflow-y-auto',
   'game-form-error': 'text-[13px] text-[var(--danger)]',
   'game-form-hint': 'text-xs text-[var(--text-muted)]',
   'game-row--first': '[&>td]:bg-[var(--accent-soft)]',

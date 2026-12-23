@@ -187,7 +187,8 @@ test('riichi hand tallies fu and reacts to a situation flag', async ({
   // Dropping riichi clears ippatsu and hides the chip again.
   await choose(page, '立直', '无');
   await expect(ippatsuChip).toBeHidden();
-  await expect(result).toContainText('手牌没有役');
+  await expect(result).toContainText('手牌没有役，不算和了');
+  await expect(result).not.toContainText('完成 14 张手牌后自动计算。');
 
   await choose(page, '立直', '立直');
   await expect(ippatsuChip).toHaveAttribute('aria-pressed', 'false');
@@ -354,6 +355,7 @@ test('updates yaku names after a live language switch', async ({ page }) => {
 
 test('records the scored hand into a session', async ({ page }) => {
   const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
   await page.goto('./#/game');
   await createSession(page, { name: '计算牌局', playerNames: PLAYERS });
 
@@ -378,9 +380,9 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(dialog).not.toContainText('记入后');
   await dialog.getByRole('button', { name: '记入牌局' }).click();
   await expect(dialog).toBeHidden();
-  await expect(resultPanel(page).getByRole('status')).toContainText(
-    '已记入「计算牌局」。',
-  );
+  const applyStatus = resultPanel(page).getByRole('status');
+  await expect(applyStatus).toContainText('已记入「计算牌局」。');
+  await expect(applyStatus).toBeInViewport({ ratio: 1 });
 
   await page.goto('./#/game');
   await expect(
@@ -899,6 +901,8 @@ test('keeps the palette in place while appending tiles', async ({ page }) => {
   await expect(input).toContainText(
     '和了需要 14 张牌（杠按 3 张计），当前 1 张',
   );
+  // An incomplete hand keeps the empty hint next to the problem.
+  await expect(result).toContainText('完成 14 张手牌后自动计算。');
   await palette.getByRole('button', { exact: true, name: '二万' }).click();
 
   const after = await palette.boundingBox();
@@ -1243,12 +1247,15 @@ test('copies the plain-text result and opens the shortcut help', async ({
   page,
 }) => {
   const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
   await enterHand(page, RIICHI_KEYS);
   await choose(page, '自风', '南');
   await choose(page, '立直', '立直');
 
   await resultPanel(page).getByRole('button', { name: '复制结果' }).click();
-  await expect(resultPanel(page)).toContainText('已复制结果');
+  const copyStatus = resultPanel(page).getByRole('status');
+  await expect(copyStatus).toContainText('已复制结果');
+  await expect(copyStatus).toBeInViewport({ ratio: 1 });
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   // The Windows clipboard stores CRLF for the plain-text flavour.
   expect(copied.replaceAll('\r\n', '\n')).toBe(
