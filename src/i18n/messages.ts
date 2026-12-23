@@ -111,6 +111,7 @@ export interface Messages {
   doraChipAria: (key: DoraChipKey, count: number) => string;
   doraPanelNote: string;
   doraPanelTitle: string;
+  doraPickerHint: string;
   doraRow: (slot: 'dora' | 'ura') => string;
   doraRowAdd: (row: string) => string;
   doraRowChange: (row: string) => string;

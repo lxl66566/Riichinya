@@ -8,6 +8,7 @@ import {
   type JSX,
 } from 'solid-js';
 
+import Button from '../../../components/ui/Button';
 import TileView from '../../../components/ui/Tile';
 import type { HandInput, Tile as TileValue } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
@@ -57,7 +58,6 @@ interface DoraRowProps {
 function DoraPanel(props: DoraPanelProps): JSX.Element {
   const t = useMessages();
   const [pick, setPick] = createSignal<DoraPick | null>(null);
-  let panelElement: HTMLElement | undefined;
   let pickerElement: HTMLDivElement | undefined;
 
   const pickerTitle = (): string => {
@@ -124,6 +124,8 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     if (accepted === 0) {
       return;
     }
+    // The picker stays open after each pick because several indicators from kans
+    // are common; only the last slot or an explicit close ends the run.
     const next = Math.min(request.index + accepted, MAX_DORA_INDICATORS);
     if (next >= MAX_DORA_INDICATORS) {
       closePicker();
@@ -172,70 +174,20 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
     closePicker(false);
   };
 
-  /** Anchors the picker beside the button that opened it. */
-  const placePicker = (): void => {
-    const request = pick();
-    const panel = panelElement;
-    const box = pickerElement;
-    if (request === null || !panel || !box) {
-      return;
-    }
-    const panelRect = panel.getBoundingClientRect();
-    const anchorRect = request.anchor.getBoundingClientRect();
-    const width = box.offsetWidth;
-    const height = box.offsetHeight;
-    const left = Math.min(
-      Math.max(anchorRect.left - panelRect.left, 0),
-      Math.max(0, panel.clientWidth - width),
-    );
-    const top =
-      anchorRect.top - height - 6 >= 8
-        ? anchorRect.top - panelRect.top - height - 6
-        : anchorRect.bottom - panelRect.top + 6;
-    box.style.left = `${String(left)}px`;
-    box.style.top = `${String(top)}px`;
-  };
-
-  createEffect(() => {
-    // The picker width follows its title, so re-anchor after a language switch.
-    const title = pickerTitle();
-    placePicker();
-    return title;
-  });
   createEffect((wasOpen: boolean) => {
     const isOpen = pick() !== null;
     if (isOpen && !wasOpen) {
       focusPicker();
+      pickerElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     return isOpen;
   }, false);
-  // Content-size changes (font loading, wrapped controls) move the anchor too.
-  createEffect(() => {
-    if (pick() === null) {
-      return;
-    }
-    const box = pickerElement;
-    const panel = panelElement;
-    if (box === undefined) {
-      return;
-    }
-    const observer = new ResizeObserver(placePicker);
-    observer.observe(box);
-    if (panel !== undefined) {
-      observer.observe(panel);
-    }
-    onCleanup(() => {
-      observer.disconnect();
-    });
-  });
 
   onMount(() => {
-    window.addEventListener('resize', placePicker);
     window.addEventListener('keydown', closeOnEscape);
     document.addEventListener('pointerdown', closeOnOutside);
   });
   onCleanup(() => {
-    window.removeEventListener('resize', placePicker);
     window.removeEventListener('keydown', closeOnEscape);
     document.removeEventListener('pointerdown', closeOnOutside);
   });
@@ -243,10 +195,7 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
   return (
     <section
       aria-label={t().doraPanelTitle}
-      class="relative flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
-      ref={node => {
-        panelElement = node;
-      }}
+      class="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-3"
     >
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="m-0 text-sm font-semibold">{t().doraPanelTitle}</h2>
@@ -283,30 +232,34 @@ function DoraPanel(props: DoraPanelProps): JSX.Element {
       <p class="m-0 text-xs text-[var(--text-muted)]">{t().doraPanelNote}</p>
 
       <Show when={pick()}>
+        {/* Kept in flow inside the card so the picker stays clamped to the card
+            and never spills over the result rail. */}
         <div
           aria-label={pickerTitle()}
           aria-modal="false"
-          class="absolute z-15 flex max-w-[calc(100vw-24px)] flex-col gap-1.5 rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)] [--tile-h-sm:calc(var(--tile-w-sm)*1.375)] [--tile-w-sm:clamp(24px,calc((100vw-120px)/9),40px)]"
+          class="[container-type:inline-size] flex w-full max-w-[420px] min-w-0 flex-col gap-1.5 self-start rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--surface-raised)] p-2 shadow-[var(--shadow-md)] [--tile-h-sm:calc(var(--tile-w-sm)*1.375)] [--tile-w-sm:clamp(20px,calc((100cqw-36px)/9),40px)]"
           ref={node => {
             pickerElement = node;
           }}
           role="dialog"
         >
-          <div class="flex items-center gap-2 text-xs font-semibold">
-            <span>{pickerTitle()}</span>
-            <button
-              aria-label={t().close}
-              class="calc-clear-button ms-auto"
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 flex-1 text-xs font-semibold">
+              {pickerTitle()}
+            </span>
+            <Button
               onClick={() => {
                 closePicker();
               }}
-              type="button"
+              size="sm"
+              variant="ghost"
             >
-              <span aria-hidden="true" class="calc-clear-glyph">
-                ×
-              </span>
-            </button>
+              {t().close}
+            </Button>
           </div>
+          <p class="m-0 text-[11px] text-[var(--text-muted)]">
+            {t().doraPickerHint}
+          </p>
           <TilePalette
             bare
             blocked={blocked}

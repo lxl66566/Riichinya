@@ -115,6 +115,7 @@ export const zh: Messages = {
   doraPanelNote:
     '点牌位上的「+」添加表/里宝牌指示牌；赤宝牌数与拔北由输入自动统计。',
   doraPanelTitle: '宝牌指示牌',
+  doraPickerHint: '选择后保持打开，可继续选牌；完成后点关闭。',
   doraRow: slot => (slot === 'dora' ? '表' : '里'),
   doraRowAdd: row => `添加${row}宝牌指示牌`,
   doraRowChange: row => `更换${row}宝牌指示牌`,
@@ -171,7 +172,8 @@ export const zh: Messages = {
   handSelection: count => `已选 ${String(count)} 张`,
   handShapeTitle: '牌型',
   handTrayEmpty: '点击或拖选下方牌选择器，或用键盘输入。',
-  handTrayHint: '可拖拽多选牌，再选择吃、碰、杠，或设为和了牌。',
+  handTrayHint:
+    '可拖拽多选牌，再选择吃、碰、杠，或设为和了牌；选中5可切换赤5。',
   handWinning: '和了牌',
   hanField: '番数',
   hanUnit: '翻',

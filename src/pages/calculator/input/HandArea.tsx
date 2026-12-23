@@ -16,7 +16,7 @@ import type { Direction, HandInput, MeldKind, Tile } from '../../../core/types';
 import { tileName } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import { isWinningTileSet } from './hand-state';
+import { isWinningTileSet, type TileRef } from './hand-state';
 import HandSelectionBar from './HandSelectionBar';
 import { MeldGroup } from './MeldEditor';
 
@@ -26,8 +26,8 @@ export interface HandAreaProps {
   onMakeMeld: (kind: MeldKind, indexes: readonly number[]) => void;
   onMarkWinning: (index: number) => void;
   onRemoveMeld: (index: number) => void;
-  onRemoveSelection: (indexes: readonly number[]) => void;
-  onToggleRed: (indexes: readonly number[]) => void;
+  onRemoveSelection: (refs: readonly TileRef[]) => void;
+  onToggleRed: (refs: readonly TileRef[]) => void;
   onTray?: (tray: HTMLDivElement | undefined) => void;
   status?: HandStatus;
   value: HandInput;
@@ -43,7 +43,7 @@ export interface HandStatus {
 interface SelectableTileProps {
   index: number;
   locale: 'ja' | 'zh';
-  onTap: (index: number) => void;
+  onTap: () => void;
   pressed: boolean;
   selected: boolean;
   tile: Tile;
@@ -52,9 +52,9 @@ interface SelectableTileProps {
 interface TrayGesture {
   /** Vertical intent was detected; the gesture no longer picks. */
   aborted: boolean;
-  anchor: number;
+  anchor: TileRef;
   /** Selection before the press, restored when a drag is aborted. */
-  before: readonly number[];
+  before: readonly TileRef[];
   dragging: boolean;
   pointerId: number;
   startX: number;
@@ -64,23 +64,35 @@ interface TrayGesture {
 /** Pointer travel before a press counts as a drag. */
 const DRAG_SLOP_PX = 8;
 
+/** Inclusive closed-tile index range in either direction. */
+function closedRange(from: number, to: number): TileRef[] {
+  const start = Math.min(from, to);
+  const end = Math.max(from, to);
+  return Array.from({ length: end - start + 1 }, (_, offset): TileRef => ({
+    index: start + offset,
+    kind: 'closed',
+  }));
+}
+
 /**
  * All entered tiles in one tray: the concealed hand, the winning tile and the
- * melds built from it. Tiles are toggled by tapping or picked as a range by
- * dragging horizontally; the floating action bar turns the pick into a meld or
- * the winning tile, flips red fives or removes the tiles. A tap commits on
- * release, so a small finger drift no longer loses it to a suppressed click,
- * and a drag starts only after the pointer crosses the slop into another tile.
- * The tray itself caps nothing; the result rail reports a hand that does not
- * add up. The status line under the tray keeps a single row: draft problems
- * replace the drag hint there and a disclosure anchored to the row lists every
- * problem, so appending tiles never moves the palette.
+ * melds built from it. Concealed tiles and the winning tile are toggled by
+ * tapping; concealed tiles are also picked as a range by dragging horizontally
+ * and only those picks become melds. The floating action bar turns the pick
+ * into a meld or the winning tile, flips red fives or removes the tiles; the
+ * palette stays plain-only, so red fives are entered by switching a picked
+ * five. A tap commits on release, so a small finger drift no longer loses it
+ * to a suppressed click, and a drag starts only after the pointer crosses the
+ * slop into another tile. The tray itself caps nothing; the result rail reports
+ * a hand that does not add up. The status line under the tray keeps a single
+ * row: draft problems replace the drag hint there and a disclosure anchored to
+ * the row lists every problem, so appending tiles never moves the palette.
  */
 function HandArea(props: HandAreaProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
-  const [selection, setSelection] = createSignal<readonly number[]>([]);
-  const [pressedIndex, setPressedIndex] = createSignal<number>();
+  const [selection, setSelection] = createSignal<readonly TileRef[]>([]);
+  const [pressedIndex, setPressedIndex] = createSignal<TileRef>();
   const [statusOpen, setStatusOpen] = createSignal(false);
   const statusListId = createUniqueId();
   let gesture: TrayGesture | undefined;
@@ -88,16 +100,28 @@ function HandArea(props: HandAreaProps): JSX.Element {
 
   // Keyboard shortcuts mutate the tray without going through the pick
   // handlers; stale indexes would point at wrong tiles, so the pick resets
-  // whenever the concealed tiles change. The memo keeps the array identity, so
-  // sibling draft edits (honba, dora, melds) do not clear an active pick.
+  // whenever the concealed tiles or the winning marker change. The memo keeps
+  // the array identity, so sibling draft edits (honba, dora, melds) do not
+  // clear an active pick.
   const closedTiles = createMemo(() => props.value.closedTiles);
-  createEffect((previous: readonly Tile[] | undefined) => {
-    const tiles = closedTiles();
-    if (previous !== undefined) {
-      setSelection([]);
-    }
-    return tiles;
-  });
+  const winningTile = (): Tile | undefined =>
+    isWinningTileSet(props.value) ? props.value.winningTile : undefined;
+  createEffect(
+    (
+      previous:
+        | undefined
+        | { closed: readonly Tile[]; winning: Tile | undefined },
+    ) => {
+      const next = { closed: closedTiles(), winning: winningTile() };
+      if (
+        previous !== undefined &&
+        (previous.closed !== next.closed || previous.winning !== next.winning)
+      ) {
+        setSelection([]);
+      }
+      return next;
+    },
+  );
   const statusProblems = (): readonly string[] => props.status?.problems ?? [];
   createEffect((previous: number | undefined) => {
     const count = statusProblems().length;
@@ -115,8 +139,8 @@ function HandArea(props: HandAreaProps): JSX.Element {
     }
     return selection().length === 0 ? t().handTrayHint : undefined;
   };
-  const toggleTile = (index: number): void => {
-    setSelection(toggle(selection(), index));
+  const toggleTile = (ref: TileRef): void => {
+    setSelection(toggle(selection(), ref));
   };
   const abortGesture = (active: TrayGesture): void => {
     active.aborted = true;
@@ -139,8 +163,14 @@ function HandArea(props: HandAreaProps): JSX.Element {
       return;
     }
     const tile = target.closest<HTMLElement>('[data-tray-index]');
-    const index = tile?.dataset.trayIndex;
-    if (index === undefined) {
+    const winning = target.closest<HTMLElement>('[data-tray-winning]');
+    const anchor: TileRef | undefined =
+      tile !== null
+        ? { index: Number(tile.dataset.trayIndex), kind: 'closed' }
+        : winning !== null
+          ? { kind: 'winning' }
+          : undefined;
+    if (anchor === undefined) {
       return;
     }
     const container = event.currentTarget;
@@ -149,14 +179,14 @@ function HandArea(props: HandAreaProps): JSX.Element {
     }
     gesture = {
       aborted: false,
-      anchor: Number(index),
+      anchor,
       before: selection(),
       dragging: false,
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
     };
-    setPressedIndex(Number(index));
+    setPressedIndex(anchor);
   };
   /**
    * Extends the pick once the pointer crosses the slop into another tile.
@@ -181,14 +211,16 @@ function HandArea(props: HandAreaProps): JSX.Element {
     if (Math.hypot(dx, dy) < DRAG_SLOP_PX) {
       return;
     }
-    if (Math.abs(dy) >= Math.abs(dx)) {
-      // Vertical travel belongs to page scrolling.
+    if (Math.abs(dy) >= Math.abs(dx) || active.anchor.kind !== 'closed') {
+      // Vertical travel belongs to page scrolling; the winning tile is only a
+      // tap target, so the pick stays restricted to concealed tile ranges.
       abortGesture(active);
       return;
     }
+    const anchor = active.anchor.index;
     const target = tileIndexAt(event);
     if (!active.dragging) {
-      if (target === active.anchor) {
+      if (target === anchor) {
         return;
       }
       // Leaving the tray without reaching another tile is no longer a tap.
@@ -197,13 +229,13 @@ function HandArea(props: HandAreaProps): JSX.Element {
       if (target === undefined) {
         return;
       }
-      setSelection(range(active.anchor, target));
+      setSelection(closedRange(anchor, target));
       return;
     }
     if (target === undefined) {
       return;
     }
-    setSelection(range(active.anchor, target));
+    setSelection(closedRange(anchor, target));
   };
   const finishGesture = (event: PointerEvent): void => {
     const active = gesture;
@@ -290,9 +322,16 @@ function HandArea(props: HandAreaProps): JSX.Element {
             <SelectableTile
               index={index()}
               locale={locale()}
-              onTap={toggleTile}
-              pressed={pressedIndex() === index()}
-              selected={selection().includes(index())}
+              onTap={() => {
+                toggleTile({ index: index(), kind: 'closed' });
+              }}
+              pressed={sameRef(pressedIndex(), {
+                index: index(),
+                kind: 'closed',
+              })}
+              selected={selection().some(entry =>
+                sameRef(entry, { index: index(), kind: 'closed' }),
+              )}
               tile={tile}
             />
           )}
@@ -314,11 +353,37 @@ function HandArea(props: HandAreaProps): JSX.Element {
             class="inline-flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] p-0.5 outline-2 outline-offset-1 outline-[var(--accent)]"
             role="group"
           >
-            <TileView
-              class="calc-tile--winning"
-              size="sm"
-              tile={props.value.winningTile}
-            />
+            {/* The winning chip joins the tap pick so a five can switch to red
+                and the pick can clear it; melds stay on concealed picks. */}
+            <button
+              aria-label={`${t().handWinning} ${tileName(props.value.winningTile, locale())}`}
+              aria-pressed={selection().some(entry =>
+                sameRef(entry, { kind: 'winning' }),
+              )}
+              class={cx(
+                'shrink-0 rounded-[var(--radius-sm)] border-0 bg-transparent p-0',
+                sameRef(pressedIndex(), { kind: 'winning' }) &&
+                  'scale-95 opacity-80',
+                selection().some(entry =>
+                  sameRef(entry, { kind: 'winning' }),
+                ) &&
+                  'outline-2 outline-[var(--accent)] outline-offset-2 -translate-y-0.5',
+              )}
+              data-tray-winning=""
+              onClick={event => {
+                if (event.detail > 0) {
+                  return;
+                }
+                toggleTile({ kind: 'winning' });
+              }}
+              type="button"
+            >
+              <TileView
+                class="calc-tile--winning"
+                size="sm"
+                tile={props.value.winningTile}
+              />
+            </button>
             <button
               aria-label={t().handClearWinning}
               class="calc-clear-button"
@@ -405,11 +470,16 @@ function HandArea(props: HandAreaProps): JSX.Element {
   );
 }
 
-/** Inclusive index range in either direction. */
-function range(from: number, to: number): number[] {
-  const start = Math.min(from, to);
-  const end = Math.max(from, to);
-  return Array.from({ length: end - start + 1 }, (_, offset) => start + offset);
+function sameRef(
+  first: TileRef | undefined,
+  second: TileRef | undefined,
+): boolean {
+  if (first === undefined || second === undefined) {
+    return false;
+  }
+  return first.kind === 'winning'
+    ? second.kind === 'winning'
+    : second.kind === 'closed' && first.index === second.index;
 }
 
 /**
@@ -433,7 +503,7 @@ function SelectableTile(props: SelectableTileProps): JSX.Element {
         if (event.detail > 0) {
           return;
         }
-        props.onTap(props.index);
+        props.onTap();
       }}
       type="button"
     >
@@ -454,10 +524,10 @@ function tileIndexAt(event: PointerEvent): number | undefined {
   return index === undefined ? undefined : Number(index);
 }
 
-function toggle(current: readonly number[], index: number): number[] {
-  return current.includes(index)
-    ? current.filter(entry => entry !== index)
-    : [...current, index];
+function toggle(current: readonly TileRef[], ref: TileRef): TileRef[] {
+  return current.some(entry => sameRef(entry, ref))
+    ? current.filter(entry => !sameRef(entry, ref))
+    : [...current, ref];
 }
 
 export default HandArea;

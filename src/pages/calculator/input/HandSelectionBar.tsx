@@ -5,6 +5,7 @@ import type { HandInput, MeldKind } from '../../../core/types';
 import { meldLabel } from '../../../i18n/terms';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
+import type { TileRef } from './hand-state';
 import { type MeldHint, canAddMeld, meldFromTiles } from './melds';
 import { canToggleRedSelection } from './red-fives';
 
@@ -13,9 +14,9 @@ export interface HandSelectionBarProps {
   onClearSelection: () => void;
   onMakeMeld: (kind: MeldKind, indexes: readonly number[]) => void;
   onMarkWinning: (index: number) => void;
-  onRemoveSelection: (indexes: readonly number[]) => void;
-  onToggleRed: (indexes: readonly number[]) => void;
-  selection: readonly number[];
+  onRemoveSelection: (refs: readonly TileRef[]) => void;
+  onToggleRed: (refs: readonly TileRef[]) => void;
+  selection: readonly TileRef[];
   value: HandInput;
 }
 
@@ -30,6 +31,18 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
   const t = useMessages();
 
   const locale = (): 'ja' | 'zh' => settings.value().locale;
+  const closedOnly = (): boolean =>
+    props.selection.every(ref => ref.kind === 'closed');
+  const closedIndexes = (): readonly number[] =>
+    props.selection.flatMap(ref => (ref.kind === 'closed' ? [ref.index] : []));
+  const singleClosedIndex = (): number | undefined => {
+    const [ref] = props.selection;
+    return props.selection.length === 1 && ref?.kind === 'closed'
+      ? ref.index
+      : undefined;
+  };
+  const meldKinds = (): readonly MeldKind[] =>
+    closedOnly() ? meldKindsFor(props.selection.length) : [];
   const hintText = (hint: MeldHint, kind: MeldKind): string =>
     ({
       limit: t().handMeldHintLimit,
@@ -41,13 +54,13 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
     if (state.disabled) {
       return state.hint;
     }
-    return meldFromTiles(props.value, kind, props.selection) === undefined
+    return meldFromTiles(props.value, kind, closedIndexes()) === undefined
       ? 'shape'
       : undefined;
   };
   const canMeld = (kind: MeldKind): boolean => blockOf(kind) === undefined;
   const meldHints = (): string[] => {
-    const hints = meldKindsFor(props.selection.length).flatMap(kind => {
+    const hints = meldKinds().flatMap(kind => {
       const hint = blockOf(kind);
       return hint === undefined ? [] : [hintText(hint, kind)];
     });
@@ -64,10 +77,10 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
         <span class="text-xs font-bold text-[var(--accent)]">
           {t().handSelection(props.selection.length)}
         </span>
-        <Show when={props.selection.length === 1}>
+        <Show when={singleClosedIndex() !== undefined}>
           <Button
             onClick={() => {
-              const index = props.selection[0];
+              const index = singleClosedIndex();
               if (index !== undefined) {
                 props.onClearSelection();
                 props.onMarkWinning(index);
@@ -79,12 +92,12 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
             {t().handActionsMarkWinning}
           </Button>
         </Show>
-        <For each={meldKindsFor(props.selection.length)}>
+        <For each={meldKinds()}>
           {kind => (
             <Button
               disabled={!canMeld(kind)}
               onClick={() => {
-                const indexes = props.selection;
+                const indexes = closedIndexes();
                 props.onClearSelection();
                 props.onMakeMeld(kind, indexes);
               }}
@@ -98,9 +111,9 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
         <Show when={canToggleRedSelection(props.value, props.selection)}>
           <Button
             onClick={() => {
-              const indexes = props.selection;
+              const refs = props.selection;
               props.onClearSelection();
-              props.onToggleRed(indexes);
+              props.onToggleRed(refs);
             }}
             size="sm"
             variant="ghost"
@@ -110,9 +123,9 @@ function HandSelectionBar(props: HandSelectionBarProps): JSX.Element {
         </Show>
         <Button
           onClick={() => {
-            const indexes = props.selection;
+            const refs = props.selection;
             props.onClearSelection();
-            props.onRemoveSelection(indexes);
+            props.onRemoveSelection(refs);
           }}
           size="sm"
           variant="danger"

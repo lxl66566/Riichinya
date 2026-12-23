@@ -152,6 +152,22 @@ export function removeLastTile(input: HandState): HandState {
   return last < 0 ? input : removeTile(input, { index: last, kind: 'closed' });
 }
 
+/** Drops the picked tiles; picking the winning tile clears its marker. */
+export function removeSelectedTiles(
+  input: HandState,
+  refs: readonly TileRef[],
+): HandState {
+  const closed = refs.flatMap(ref =>
+    ref.kind === 'closed' ? [ref.index] : [],
+  );
+  const clearsWinning = refs.some(ref => ref.kind === 'winning');
+  if (closed.length === 0 && !clearsWinning) {
+    return input;
+  }
+  const next = removeClosedTiles(input, closed);
+  return clearsWinning ? { ...next, winningTileSet: false } : next;
+}
+
 export function removeTile(input: HandState, ref: TileRef): HandState {
   if (ref.kind === 'winning') {
     return { ...input, winningTileSet: false };

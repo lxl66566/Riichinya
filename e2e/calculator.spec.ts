@@ -7,6 +7,7 @@ import {
   entryLog,
   expectBoardRow,
   expectCentered,
+  expectNoHorizontalOverflow,
   expectNoPageErrors,
   fillField,
   standingsRow,
@@ -310,6 +311,62 @@ test('dora indicators add han and fill the dora chips', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole('listitem', { name: /拔北宝牌/ })).toHaveCount(0);
 
+  expectNoPageErrors(errors);
+});
+
+test('dora picker stays inside its card and closes with Escape', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await enterHand(page, RIICHI_KEYS);
+  await page.getByRole('button', { name: '添加表宝牌指示牌' }).click();
+  const picker = page.getByRole('dialog', { name: '添加表宝牌指示牌' });
+  await expect(picker).toBeVisible();
+  await expect(picker).toContainText(
+    '选择后保持打开，可继续选牌；完成后点关闭。',
+  );
+  await expect(picker.getByRole('button', { name: '关闭' })).toBeVisible();
+
+  const boxes = await page.evaluate(() => {
+    const rect = (element: Element | null) => {
+      if (element === null) {
+        return null;
+      }
+      const box = element.getBoundingClientRect();
+      return {
+        bottom: box.bottom,
+        left: box.left,
+        right: box.right,
+        top: box.top,
+      };
+    };
+    const dialog = document.querySelector('[role="dialog"]');
+    return {
+      dialog: rect(dialog),
+      panel: rect(dialog?.closest('section') ?? null),
+      result: rect(document.querySelector('section[aria-label="计算结果"]')),
+    };
+  });
+  const dialog = boxes.dialog;
+  const panel = boxes.panel;
+  const result = boxes.result;
+  if (dialog === null || panel === null || result === null) {
+    throw new Error('the dora picker is not laid out');
+  }
+  expect(dialog.left).toBeGreaterThanOrEqual(panel.left - 0.5);
+  expect(dialog.right).toBeLessThanOrEqual(panel.right + 0.5);
+  expect(dialog.top).toBeGreaterThanOrEqual(panel.top - 0.5);
+  expect(dialog.bottom).toBeLessThanOrEqual(panel.bottom + 0.5);
+  expect(dialog.right).toBeLessThanOrEqual(result.left);
+  expect(dialog.left).toBeGreaterThanOrEqual(0);
+  expect(dialog.right).toBeLessThanOrEqual(1280);
+  expect(dialog.top).toBeGreaterThanOrEqual(0);
+  expect(dialog.bottom).toBeLessThanOrEqual(800);
+  await expectNoHorizontalOverflow(page);
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
   expectNoPageErrors(errors);
 });
 
@@ -1246,6 +1303,59 @@ test('flips a five to red with the corner chip and keeps it', async ({
     page.getByRole('listitem', { name: '赤宝牌 1 张' }),
   ).toBeVisible();
   await expect(resultPanel(page)).toContainText('2,600点');
+
+  expectNoPageErrors(errors);
+});
+
+test('switches a winning five to red through the tray pick', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, '123m123p123s46p11z5p');
+  await choose(page, '自风', '南');
+  await expect(page.getByText('选中5可切换赤5')).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: '牌选择器' }).getByRole('button', {
+      name: /赤/,
+    }),
+  ).toHaveCount(0);
+  await expect(resultPanel(page)).toContainText('2,600点');
+
+  // The winning tile picks like a concealed tile and offers the red switch.
+  await tray(page).getByRole('button', { name: '和了牌 五筒' }).click();
+  await expect(selectionBar(page)).toContainText('已选 1 张');
+  await selectionBar(page).getByRole('button', { name: '切换赤5' }).click();
+  await expect(
+    tray(page).getByRole('button', { name: '和了牌 赤五筒' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: '赤宝牌 1 张' }),
+  ).toBeVisible();
+  await expect(yakuPanel(page)).toContainText('合计 3 翻');
+  await expect(resultPanel(page)).toContainText('5,200点');
+
+  // A pick mixing concealed tiles with the winning tile offers no meld.
+  await selectTiles(page, ['四筒', '六筒']);
+  await tray(page).getByRole('button', { name: '和了牌 赤五筒' }).click();
+  await expect(selectionBar(page)).toContainText('已选 3 张');
+  await expect(
+    selectionBar(page).getByRole('button', { name: '吃' }),
+  ).toHaveCount(0);
+  await expect(
+    selectionBar(page).getByRole('button', { name: '碰' }),
+  ).toHaveCount(0);
+
+  // Removing the pick drops the concealed tiles and clears the winning tile.
+  await selectionBar(page).getByRole('button', { name: '删除' }).click();
+  await expect(tray(page).getByRole('button', { name: /^和了牌/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    tray(page).getByRole('button', { name: '取消和了牌' }),
+  ).toHaveCount(0);
+  await expect(
+    tray(page).getByRole('button', { exact: true, name: '四筒' }),
+  ).toHaveCount(0);
 
   expectNoPageErrors(errors);
 });

@@ -9,6 +9,7 @@ import {
   markWinningTile,
   removeClosedTiles,
   removeLastTile,
+  removeSelectedTiles,
   removeTile,
 } from './hand-mutations';
 import {
@@ -276,5 +277,23 @@ describe('tile selection', () => {
 
     expect(removeClosedTiles(input, [1, 3]).closedTiles).toEqual(['1m', '3m']);
     expect(removeClosedTiles(input, []).closedTiles).toEqual(input.closedTiles);
+  });
+
+  it('clears the picked winning tile along with concealed picks', () => {
+    const input = sampleHand(COMPLETE_HAND);
+
+    expect(removeSelectedTiles(input, [])).toBe(input);
+
+    const winningOnly = removeSelectedTiles(input, [{ kind: 'winning' }]);
+    expect(isWinningTileSet(winningOnly)).toBe(false);
+    expect(winningOnly.closedTiles).toEqual(input.closedTiles);
+
+    const mixed = removeSelectedTiles(input, [
+      { index: 0, kind: 'closed' },
+      { kind: 'winning' },
+    ]);
+    expect(isWinningTileSet(mixed)).toBe(false);
+    expect(mixed.closedTiles).toHaveLength(12);
+    expect(mixed.closedTiles).toEqual(input.closedTiles.slice(1));
   });
 });

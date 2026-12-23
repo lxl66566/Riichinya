@@ -11,8 +11,8 @@ import {
   appendTiles,
   appendTilesTracked,
   markWinningTile,
-  removeClosedTiles,
   removeLastTile,
+  removeSelectedTiles,
 } from './hand-mutations';
 import {
   asHandState,
@@ -308,11 +308,11 @@ function HandInputPanel(props: HandInputPanelProps): JSX.Element {
             onRemoveMeld={index => {
               update(input => removeMeld(input, index));
             }}
-            onRemoveSelection={indexes => {
-              update(input => removeClosedTiles(input, indexes));
+            onRemoveSelection={refs => {
+              update(input => removeSelectedTiles(input, refs));
             }}
-            onToggleRed={indexes => {
-              update(input => toggleRedSelection(input, indexes));
+            onToggleRed={refs => {
+              update(input => toggleRedSelection(input, refs));
             }}
             onTray={node => {
               tray = node;

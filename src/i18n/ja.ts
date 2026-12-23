@@ -119,6 +119,8 @@ export const ja: Messages = {
   doraPanelNote:
     '牌位置の「+」で表/裏ドラ表示牌を追加します。赤ドラと抜き北は入力から自動で数えます。',
   doraPanelTitle: 'ドラ表示牌',
+  doraPickerHint:
+    '選択後も開いたままなので、続けて選べます。完了したら閉じてください。',
   doraRow: slot => (slot === 'dora' ? '表' : '裏'),
   doraRowAdd: row => `${row}ドラ表示牌を追加`,
   doraRowChange: row => `${row}ドラ表示牌を変更`,
@@ -177,7 +179,8 @@ export const ja: Messages = {
   handSelection: count => `${String(count)} 枚を選択中`,
   handShapeTitle: '牌型',
   handTrayEmpty: '下の牌選択かキーボードで入力します。',
-  handTrayHint: 'ドラッグで複数枚を選択し、吃・碰・槓や和了牌を指定できます。',
+  handTrayHint:
+    'ドラッグで複数枚を選択し、吃・碰・槓や和了牌を指定できます。5を選ぶと赤5に切り替えられます。',
   handWinning: '和了牌',
   hanField: '翻数',
   hanUnit: '飜',

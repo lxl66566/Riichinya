@@ -38,9 +38,10 @@ export function akaTiles(rule: RuleKind): readonly Tile[] {
   );
 }
 
+// Red fives are not palette faces: every five enters as a plain five and is
+// switched from the selection bar, the winning tile included.
 export function canToggleRedFive(input: HandInput, ref: TileRef): boolean {
-  const tile =
-    ref.kind === 'winning' ? input.winningTile : input.closedTiles[ref.index];
+  const tile = refTile(input, ref);
   if (tile === undefined || tileRank(tile) !== 5 || isHonorTile(tile)) {
     return false;
   }
@@ -57,11 +58,9 @@ export function canToggleRedFive(input: HandInput, ref: TileRef): boolean {
 /** Whether the selection holds a five that the red-five toggle would change. */
 export function canToggleRedSelection(
   input: HandState,
-  indexes: readonly number[],
+  refs: readonly TileRef[],
 ): boolean {
-  return indexes.some(index =>
-    canToggleRedFive(input, { index, kind: 'closed' }),
-  );
+  return refs.some(ref => canToggleRedFive(input, ref));
 }
 
 export function countRedOfSuit(tiles: readonly Tile[], suit: Suit): number {
@@ -101,20 +100,30 @@ export function toggleRedFive(input: HandState, ref: TileRef): HandState {
  */
 export function toggleRedSelection(
   input: HandState,
-  indexes: readonly number[],
+  refs: readonly TileRef[],
 ): HandState {
-  const tiles = indexes.flatMap(index => input.closedTiles[index] ?? []);
+  const tiles = refs.flatMap(ref => {
+    const tile = refTile(input, ref);
+    return tile === undefined ? [] : [tile];
+  });
   if (tiles.length === 0) {
     return input;
   }
   const target = !tiles.some(isRedFive);
-  return indexes.reduce<HandState>((current, index) => {
-    const tile = current.closedTiles[index];
+  return refs.reduce<HandState>((current, ref) => {
+    const tile = refTile(current, ref);
     if (tile === undefined || isRedFive(tile) === target) {
       return current;
     }
-    return canToggleRedFive(current, { index, kind: 'closed' })
-      ? toggleRedFive(current, { index, kind: 'closed' })
+    return canToggleRedFive(current, ref)
+      ? toggleRedFive(current, ref)
       : current;
   }, input);
+}
+
+function refTile(input: HandInput, ref: TileRef): Tile | undefined {
+  if (ref.kind === 'winning') {
+    return isWinningTileSet(input) ? input.winningTile : undefined;
+  }
+  return input.closedTiles[ref.index];
 }
