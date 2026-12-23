@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ScoreInterpretation } from '../../../core/types';
-import { doraChips, fixedFuNotes, fuEntryText, yakuBadge } from './labels';
+import {
+  doraChips,
+  fixedFuNotes,
+  fuEntryText,
+  isYakumanInterpretation,
+  yakuBadge,
+} from './labels';
 import { limitLabel, limitTone, limitToneClass } from './limit';
 
 function interpretationOf(
@@ -92,21 +98,53 @@ describe('limit badge', () => {
 });
 
 describe('doraChips', () => {
-  it('keeps all four chips in a fixed order', () => {
+  it('keeps sanma chips in a fixed order', () => {
     const dora = { aka: 1, dora: 2, kita: 3, total: 10, ura: 4 };
 
-    expect(doraChips(dora, 'zh')).toEqual([
+    expect(doraChips(dora, 'zh', 'sanma')).toEqual([
       { count: 2, key: 'dora', label: '表' },
       { count: 4, key: 'ura', label: '里' },
       { count: 1, key: 'aka', label: '赤' },
       { count: 3, key: 'kita', label: '拔北' },
     ]);
-    expect(doraChips(dora, 'ja').map(chip => chip.label)).toEqual([
+    expect(doraChips(dora, 'ja', 'sanma').map(chip => chip.label)).toEqual([
       '表',
       '裏',
       '赤',
       '抜き北',
     ]);
+  });
+
+  it('omits the 抜き北 chip in yonma', () => {
+    const dora = { aka: 1, dora: 2, kita: 0, total: 3, ura: 4 };
+
+    expect(doraChips(dora, 'zh', 'yonma')).toEqual([
+      { count: 2, key: 'dora', label: '表' },
+      { count: 4, key: 'ura', label: '里' },
+      { count: 1, key: 'aka', label: '赤' },
+    ]);
+    expect(doraChips(dora, 'ja', 'yonma').map(chip => chip.key)).toEqual([
+      'dora',
+      'ura',
+      'aka',
+    ]);
+  });
+});
+
+describe('isYakumanInterpretation', () => {
+  it('is true only when a yaku hit carries a yakuman limit', () => {
+    expect(
+      isYakumanInterpretation(
+        interpretationOf({ yaku: [{ han: 1, name: 'tanyao' }] }),
+      ),
+    ).toBe(false);
+    expect(
+      isYakumanInterpretation(
+        interpretationOf({
+          yaku: [{ han: 13, limit: 'yakuman', name: 'daisangen' }],
+        }),
+      ),
+    ).toBe(true);
   });
 });
 

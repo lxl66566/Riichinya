@@ -641,6 +641,20 @@ function validateWinMethod(
   if (input.rinshan && !isTsumo) fail(errors, 'rinshan-needs-tsumo');
   if (input.houtei && isTsumo) fail(errors, 'houtei-needs-ron');
   if (input.chankan && isTsumo) fail(errors, 'chankan-needs-ron');
+  // Chankan robs the fourth copy added to the opponent's kan, so the winner
+  // holds no copy of the winning tile beside the tile just won.
+  if (input.chankan) {
+    const fullHand = [
+      ...input.closedTiles,
+      input.winningTile,
+      ...input.melds.flatMap(meld => meld.tiles),
+    ];
+    const held =
+      tileCounts(fullHand).get(normalizeTile(input.winningTile)) ?? 0;
+    if (held > 1) {
+      fail(errors, 'chankan-winning-tile-held', { tile: input.winningTile });
+    }
+  }
   if (input.tenhou && (!isTsumo || input.seatWind !== 'east')) {
     fail(errors, 'tenhou-invalid');
   }

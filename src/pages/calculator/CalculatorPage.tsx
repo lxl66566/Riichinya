@@ -16,6 +16,7 @@ import {
 import HandInputPanel from './input/HandInputPanel';
 import { sessionSituationPatch } from './input/session-defaults';
 import ResultPanel from './result/ResultPanel';
+import { HandRuleContext } from './rule-context';
 
 // The page remounts on every route switch, so the undo stacks live at module
 // scope and commits write into the draft of the current visit.
@@ -93,7 +94,9 @@ function CalculatorPage(): JSX.Element {
             value={history.value()}
           />
         </div>
-        <ResultPanel hand={input()} issues={issues()} result={result()} />
+        <HandRuleContext.Provider value={() => input().rule}>
+          <ResultPanel hand={input()} issues={issues()} result={result()} />
+        </HandRuleContext.Provider>
       </div>
     </div>
   );

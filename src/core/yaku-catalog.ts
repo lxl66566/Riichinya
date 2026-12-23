@@ -496,8 +496,9 @@ export const YAKU_ROWS: readonly YakuRow[] = [
     yakumanMultiplier: 0,
   },
   {
+    // Chankan wins on a tile the hand lacks, so the example waits on a sequence.
     example: {
-      groups: ['123m', '456m', '789m', '999s', '11z'],
+      groups: ['123m', '456m', '789m', '789s', '11z'],
       winning: '9s',
     },
     group: '1han',

@@ -16,6 +16,7 @@ const CODES: readonly ValidationCode[] = [
   'ankan-has-caller',
   'called-tile-out-of-range',
   'chankan-needs-ron',
+  'chankan-winning-tile-held',
   'chi-not-a-run',
   'chi-wrong-caller',
   'chiihou-invalid',
@@ -135,6 +136,21 @@ describe('validation message catalog', () => {
     expect(formatValidationIssue(issue, 'zh')).toBe('碰 1z2z3z 不是相同的牌');
     expect(formatValidationIssue(issue, 'ja')).toBe(
       'ポン 1z2z3z は同じ牌ではありません',
+    );
+  });
+
+  it('explains that chankan cannot hold the winning tile', () => {
+    const issue = createValidationIssue('chankan-winning-tile-held', {
+      tile: '0m',
+    });
+    expect(issue.message).toBe(
+      "Chankan wins on the fourth copy of the tile in the opponent's kan; the hand cannot hold 0m.",
+    );
+    expect(formatValidationIssue(issue, 'zh')).toBe(
+      '抢杠只能和对手杠的第 4 张，手牌不能持有 0m',
+    );
+    expect(formatValidationIssue(issue, 'ja')).toBe(
+      '槍槓の和了牌は相手の槓の 4 枚目なので、手牌に 0m は持てません',
     );
   });
 

@@ -2,6 +2,7 @@
 import { limitMultiplier } from '../../../core/rules';
 import type {
   DoraCount,
+  RuleKind,
   ScoreInterpretation,
   WinMethod,
   YakuHit,
@@ -25,15 +26,22 @@ export interface YakuBadge {
   name: string;
 }
 
-/** 表/裏/赤/抜き北 in a fixed order, zero counts included so the row never jumps. */
-export function doraChips(dora: DoraCount, locale: Locale): DoraChip[] {
+/** 表/裏/赤 and, in sanma, 抜き北; zero counts included so the row never jumps. Yonma has no 抜き北, so its chip is omitted rather than shown at zero. */
+export function doraChips(
+  dora: DoraCount,
+  locale: Locale,
+  rule: RuleKind,
+): DoraChip[] {
   const t = messagesFor(locale);
-  return [
+  const chips: DoraChip[] = [
     { count: dora.dora, key: 'dora', label: t.doraChip('dora') },
     { count: dora.ura, key: 'ura', label: t.doraChip('ura') },
     { count: dora.aka, key: 'aka', label: t.doraChip('aka') },
-    { count: dora.kita, key: 'kita', label: t.doraChip('kita') },
   ];
+  if (rule === 'sanma') {
+    chips.push({ count: dora.kita, key: 'kita', label: t.doraChip('kita') });
+  }
+  return chips;
 }
 
 /** Fixed-total fu cases, which the engine reports as a single row. */
@@ -73,6 +81,13 @@ export function fuEntryText(
         ? String(entry.value)
         : `+${String(entry.value)}`,
   }));
+}
+
+/** True when any hit pays as a yakuman rather than by han. */
+export function isYakumanInterpretation(
+  interpretation: ScoreInterpretation,
+): boolean {
+  return interpretation.yaku.some(hit => hit.limit !== undefined);
 }
 
 /** Names plus the badge a yaku listing renders. */

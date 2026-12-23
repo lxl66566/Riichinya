@@ -50,6 +50,24 @@ describe('generateRandomHand', () => {
     }
   });
 
+  it('never generates a chankan hand holding its winning tile', () => {
+    let chankanSeen = 0;
+    for (let seed = 1; seed <= 1000; seed += 1) {
+      const { input } = generateRandomHand(seed);
+      if (!input.chankan) {
+        continue;
+      }
+      chankanSeen += 1;
+      const target = normalizeTile(input.winningTile);
+      const held = tileCounts([
+        ...input.closedTiles,
+        ...input.melds.flatMap(meld => meld.tiles),
+      ]).get(target);
+      expect(held).toBeUndefined();
+    }
+    expect(chankanSeen).toBeGreaterThan(0);
+  });
+
   it('keeps red five copies normalised against the tile budget', () => {
     const redSeen = new Set<string>();
     for (let seed = 1; seed <= 200; seed += 1) {

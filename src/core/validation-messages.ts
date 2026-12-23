@@ -19,6 +19,7 @@ export type ValidationCode =
   | 'ankan-has-caller'
   | 'called-tile-out-of-range'
   | 'chankan-needs-ron'
+  | 'chankan-winning-tile-held'
   | 'chi-not-a-run'
   | 'chi-wrong-caller'
   | 'chiihou-invalid'
@@ -142,6 +143,8 @@ export const VALIDATION_MESSAGES: Record<ValidationCode, MessageFormatter> = {
   'called-tile-out-of-range': p =>
     `鸣牌张位置 ${text(p, 'index')} 不在 ${meldKind(p)}的 ${text(p, 'size')} 张牌内`,
   'chankan-needs-ron': () => '抢杠只能荣和',
+  'chankan-winning-tile-held': p =>
+    `抢杠只能和对手杠的第 4 张，手牌不能持有 ${text(p, 'tile')}`,
   'chi-not-a-run': p => `${meldOf(p)} 不是顺子`,
   'chi-wrong-caller': p =>
     `${meldOf(p)} 只能吃上家 ${seatOf(p, 'kamicha')}，当前来自 ${seatOf(p, 'from')}`,
@@ -214,6 +217,8 @@ export const VALIDATION_MESSAGES_EN: Record<ValidationCode, MessageFormatter> =
     'called-tile-out-of-range': p =>
       `Called tile index ${text(p, 'index')} is outside a ${text(p, 'kind')} of ${text(p, 'size')} tiles.`,
     'chankan-needs-ron': () => 'Chankan is a ron win.',
+    'chankan-winning-tile-held': p =>
+      `Chankan wins on the fourth copy of the tile in the opponent's kan; the hand cannot hold ${text(p, 'tile')}.`,
     'chi-not-a-run': p => `${meldOfEn(p)} is not a sequence.`,
     'chi-wrong-caller': p =>
       `${meldOfEn(p)} can only chi from ${text(p, 'kamicha')}, called from ${text(p, 'from')}.`,

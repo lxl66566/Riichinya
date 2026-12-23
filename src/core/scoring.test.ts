@@ -667,11 +667,12 @@ describe('situations', () => {
   });
 
   it('accepts a kokushi ron that robs an ankan', () => {
+    // The winner holds no 1m, so the robbed kan's fourth copy completes it.
     const interpretation = bestOf(
-      handInput('19m19p19s1234567z1m', '1m', { chankan: true }),
+      handInput('19m19p19s1234567z9m', '1m', { chankan: true }),
     );
     expect(yakuNames(interpretation)).toEqual(['kokushi-musou']);
-    expect(interpretation.limit).toBe('double-yakuman');
+    expect(interpretation.limit).toBe('yakuman');
   });
 
   it('accepts rinshan after a 北 set aside in sanma', () => {
@@ -981,6 +982,34 @@ describe('validation', () => {
       'double-riichi-needs-riichi',
     );
     expect(errorsOf({ ippatsu: true })).toContain('ippatsu-needs-riichi');
+  });
+
+  it('rejects chankan when the hand holds the winning tile', () => {
+    const closedHeld = handInput('234m456m678p345s55s', '5s', {
+      chankan: true,
+    });
+    expect(codesOf(closedHeld)).toContain('chankan-winning-tile-held');
+
+    // A red five and a plain five are the same tile for this check.
+    const redHeld = handInput('234m406m678p345s55m', '0m', { chankan: true });
+    expect(codesOf(redHeld)).toContain('chankan-winning-tile-held');
+    const plainHeld = handInput('234m456m678p345s05m', '5m', {
+      chankan: true,
+    });
+    expect(codesOf(plainHeld)).toContain('chankan-winning-tile-held');
+
+    const meldHeld = handInput('234m456m55p345s', '5s', {
+      chankan: true,
+      melds: [
+        {
+          calledIndex: 0,
+          from: 'east',
+          kind: 'chi',
+          tiles: ['3s', '4s', '5s'],
+        },
+      ],
+    });
+    expect(codesOf(meldHeld)).toContain('chankan-winning-tile-held');
   });
 
   it('rejects tenhou and chiihou beside melds, rinshan and haitei', () => {

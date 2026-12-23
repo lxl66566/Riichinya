@@ -50,7 +50,7 @@ export function copyText(input: CopyTextInput): string {
     lines.push(`  ${entry.label} ${entry.value}`);
   }
   lines.push(
-    `${t.copyDora}: ${doraChips(interpretation.dora, locale)
+    `${t.copyDora}: ${doraChips(interpretation.dora, locale, hand.rule)
       .map(chip => `${chip.label}${String(chip.count)}`)
       .join(' ')}`,
   );

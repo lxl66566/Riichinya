@@ -1,11 +1,12 @@
 /** Yaku badges and dora chips for one interpretation. */
-import { For, type JSX } from 'solid-js';
+import { For, Show, type JSX } from 'solid-js';
 
 import { cx } from '../../../components/ui/cx';
 import type { ScoreInterpretation } from '../../../core/types';
 import { useMessages } from '../../../i18n/use-messages';
 import { getSettingsStore } from '../../../store/settings';
-import { doraChips, yakuBadge } from './labels';
+import { useHandRule } from '../rule-context';
+import { doraChips, isYakumanInterpretation, yakuBadge } from './labels';
 
 export interface YakuListProps {
   interpretation: ScoreInterpretation;
@@ -14,17 +15,21 @@ export interface YakuListProps {
 function YakuList(props: YakuListProps): JSX.Element {
   const settings = getSettingsStore();
   const t = useMessages();
+  const rule = useHandRule();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   return (
     <section aria-label={t().yakuSectionTitle} class="calc-section">
       <div class="calc-section-head">
         <h3 class="calc-section-title">{t().yakuSectionTitle}</h3>
-        <span class="calc-section-hint">
-          {t().yakuSummary(
-            props.interpretation.yakuHan,
-            props.interpretation.han,
-          )}
-        </span>
+        {/* Yakuman badges carry the tier; han totals only apply to ordinary hands. */}
+        <Show when={!isYakumanInterpretation(props.interpretation)}>
+          <span class="calc-section-hint">
+            {t().yakuSummary(
+              props.interpretation.yakuHan,
+              props.interpretation.han,
+            )}
+          </span>
+        </Show>
       </div>
       <ul class="flex flex-col gap-0.5">
         <For each={props.interpretation.yaku}>
@@ -53,7 +58,7 @@ function YakuList(props: YakuListProps): JSX.Element {
         </For>
       </ul>
       <ul aria-label={t().yakuSectionTitle} class="flex flex-wrap gap-1.5">
-        <For each={doraChips(props.interpretation.dora, locale())}>
+        <For each={doraChips(props.interpretation.dora, locale(), rule())}>
           {chip => (
             <li
               aria-label={t().doraChipAria(chip.key, chip.count)}

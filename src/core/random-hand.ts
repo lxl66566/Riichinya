@@ -10,6 +10,7 @@ import {
   AKA_SUITS,
   formatTiles,
   isTileAllowedIn,
+  normalizeTile,
   sortTiles,
   tileCounts,
 } from './tiles';
@@ -290,6 +291,14 @@ function buildCandidate(random: Random, rule: RuleKind): HandInput | undefined {
       rinshan = rule === 'sanma' && kita > 0 && random() < 0.25;
       haitei = !rinshan && random() < 0.08;
     }
+  }
+
+  // Chankan robs the fourth copy of the winning tile, so the hand holds none.
+  if (
+    chankan &&
+    (tileCounts(closedTiles).get(normalizeTile(winningTile)) ?? 0) > 0
+  ) {
+    return undefined;
   }
 
   const input: HandInput = {

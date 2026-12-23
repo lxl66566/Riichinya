@@ -69,6 +69,8 @@ export const VALIDATION_MESSAGES_JA: Record<ValidationCode, MessageFormatter> =
     'called-tile-out-of-range': p =>
       `鳴牌した牌の位置 ${text(p, 'index')} は${meldKind(p)}の ${text(p, 'size')} 枚に含まれません`,
     'chankan-needs-ron': () => '槍槓はロン和了だけです',
+    'chankan-winning-tile-held': p =>
+      `槍槓の和了牌は相手の槓の 4 枚目なので、手牌に ${text(p, 'tile')} は持てません`,
     'chi-not-a-run': p => `${meldOf(p)} は順子ではありません`,
     'chi-wrong-caller': p =>
       `${meldOf(p)} は上家 ${seatOf(p, 'kamicha')} からだけです。現在は ${seatOf(p, 'from')} から`,

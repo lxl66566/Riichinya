@@ -308,6 +308,26 @@ test('dora indicators add han and fill the dora chips', async ({ page }) => {
   await expect(
     page.getByRole('listitem', { name: '赤宝牌 0 张' }),
   ).toBeVisible();
+  await expect(page.getByRole('listitem', { name: /拔北宝牌/ })).toHaveCount(0);
+
+  expectNoPageErrors(errors);
+});
+
+test('hides fu details and the han summary for a yakuman hand', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await enterHand(page, '123m555z666z777z99p');
+
+  const result = resultPanel(page);
+  await expect(result).toContainText('役满');
+  await expect(result.getByText('符明细')).toHaveCount(0);
+  const yaku = yakuPanel(page);
+  await expect(yaku).toContainText('大三元');
+  await expect(yaku).not.toContainText('合计');
+  await expect(
+    page.getByRole('listitem', { name: '表宝牌 0 张' }),
+  ).toBeVisible();
 
   expectNoPageErrors(errors);
 });
@@ -1277,7 +1297,7 @@ test('copies the plain-text result and opens the shortcut help', async ({
       '  役牌雀头 +2',
       '  单骑待 +2',
       '  门前荣和 +10',
-      '宝牌: 表0 里0 赤0 拔北0',
+      '宝牌: 表0 里0 赤0',
     ].join('\n'),
   );
 
