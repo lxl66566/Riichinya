@@ -448,6 +448,10 @@ export interface Messages {
   tableSettlementEditWarning: (drift: string) => string;
   tableSettlementWarning: (drift: string) => string;
   tableUmaCount: (count: number, expected: number) => string;
+  // --- usage tutorial ---
+  /** Caption under the tutorial image; the images are Chinese-only. */
+  tutorialProgress: (active: number, total: number) => string;
+  tutorialTitle: string;
   umaHint: string;
   umaIntegerRequired: string;
   umaLabel: string;

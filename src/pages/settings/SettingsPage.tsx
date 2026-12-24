@@ -34,6 +34,7 @@ import {
   summarizeImport,
   summarizeSessions,
 } from './import-summary';
+import TutorialSection from './TutorialSection';
 
 const REPO_URL = 'https://github.com/lxl66566/Riichinya';
 
@@ -233,6 +234,8 @@ function SettingsPage(): JSX.Element {
         <h2 class="text-[15px] font-bold">{t().localeSwitchLabel}</h2>
         <LanguageSwitch />
       </section>
+
+      <TutorialSection />
 
       <section class="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-4">
         <h2 class="text-[15px] font-bold">{t().settingsRuleTitle}</h2>

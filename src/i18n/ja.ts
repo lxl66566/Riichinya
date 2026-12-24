@@ -505,6 +505,9 @@ export const ja: Messages = {
     `返点とウマが釣り合わず、精算後の合計が ${drift} 点になります（0 になるはずです）。このまま作成できます。`,
   tableUmaCount: (count, expected) =>
     `ウマは ${String(expected)} 件必要です。現在は ${String(count)} 件です。`,
+  tutorialProgress: (active, total) =>
+    `ステップ ${String(active)} / ${String(total)}`,
+  tutorialTitle: '使い方',
   umaHint:
     '最終順位ごとの加減点（千点単位、15 は +15000）。満卓でのみ精算します。',
   umaIntegerRequired: 'ウマは整数で入力してください',

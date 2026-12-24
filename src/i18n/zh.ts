@@ -482,6 +482,9 @@ export const zh: Messages = {
     `返点与马点不平衡：全场结算合计 ${drift} 点（应为 0），仍可创建。`,
   tableUmaCount: (count, expected) =>
     `马点需要 ${String(expected)} 项，当前为 ${String(count)} 项。`,
+  tutorialProgress: (active, total) =>
+    `第 ${String(active)} 步 / 共 ${String(total)} 步`,
+  tutorialTitle: '使用教程',
   umaHint: '按最终顺位加减的点数，单位千点：15 即 +15000，满桌才结算。',
   umaIntegerRequired: '马点必须是整数',
   umaLabel: '马点',

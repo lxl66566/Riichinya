@@ -34,7 +34,7 @@ const config: UserConfig = defineConfig({
         cleanupOutdatedCaches: true,
         // Every build artifact is precached, so the app works with no network
         // at all. The manifest and the icons it lists are added by the plugin.
-        globPatterns: ['**/*.{css,html,js,svg}'],
+        globPatterns: ['**/*.{css,html,jpg,js,svg}'],
         // Hash routing: every navigation opens the precached shell.
         navigateFallback: 'index.html',
       },
