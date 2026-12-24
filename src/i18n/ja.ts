@@ -359,7 +359,7 @@ export const ja: Messages = {
   returnDiffColumn: '返し差',
   returnScoreField: '返し',
   returnScoreHint:
-    '精算の基準点。返し差 = 点数 − 返しで、基準に対する点数の増減を表します。',
+    '精算の基準点。返し差 = 点数 − 返し、最終得失 = 返し差 + ウマ。通常は持ち点と同じで全員 0 から始まり、持ち点と変える場合はウマで釣り合わせないと精算の合計が 0 になりません。',
   returnScoreLabel: '返し',
   returnScoreRequired: '返しは正の整数で入力してください',
   riichi: '立直',
@@ -494,7 +494,7 @@ export const ja: Messages = {
   tableRuleSwitchBlocked: (count, expected) =>
     `この対局には ${String(count)} 名のプレイヤーがいますが、ルールの切り替えには ${String(expected)} 名が必要です。先に記録をすべて削除してください。`,
   tableSeatsHint:
-    '座席順は同点時の順位とこれからの記録に影響し、既存の記録はプレイヤー単位で残ります。',
+    '座席順がそのまま進行順になります。親は東、以降順に南・西・北で、以後の記録の自風はこの並びで決まります。同点時は前方の席が上位。既存の記録はプレイヤー単位で残ります。',
   tableSeatsLabel: '座席順',
   tableSettingsHint:
     '名前、ルール、持ち点、返点、ウマを変更します。既存の記録は残ります。記録がある場合、ルール変更は座席が適合するときだけ行えます。',
@@ -509,7 +509,7 @@ export const ja: Messages = {
     `ステップ ${String(active)} / ${String(total)}`,
   tutorialTitle: '使い方',
   umaHint:
-    '最終順位ごとの加減点（千点単位、15 は +15000）。満卓でのみ精算します。',
+    '最終順位ごとの加減点（千点単位、15 は +15000）。順位が上ほど大きく、返しが持ち点と同じなら各順位の合計を 0 にします。満卓でのみ精算します。',
   umaIntegerRequired: 'ウマは整数で入力してください',
   umaLabel: 'ウマ',
   umaThousandField: 'ウマ（千点）',

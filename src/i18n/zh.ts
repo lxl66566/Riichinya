@@ -345,7 +345,8 @@ export const zh: Messages = {
   resultWithPot: total => `含供托合计 ${total}点`,
   returnDiffColumn: '返点差',
   returnScoreField: '返点',
-  returnScoreHint: '结算基准：返点差 = 点数 − 返点，衡量相对基准的点数盈亏。',
+  returnScoreHint:
+    '结算基准：返点差 = 点数 − 返点，最终输赢 = 返点差 + 马点。通常与起手分数一致，开局各为 0；与起手不同时需以马点补平，否则全场结算合计不为 0。',
   returnScoreLabel: '返点',
   returnScoreRequired: '返点必须是正整数',
   riichi: '立直',
@@ -471,7 +472,7 @@ export const zh: Messages = {
   tableRuleSwitchBlocked: (count, expected) =>
     `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
   tableSeatsHint:
-    '座位顺序决定同点并列的顺位，并影响之后的记分；已有记录按玩家保留。',
+    '座位顺序即行牌座次：庄家为东，其后依次为南、西、北，之后的记分按此判定各家的自风。同点并列时，靠前者顺位在前；已有记录按玩家保留。',
   tableSeatsLabel: '座位顺序',
   tableSettingsHint:
     '修改名称、规则、起手、返点与马点，已有记录保持不变；有记录时只在座位兼容时可切换规则。',
@@ -485,7 +486,8 @@ export const zh: Messages = {
   tutorialProgress: (active, total) =>
     `第 ${String(active)} 步 / 共 ${String(total)} 步`,
   tutorialTitle: '使用教程',
-  umaHint: '按最终顺位加减的点数，单位千点：15 即 +15000，满桌才结算。',
+  umaHint:
+    '按最终顺位加减的点数，单位千点：15 即 +15000。名次越靠前越大；返点等于起手分数时，各项合计应为 0。满桌才结算。',
   umaIntegerRequired: '马点必须是整数',
   umaLabel: '马点',
   umaThousandField: '马点（千点）',
