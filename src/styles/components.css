@@ -373,8 +373,30 @@
   justify-content: center;
   min-width: 56px;
   padding-inline: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.ui-stepper-value:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ui-stepper-input {
+  min-width: 56px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: var(--surface-raised);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
 }
 
 .ui-stepper-unit {

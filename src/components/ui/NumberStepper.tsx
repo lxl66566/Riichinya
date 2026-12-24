@@ -1,7 +1,7 @@
-import { onCleanup, type JSX } from 'solid-js';
+import { createSignal, onCleanup, Show, type JSX } from 'solid-js';
 
 import { cx } from './cx';
-import { stepValue } from './number-stepper';
+import { parseStepperText, stepValue } from './number-stepper';
 
 /** Delay before a held button starts repeating, in milliseconds. */
 const REPEAT_DELAY_MS = 400;
@@ -34,7 +34,10 @@ export interface NumberStepperProps {
  */
 function NumberStepper(props: NumberStepperProps): JSX.Element {
   const step = () => props.step ?? 1;
+  const [editing, setEditing] = createSignal(false);
+  const [text, setText] = createSignal('');
   let timer: number | undefined;
+  let valueButton: HTMLButtonElement | undefined;
 
   const stopRepeat = (): void => {
     if (timer !== undefined) {
@@ -84,6 +87,33 @@ function NumberStepper(props: NumberStepperProps): JSX.Element {
     }
   };
 
+  /** Opens the direct-entry field with the current value selected. */
+  const startEditing = (): void => {
+    if (props.disabled === true || editing()) {
+      return;
+    }
+    setText(String(props.value));
+    setEditing(true);
+  };
+
+  const commitEditing = (): void => {
+    if (!editing()) {
+      return;
+    }
+    const next = parseStepperText(text(), props.min, props.max);
+    setEditing(false);
+    if (next !== undefined && next !== props.value) {
+      props.onChange(next);
+    }
+  };
+
+  const cancelEditing = (): void => {
+    setEditing(false);
+    queueMicrotask(() => {
+      valueButton?.focus();
+    });
+  };
+
   return (
     <div
       aria-label={props.label}
@@ -107,17 +137,54 @@ function NumberStepper(props: NumberStepperProps): JSX.Element {
       >
         −
       </button>
-      <output
-        aria-atomic="true"
-        aria-label={props.label}
-        aria-live="polite"
-        class="ui-stepper-value"
+      <Show
+        fallback={
+          <button
+            aria-atomic="true"
+            aria-label={props.label}
+            aria-live="polite"
+            class="ui-stepper-value"
+            disabled={props.disabled}
+            onClick={startEditing}
+            ref={node => {
+              valueButton = node;
+            }}
+            type="button"
+          >
+            {props.value}
+            {props.unit === undefined || props.unit === '' ? undefined : (
+              <span class="ui-stepper-unit">{props.unit}</span>
+            )}
+          </button>
+        }
+        when={editing()}
       >
-        {props.value}
-        {props.unit === undefined || props.unit === '' ? undefined : (
-          <span class="ui-stepper-unit">{props.unit}</span>
-        )}
-      </output>
+        <input
+          aria-label={props.label}
+          class="ui-stepper-input"
+          inputmode="numeric"
+          onBlur={commitEditing}
+          onInput={event => {
+            setText(event.currentTarget.value);
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitEditing();
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              cancelEditing();
+            }
+          }}
+          ref={node => {
+            queueMicrotask(() => {
+              node.focus();
+              node.select();
+            });
+          }}
+          value={text()}
+        />
+      </Show>
       <button
         aria-label={`${props.label} ${props.increaseLabel}`}
         class="ui-stepper-button"

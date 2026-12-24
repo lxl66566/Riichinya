@@ -413,7 +413,7 @@ test('switches between interpretations of the same hand', async ({ page }) => {
   // The apply dialog repeats the selected reading, not only the player deltas.
   await result.getByRole('button', { name: '记入牌局' }).click();
   const apply = page.getByRole('dialog', { name: '记入牌局' });
-  await expect(apply).toContainText('记录读法');
+  await expect(apply).not.toContainText('记录读法');
   await expect(apply).toContainText('七对子');
   await expect(apply).toContainText('3,200点');
   await apply.getByRole('button', { name: '取消' }).click();
@@ -494,7 +494,6 @@ test('records the scored hand into a session', async ({ page }) => {
   await expect(dialog.getByLabel('对局')).toHaveValue(/.+/);
   await expect(dialog.getByLabel('和了者')).toHaveValue('south');
   // 南 wins 1300 from the 東 discarder, everyone else stays put.
-  await expect(dialog).toContainText('记录读法');
   await expect(dialog).toContainText('东场 荣和 立直 40符 1翻 1,300点');
   await expect(dialog).toContainText('放铳者：东 玩家甲');
   await expect(dialog).toContainText('+1,300');
@@ -1066,6 +1065,43 @@ test('arrow keys stay inside the focused control', async ({ page }) => {
   await increase.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(increase).toBeFocused();
+
+  expectNoPageErrors(errors);
+});
+
+test('types a stepper value directly', async ({ page }) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/calculator');
+  await expect(page.getByRole('region', { name: '手牌输入' })).toBeVisible();
+  const stepper = situationPanel(page).getByRole('group', { name: '供托' });
+  const valueButton = stepper.getByRole('button', {
+    exact: true,
+    name: '供托',
+  });
+
+  await valueButton.click();
+  const input = stepper.getByRole('textbox', { name: '供托' });
+  await expect(input).toBeFocused();
+  await page.keyboard.type('12');
+  await page.keyboard.press('Enter');
+  await expect(stepper.locator('.ui-stepper-value')).toHaveText('12');
+
+  // Out-of-range entries clamp; invalid ones keep the previous value.
+  await valueButton.click();
+  await page.keyboard.type('250');
+  await page.keyboard.press('Enter');
+  await expect(stepper.locator('.ui-stepper-value')).toHaveText('99');
+  await valueButton.click();
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Enter');
+  await expect(stepper.locator('.ui-stepper-value')).toHaveText('99');
+
+  // Escape discards the edit and returns focus to the value button.
+  await valueButton.click();
+  await page.keyboard.type('3');
+  await page.keyboard.press('Escape');
+  await expect(stepper.locator('.ui-stepper-value')).toHaveText('99');
+  await expect(valueButton).toBeFocused();
 
   expectNoPageErrors(errors);
 });

@@ -25,7 +25,6 @@ export type SituationHint =
   | 'ippatsu-tenhou'
   | 'riichi-open-hand'
   | 'riichi-tenhou'
-  | 'rinshan-kan'
   | 'tenhou-dealer'
   | 'tenhou-kita'
   | 'tenhou-meld';
@@ -303,11 +302,7 @@ export function situationOptionStates(
         input.haitei ||
         tenhou ||
         !canRinshan(input),
-      hint: input.chankan
-        ? 'chankan-rinshan'
-        : canRinshan(input)
-          ? undefined
-          : 'rinshan-kan',
+      hint: input.chankan ? 'chankan-rinshan' : undefined,
     },
     tenhou: {
       disabled: !isDealer || melded || nuki,

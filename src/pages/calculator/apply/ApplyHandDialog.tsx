@@ -338,10 +338,7 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
       title={t().applyTitle}
     >
       <div class="flex max-h-[62dvh] flex-col gap-3.5 overflow-y-auto">
-        <div class="flex flex-col gap-1 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5">
-          <span class="text-[13px] text-[var(--text-muted)]">
-            {t().applyReading}
-          </span>
+        <div class="rounded-[var(--radius-md)] bg-[var(--surface-sunken)] p-2.5">
           <span class="text-[13px] font-semibold">{readingText()}</span>
         </div>
 

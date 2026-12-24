@@ -200,7 +200,7 @@ describe('situation consistency', () => {
     const plain = createHandState('yonma', RULES);
     expect(situationOptionStates(plain).rinshan).toEqual({
       disabled: true,
-      hint: 'rinshan-kan',
+      hint: undefined,
     });
     const kan = makeMeld(
       sampleHand(['1m', '1m', '1m', '1m']),
