@@ -1,5 +1,7 @@
 import { createEffect, createUniqueId, onCleanup, type JSX } from 'solid-js';
 
+import { lockPageScroll, unlockPageScroll } from './scroll-lock';
+
 export interface DialogProps {
   /** Rendered in the footer, right aligned; usually buttons. */
   actions?: JSX.Element;
@@ -13,11 +15,6 @@ export interface DialogProps {
   open: boolean;
   title: string;
 }
-
-/** Open dialogs sharing the page scroll lock. */
-let openDialogs = 0;
-let savedOverflow = '';
-let savedPaddingRight = '';
 
 /**
  * Modal dialog on top of the native `<dialog>` element: focus containment,
@@ -123,36 +120,6 @@ function Dialog(props: DialogProps): JSX.Element {
       </form>
     </dialog>
   );
-}
-
-/**
- * Locks the page behind the modal backdrop: hiding the root overflow stops it
- * from scrolling, including on touch engines that ignore the top layer, and
- * padding the body keeps the layout from shifting when the scrollbar goes
- * away.
- */
-function lockPageScroll(): void {
-  if (openDialogs === 0) {
-    const root = document.documentElement;
-    const scrollbar = window.innerWidth - root.clientWidth;
-    savedOverflow = root.style.overflow;
-    savedPaddingRight = document.body.style.paddingRight;
-    root.style.overflow = 'hidden';
-    if (scrollbar > 0) {
-      const padding =
-        Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0;
-      document.body.style.paddingRight = `${String(padding + scrollbar)}px`;
-    }
-  }
-  openDialogs += 1;
-}
-
-function unlockPageScroll(): void {
-  openDialogs = Math.max(0, openDialogs - 1);
-  if (openDialogs === 0) {
-    document.documentElement.style.overflow = savedOverflow;
-    document.body.style.paddingRight = savedPaddingRight;
-  }
 }
 
 export default Dialog;

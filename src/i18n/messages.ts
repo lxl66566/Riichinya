@@ -133,13 +133,16 @@ export interface Messages {
   entrySumHint: string;
   entryTypeField: string;
   fillInField: (label: string) => string;
-
   fuBreakdownTitle: string;
   fuColumn: string;
   fuField: string;
   fuHan: (fu: number, han: number) => string;
   // --- hand entry details ---
   fuItemColumn: string;
+  fullscreenEnter: string;
+  fullscreenExitHint: string;
+  fullscreenRotate: string;
+  fullscreenTitle: string;
   fuNoteChiitoitsu: string;
   fuNoteOpenPinfu: string;
   fuNotePinfuTsumo: string;

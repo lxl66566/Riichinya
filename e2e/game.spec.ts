@@ -660,7 +660,9 @@ test('create dialog follows the default rule from settings', async ({
       .getByRole('button', { name: '三麻' }),
   ).toHaveAttribute('aria-pressed', 'true');
   // 三麻 preset: 35000 start and return score, uma 15/0/-15.
-  await expect(dialog.getByLabel('起手分数')).toHaveValue('35000');
+  await expect(dialog.getByLabel('起手分数', { exact: true })).toHaveValue(
+    '35000',
+  );
   await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('35000');
   await expect(dialog.getByLabel('1位')).toHaveValue('15');
   await expect(dialog.getByLabel('2位')).toHaveValue('0');
@@ -766,14 +768,16 @@ test('switching the rule keeps customized score fields', async ({ page }) => {
   await page.getByRole('button', { name: '新建对局' }).click();
   const dialog = page.getByRole('dialog', { name: '新建对局' });
 
-  await fillField(dialog.getByLabel('起手分数'), '30000');
+  await fillField(dialog.getByLabel('起手分数', { exact: true }), '30000');
   await dialog
     .getByRole('group', { name: '规则' })
     .getByRole('button', { name: '三麻' })
     .click();
 
   // The typed start score survives; untouched fields follow the new rule.
-  await expect(dialog.getByLabel('起手分数')).toHaveValue('30000');
+  await expect(dialog.getByLabel('起手分数', { exact: true })).toHaveValue(
+    '30000',
+  );
   await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('35000');
   await expect(dialog.getByLabel('1位')).toHaveValue('15');
   await expect(dialog.getByLabel('3位')).toHaveValue('-15');
@@ -1230,7 +1234,9 @@ test('corrects the preset of a table that already has entries', async ({
 
   await page.getByRole('button', { name: '牌局设置' }).click();
   const dialog = page.getByRole('dialog', { name: '牌局设置' });
-  await expect(dialog.getByLabel('起手分数')).toHaveValue('25000');
+  await expect(dialog.getByLabel('起手分数', { exact: true })).toHaveValue(
+    '25000',
+  );
   await expect(dialog.getByLabel('返点', { exact: true })).toHaveValue('25000');
   await expect(dialog.getByLabel('2位')).toHaveValue('10');
   await expect(dialog.getByLabel('3位')).toHaveValue('-10');
@@ -1270,6 +1276,229 @@ test('corrects the preset of a table that already has entries', async ({
   await dialog.getByRole('button', { name: '取消' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('四麻', { exact: true })).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('fullscreen table faces each seat, shows seat diffs and declares riichi', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto('./#/game');
+  await createSession(page, { name: '全屏牌局', playerNames: PLAYERS });
+
+  await page.getByRole('button', { exact: true, name: '全屏' }).click();
+  const dialog = page.getByRole('dialog', { name: '全屏计分' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('group')).toHaveCount(4);
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+    )
+    .toBe('hidden');
+
+  const panelOf = (playerName: string) =>
+    dialog.getByRole('group', { name: playerName });
+
+  // Each seat sits on its own side, the side cards rotate into their strips,
+  // and every card stays fully on screen, phone portrait included.
+  const expectPlacements = async (): Promise<void> => {
+    const { placements, viewport } = await dialog.evaluate(element => {
+      const size = { height: window.innerHeight, width: window.innerWidth };
+      const cards = [...element.querySelectorAll('.game-fs-panel')].map(
+        panel => {
+          const rect = panel.getBoundingClientRect();
+          return {
+            bottom: rect.y + rect.height,
+            centerX: rect.x + rect.width / 2 - size.width / 2,
+            centerY: rect.y + rect.height / 2 - size.height / 2,
+            height: rect.height,
+            left: rect.x,
+            name: panel.getAttribute('aria-label') ?? '',
+            right: rect.x + rect.width,
+            top: rect.y,
+            width: rect.width,
+          };
+        },
+      );
+      return { placements: cards, viewport: size };
+    });
+    const placementOf = (playerName: string) => {
+      const placement = placements.find(item => item.name === playerName);
+      if (placement === undefined) {
+        throw new Error(`missing fullscreen panel: ${playerName}`);
+      }
+      return placement;
+    };
+    for (const placement of placements) {
+      for (const [edge, value] of Object.entries({
+        bottom: placement.bottom - viewport.height,
+        left: -placement.left,
+        right: placement.right - viewport.width,
+        top: -placement.top,
+      })) {
+        expect(value, `${placement.name} ${edge} edge`).toBeLessThanOrEqual(0);
+      }
+    }
+    const bottom = placementOf('玩家甲');
+    expect(bottom.centerY).toBeGreaterThan(0);
+    expect(bottom.width).toBeGreaterThan(bottom.height);
+    const right = placementOf('玩家乙');
+    expect(right.centerX).toBeGreaterThan(0);
+    expect(right.height).toBeGreaterThan(right.width);
+    const top = placementOf('玩家丙');
+    expect(top.centerY).toBeLessThan(0);
+    expect(top.width).toBeGreaterThan(top.height);
+    const left = placementOf('玩家丁');
+    expect(left.centerX).toBeLessThan(0);
+    expect(left.height).toBeGreaterThan(left.width);
+  };
+  await expectPlacements();
+  await page.setViewportSize({ height: 844, width: 390 });
+  await expectPlacements();
+  await page.setViewportSize({ height: 800, width: 1280 });
+
+  // Every seat shows the other three under arrows pointing at their seats,
+  // kamicha first, then the opposite seat, then the shimocha.
+  const entryNamesOf = async (playerName: string): Promise<string[]> =>
+    panelOf(playerName).evaluate(element =>
+      [...element.querySelectorAll('.game-fs-diff-entry')].map(
+        entry => entry.querySelector('.game-fs-diff-name')?.textContent ?? '',
+      ),
+    );
+  const arrowsOf = async (playerName: string): Promise<string[]> =>
+    panelOf(playerName).evaluate(element =>
+      [...element.querySelectorAll('.game-fs-diff-arrow')].map(
+        arrow =>
+          [...arrow.classList].find(cls => cls.startsWith('i-lucide-')) ?? '',
+      ),
+    );
+  expect(await entryNamesOf('玩家甲')).toEqual(['玩家丁', '玩家丙', '玩家乙']);
+  expect(await arrowsOf('玩家甲')).toEqual([
+    'i-lucide-arrow-left',
+    'i-lucide-arrow-up',
+    'i-lucide-arrow-right',
+  ]);
+  expect(await entryNamesOf('玩家乙')).toEqual(['玩家甲', '玩家丁', '玩家丙']);
+  // A fresh table shows zero diffs on every seat.
+  await expect(panelOf('玩家甲')).toContainText('玩家丁 0');
+  await expect(panelOf('玩家乙')).toContainText('玩家甲 0');
+
+  // Riichi stays inside the fullscreen mode and updates the seat score and the
+  // diffs pointing at it.
+  await panelOf('玩家乙').getByRole('button', { name: '立直' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(panelOf('玩家乙')).toContainText('24,000');
+  await expect(dialog).toContainText('供托 1');
+  await expect(panelOf('玩家甲')).toContainText('玩家乙 +1,000');
+  await expect(panelOf('玩家乙')).toContainText('玩家甲 -1,000');
+  await expect(panelOf('玩家乙')).toContainText('玩家丙 -1,000');
+  // A lead reads green and a deficit red.
+  expect(
+    await panelOf('玩家甲')
+      .locator('.game-fs-diff-value--positive')
+      .evaluate(element => getComputedStyle(element).color),
+  ).toBe('rgb(127, 224, 168)');
+  expect(
+    await panelOf('玩家乙')
+      .locator('.game-fs-diff-value--negative')
+      .first()
+      .evaluate(element => getComputedStyle(element).color),
+  ).toBe('rgb(255, 157, 151)');
+
+  // A press on the empty table centre leaves fullscreen and unlocks scroll.
+  await page.mouse.click(640, 240);
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+    )
+    .not.toBe('hidden');
+  await expect(page.getByText('供托 1')).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
+test('fullscreen sanma table marks and moves the unoccupied seat', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto('./#/game');
+  await createSession(page, {
+    name: '三麻全屏',
+    playerNames: ['玩家甲', '玩家乙', '玩家丙'],
+    rule: 'sanma',
+  });
+
+  await page.getByRole('button', { exact: true, name: '全屏' }).click();
+  const dialog = page.getByRole('dialog', { name: '全屏计分' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('group')).toHaveCount(3);
+
+  // Seats and the empty north per side of the screen.
+  const seatSides = async (): Promise<Record<string, string>> =>
+    dialog.evaluate(element => {
+      const { innerHeight: height, innerWidth: width } = window;
+      const sideOf = (node: Element): string => {
+        const rect = node.getBoundingClientRect();
+        const x = rect.x + rect.width / 2 - width / 2;
+        const y = rect.y + rect.height / 2 - height / 2;
+        if (Math.abs(y) > Math.abs(x)) {
+          return y > 0 ? 'bottom' : 'top';
+        }
+        return x > 0 ? 'right' : 'left';
+      };
+      const sides: Record<string, string> = {};
+      for (const panel of element.querySelectorAll('.game-fs-panel')) {
+        sides[panel.getAttribute('aria-label') ?? ''] = sideOf(panel);
+      }
+      const empty = element.querySelector('.game-fs-empty');
+      if (empty !== null) {
+        sides['北'] = sideOf(empty);
+      }
+      return sides;
+    });
+
+  // The unoccupied north sits opposite the dealer, between south and west.
+  await expect(dialog.locator('.game-fs-empty')).toHaveText('北');
+  // A 三麻 seat only has a kamicha and a shimocha to compare with.
+  const entryNames = await dialog
+    .getByRole('group', { name: '玩家甲' })
+    .evaluate(element =>
+      [...element.querySelectorAll('.game-fs-diff-entry')].map(
+        entry => entry.querySelector('.game-fs-diff-name')?.textContent ?? '',
+      ),
+    );
+  expect(entryNames).toEqual(['玩家丙', '玩家乙']);
+  expect(await seatSides()).toEqual({
+    北: 'top',
+    玩家丙: 'left',
+    玩家乙: 'right',
+    玩家甲: 'bottom',
+  });
+
+  // Each turn of the layout moves the unoccupied edge and the seats with it.
+  await dialog.getByRole('button', { name: '旋转座位' }).click();
+  expect(await seatSides()).toEqual({
+    北: 'left',
+    玩家丙: 'bottom',
+    玩家乙: 'top',
+    玩家甲: 'right',
+  });
+  await dialog.getByRole('button', { name: '旋转座位' }).click();
+  await dialog.getByRole('button', { name: '旋转座位' }).click();
+  expect(await seatSides()).toEqual({
+    北: 'right',
+    玩家丙: 'top',
+    玩家乙: 'bottom',
+    玩家甲: 'left',
+  });
+
+  // A press on the empty table centre leaves fullscreen.
+  await page.mouse.click(640, 240);
+  await expect(dialog).toBeHidden();
 
   expectNoPageErrors(errors);
 });

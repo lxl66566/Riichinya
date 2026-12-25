@@ -1,7 +1,12 @@
 import type { Locale } from '../../i18n/locale';
 import { messagesFor } from '../../i18n/messages';
 /** Presentation and validation helpers shared by the score board and the entry log. */
-import type { Session, SessionEntry } from '../../store/sessions';
+import {
+  RIICHI_STICK_VALUE,
+  type Session,
+  type SessionEntry,
+  sessionPot,
+} from '../../store/sessions';
 
 export type DeltaTone = 'negative' | 'neutral' | 'positive';
 
@@ -68,6 +73,17 @@ export function parseIntegerInput(text: string): number | undefined {
   }
   const value = Number.parseInt(trimmed, 10);
   return Number.isSafeInteger(value) ? value : undefined;
+}
+
+/**
+ * Sticks are the pot unit, but a manual entry can leave a pot that is not a
+ * whole number of sticks; such pots show as raw points instead.
+ */
+export function potText(session: Session): string {
+  const pot = sessionPot(session);
+  return pot % RIICHI_STICK_VALUE === 0
+    ? String(pot / RIICHI_STICK_VALUE)
+    : formatPoints(pot);
 }
 
 /** Signed form used for deltas and projections: +12,000, -8,000, 0. */

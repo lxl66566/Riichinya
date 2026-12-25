@@ -55,6 +55,17 @@
   --shadow-md: 0 8px 24px rgb(20 28 38 / 16%);
   --shadow-tile: 0 2px 0 var(--border), 0 1px 3px rgb(20 28 38 / 18%);
 
+  /* Fullscreen score table: a felt surface with its own light text palette. */
+  --table-felt: #12593c;
+  --table-felt-center: #0a3b27;
+  --table-panel: rgb(255 255 255 / 11%);
+  --table-panel-strong: rgb(255 255 255 / 18%);
+  --table-panel-border: rgb(255 255 255 / 26%);
+  --table-text: #f2f8f5;
+  --table-text-muted: #b9d6c7;
+  --table-accent: #7fe0a8;
+  --table-danger: #ff9d97;
+
   /* Palette and hand tiles scale with the viewport width. */
   --tile-w-sm: clamp(32px, calc((100vw - 80px) / 9), 44px);
   --tile-h-sm: calc(var(--tile-w-sm) * 1.375);
@@ -120,6 +131,13 @@
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-md: 0 8px 24px rgb(0 0 0 / 55%);
     --shadow-tile: 0 2px 0 var(--border-strong), 0 1px 3px rgb(0 0 0 / 50%);
+
+    --table-felt: #0d4630;
+    --table-felt-center: #062b1c;
+    --table-panel: rgb(255 255 255 / 9%);
+    --table-panel-strong: rgb(255 255 255 / 15%);
+    --table-panel-border: rgb(255 255 255 / 22%);
+    --table-danger: #f0918b;
   }
 }
 

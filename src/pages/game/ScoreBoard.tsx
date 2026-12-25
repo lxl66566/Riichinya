@@ -1,4 +1,4 @@
-import { For, Show, createMemo, type JSX } from 'solid-js';
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js';
 
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -7,6 +7,7 @@ import { useMessages } from '../../i18n/use-messages';
 import { type Session } from '../../store/sessions';
 import { boardRows } from './board';
 import { formatPoints, signedPoints } from './deltas';
+import ScoreBoardFullscreen from './ScoreBoardFullscreen';
 
 export interface ScoreBoardProps {
   /** Opens the one-tap correction dialog for the player. */
@@ -20,6 +21,7 @@ export interface ScoreBoardProps {
 
 function ScoreBoard(props: ScoreBoardProps): JSX.Element {
   const t = useMessages();
+  const [fullscreen, setFullscreen] = createSignal(false);
   const board = createMemo(() => boardRows(props.session));
   const rows = () => board().rows;
 
@@ -59,9 +61,21 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
     <section class="game-section">
       <header class="game-section-head">
         <h2 class="game-section-title">{t().currentScores}</h2>
-        <span class="game-section-hint">
-          {t().returnScoreLabel} {formatPoints(props.session.returnScore)}
-        </span>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span class="game-section-hint">
+            {t().returnScoreLabel} {formatPoints(props.session.returnScore)}
+          </span>
+          <Button
+            onClick={() => {
+              setFullscreen(true);
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            <span aria-hidden="true" class="i-lucide-maximize-2 h-4 w-4" />
+            {t().fullscreenEnter}
+          </Button>
+        </div>
       </header>
 
       <Show when={!board().full}>
@@ -161,6 +175,18 @@ function ScoreBoard(props: ScoreBoardProps): JSX.Element {
           </tbody>
         </table>
       </div>
+
+      <Show when={fullscreen()}>
+        <ScoreBoardFullscreen
+          onClose={() => {
+            setFullscreen(false);
+          }}
+          onRiichi={playerId => {
+            props.onRiichi(playerId);
+          }}
+          session={props.session}
+        />
+      </Show>
     </section>
   );
 }

@@ -145,11 +145,14 @@ export const zh: Messages = {
   fuHan: (fu, han) => `${String(fu)}符 ${String(han)}翻`,
   // --- hand entry details ---
   fuItemColumn: '项目',
+  fullscreenEnter: '全屏',
+  fullscreenExitHint: '点击空白处退出全屏',
+  fullscreenRotate: '旋转座位',
+  fullscreenTitle: '全屏计分',
   fuNoteChiitoitsu: '七对子固定 25 符，不进位',
   fuNoteOpenPinfu: '副露平和形固定 30 符',
   fuNotePinfuTsumo: '平和自摸固定 20 符',
   fuTotal: '合计',
-
   gameEmptyBody:
     '建一桌后，每一局的和了、流局与分数修正都会记在这里，实时显示顺位与预计得点。',
   gameEmptyTitle: '还没有对局',

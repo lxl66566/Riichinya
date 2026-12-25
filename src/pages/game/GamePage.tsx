@@ -21,7 +21,6 @@ import {
   type Session,
   type SessionEntry,
   type SessionStatePatch,
-  sessionPot,
   UMA_UNIT,
 } from '../../store/sessions';
 import {
@@ -35,6 +34,7 @@ import {
   correctionDelta,
   entryDeltaSummary,
   formatPoints,
+  potText,
   signedPoints,
 } from './deltas';
 import {
@@ -669,17 +669,6 @@ function GamePage(): JSX.Element {
       </Show>
     </div>
   );
-}
-
-/**
- * Sticks are the pot unit, but a manual entry can leave a pot that is not a
- * whole number of sticks; such pots show as raw points instead.
- */
-function potText(session: Session): string {
-  const pot = sessionPot(session);
-  return pot % RIICHI_STICK_VALUE === 0
-    ? String(pot / RIICHI_STICK_VALUE)
-    : formatPoints(pot);
 }
 
 export default GamePage;

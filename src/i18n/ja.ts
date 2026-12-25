@@ -152,11 +152,14 @@ export const ja: Messages = {
   fuHan: (fu, han) => `${String(fu)}符 ${String(han)}飜`,
   // --- hand entry details ---
   fuItemColumn: '項目',
+  fullscreenEnter: '全画面',
+  fullscreenExitHint: '空白をタップして全画面を終了',
+  fullscreenRotate: '座席を回転',
+  fullscreenTitle: '全画面スコア',
   fuNoteChiitoitsu: '七対子は 25 符固定で切り上げなし',
   fuNoteOpenPinfu: '食い平和形は 30 符固定',
   fuNotePinfuTsumo: '平和ツモは 20 符固定',
   fuTotal: '合計',
-
   gameEmptyBody:
     '卓を作ると、各局の和了・流局・点数修正がここに記録され、順位と最終点がリアルタイムで表示されます。',
   gameEmptyTitle: '対局がまだありません',

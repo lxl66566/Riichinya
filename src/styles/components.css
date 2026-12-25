@@ -578,3 +578,265 @@ button.tile:hover:not(:disabled) {
     0 0 0 2px var(--accent),
     var(--shadow-tile);
 }
+
+/* --- fullscreen score table --- */
+/*
+ * The grid keeps a full-height strip along each side edge and full-width rows
+ * along the top and bottom, overlapping at the corners. Cards rotate to face
+ * the seat they sit at; side strips carry them in a square rotator so the
+ * rotated card sizes against the strip length. Empty grid space ignores
+ * pointer events, which lets a click on the backdrop close the overlay while
+ * card clicks stay inside.
+ */
+.game-fs-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: radial-gradient(
+    circle at center,
+    var(--table-felt-center) 0%,
+    var(--table-felt) 72%
+  );
+  color: var(--table-text);
+}
+
+.game-fs-dialog::backdrop {
+  background: var(--table-felt);
+}
+
+.game-fs-grid {
+  --fs-side: clamp(112px, 15vw, 200px);
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--fs-side) minmax(0, 1fr) var(--fs-side);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: calc(12px + env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    calc(12px + env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+}
+
+.game-fs-zone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.game-fs-zone--top {
+  grid-area: 1 / 1 / 2 / 4;
+}
+
+.game-fs-zone--left {
+  grid-area: 1 / 1 / 4 / 2;
+}
+
+.game-fs-zone--right {
+  grid-area: 1 / 3 / 4 / 4;
+}
+
+.game-fs-zone--bottom {
+  grid-area: 3 / 1 / 4 / 4;
+}
+
+.game-fs-rotator {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * A side card rotates along its strip, so its layout width becomes the visual
+ * height. The square rotator hands the card a containing block whose width
+ * follows the strip height, which keeps the shrink-to-fit card at its natural
+ * length instead of wrapping it to the strip width.
+ */
+.game-fs-zone--left .game-fs-rotator,
+.game-fs-zone--right .game-fs-rotator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+
+.game-fs-zone--top .game-fs-card {
+  transform: rotate(180deg);
+}
+
+.game-fs-zone--left .game-fs-card {
+  transform: rotate(90deg);
+}
+
+.game-fs-zone--right .game-fs-card {
+  transform: rotate(-90deg);
+}
+
+.game-fs-panel {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: min(84vw, 560px);
+  padding: 14px 18px;
+  border: 1px solid var(--table-panel-border);
+  border-radius: var(--radius-lg);
+  background: var(--table-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+}
+
+.game-fs-empty {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 14px;
+  border: 1px dashed var(--table-panel-border);
+  border-radius: var(--radius-pill);
+  color: var(--table-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.game-fs-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.game-fs-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--table-text-muted);
+  font-size: 12px;
+}
+
+.game-fs-wind,
+.game-fs-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--table-panel-strong);
+  color: var(--table-text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.game-fs-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--table-text);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-fs-rank {
+  flex: none;
+}
+
+.game-fs-score {
+  color: var(--table-text);
+  font-size: clamp(26px, 7vmin, 44px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* Each entry is another seat's lead over this one; an arrow pointing at that
+   seat from here precedes it. The value is painted from this seat's side of
+   the comparison: ahead reads as danger, behind as accent. */
+.game-fs-diffs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+}
+
+.game-fs-diff-entry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--table-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-fs-diff-arrow {
+  flex: none;
+}
+
+.game-fs-diff-value {
+  font-weight: 700;
+}
+
+.game-fs-diff-value--positive {
+  color: var(--table-accent);
+}
+
+.game-fs-diff-value--negative {
+  color: var(--table-danger);
+}
+
+.game-fs-dialog .ui-button--ghost {
+  flex: none;
+  border-color: var(--table-panel-border);
+  color: var(--table-text);
+}
+
+.game-fs-dialog .ui-button--ghost:hover:not(:disabled) {
+  background: var(--table-panel-strong);
+}
+
+.game-fs-rotate {
+  pointer-events: auto;
+}
+
+.game-fs-center {
+  grid-area: 2 / 2 / 3 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--table-text-muted);
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-fs-round {
+  color: var(--table-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.game-fs-hint {
+  max-width: 18rem;
+  font-size: 12px;
+}
