@@ -441,6 +441,7 @@ export const ja: Messages = {
   settingsRuleHint: '点数計算と新規対局の初期卓です。',
   settingsRuleTitle: 'デフォルトルール',
   settingsValidateButton: 'データを検証',
+  settingsVersion: build => `ビルド ${build}`,
   shareDealer: '親',
   shareDealerDouble: '2 倍',
   shareDiscarder: '放銃者',

@@ -422,6 +422,7 @@ export const zh: Messages = {
   settingsRuleHint: '点数计算器与新对局的初始桌型。',
   settingsRuleTitle: '默认规则',
   settingsValidateButton: '校验数据',
+  settingsVersion: build => `构建 ${build}`,
   shareDealer: '亲家',
   shareDealerDouble: '2 倍',
   shareDiscarder: '放铳家',

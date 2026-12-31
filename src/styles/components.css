@@ -229,6 +229,18 @@
   cursor: grabbing;
 }
 
+/* --- update banner --- */
+.ui-update-banner {
+  animation: ui-update-banner-in 200ms ease-out;
+}
+
+@keyframes ui-update-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
 /* --- badge --- */
 .ui-badge {
   display: inline-flex;

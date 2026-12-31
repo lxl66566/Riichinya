@@ -396,6 +396,7 @@ export interface Messages {
   settingsRuleHint: string;
   settingsRuleTitle: string;
   settingsValidateButton: string;
+  settingsVersion: (build: string) => string;
   shareDealer: string;
   shareDealerDouble: string;
   shareDiscarder: string;

@@ -325,6 +325,9 @@ function SettingsPage(): JSX.Element {
         <p class="text-[13px] wrap-anywhere text-[var(--text-muted)]">
           {t().settingsAboutText}
         </p>
+        <p class="text-[13px] text-[var(--text-muted)]">
+          {t().settingsVersion(__BUILD_ID__)}
+        </p>
         <a
           class="group flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-3 text-[var(--text)] no-underline transition-[background-color,border-color] duration-120 hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
           href={REPO_URL}

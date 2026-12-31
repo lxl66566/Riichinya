@@ -15,6 +15,10 @@ interface RegisteredWorker {
   scriptUrl: string;
 }
 
+interface VersionManifest {
+  id: string;
+}
+
 /**
  * Prompt for a deployed update. Importing the virtual module registers the
  * worker with `registerType: 'prompt'`, so a new build stays parked until the
@@ -24,6 +28,9 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
   const t = useMessages();
   const [reloading, setReloading] = createSignal(false);
   let worker: RegisteredWorker | undefined;
+  // Set when version.json reports a build other than this page's; a wedged
+  // worker cannot deliver it, so the reload drops the registration.
+  let foreignBuild = false;
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -35,9 +42,11 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
   });
 
   /**
-   * Asks the browser for a new worker. A registration update alone may reuse
-   * the cached worker script, so the script is fetched first; failures are
-   * expected offline and only delay the next check.
+   * Asks the browser for a new worker and compares the deployed build id with
+   * the page's own. The worker script is fetched first because a registration
+   * update alone may reuse the cached script; the id check needs no waiting
+   * worker, so a wedged browser still prompts. Failures are expected offline
+   * and only delay the next check.
    */
   const checkForUpdate = (): void => {
     if (
@@ -48,19 +57,34 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
       return;
     }
     const { registration, scriptUrl } = worker;
-    void fetch(scriptUrl, { cache: 'no-store', headers: { cache: 'no-store' } })
+    void fetch(scriptUrl, { cache: 'no-store' })
       .then(response =>
         response.status === 200 ? registration.update() : null,
       )
+      .catch(() => null);
+    void fetch('version.json', { cache: 'no-store' })
+      .then(response => (response.ok ? response.json() : null))
+      .then((manifest: VersionManifest | null) => {
+        if (manifest === null || typeof manifest.id !== 'string') {
+          return;
+        }
+        foreignBuild = manifest.id !== __BUILD_ID__;
+        if (foreignBuild) {
+          setNeedRefresh(true);
+        }
+      })
       .catch(() => null);
   };
 
   /**
    * Activates the parked worker; the `controlling` event reloads first when the
    * activation lands. A registration without a waiting worker loses the update
-   * (another tab activated it, or the download was dropped), so the page clears
-   * the stale prompt and reloads, and the fallback reload keeps a worker that
-   * never reports control from leaving the button inert.
+   * (another tab activated it, the download is still running, or it was
+   * dropped), so the page clears the stale prompt and reloads; when the server
+   * is known to serve another build and no worker is in flight, the
+   * registration is dropped too, or the reload would re-serve the stale
+   * precache. The fallback reload keeps a worker that never reports control
+   * from leaving the button inert.
    */
   const reload = (): void => {
     if (reloading()) {
@@ -69,6 +93,17 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
     const registration = worker?.registration;
     if (registration === undefined || registration.waiting === null) {
       setNeedRefresh(false);
+      if (
+        foreignBuild &&
+        navigator.onLine &&
+        registration !== undefined &&
+        registration.installing === null
+      ) {
+        void registration.unregister().finally(() => {
+          window.location.reload();
+        });
+        return;
+      }
       window.location.reload();
       return;
     }
@@ -93,20 +128,23 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
   });
 
   return (
-    <Show when={needRefresh()}>
-      <div
-        class={cx(
-          'flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-sunken)] px-3 py-2 text-[13px]',
-          props.class,
-        )}
-        role="status"
-      >
-        <span class="min-w-0 flex-1">{t().updateAvailable}</span>
-        <Button disabled={reloading()} onClick={reload} size="sm">
-          {t().updateReload}
-        </Button>
-      </div>
-    </Show>
+    // The live region stays mounted: a region inserted together with its
+    // content goes unannounced in some browsers.
+    <div role="status">
+      <Show when={needRefresh()}>
+        <div
+          class={cx(
+            'ui-update-banner sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-[13px] font-medium text-[var(--accent)] shadow-[var(--shadow-md)] min-[720px]:top-[var(--header-h)]',
+            props.class,
+          )}
+        >
+          <span class="min-w-0 flex-1">{t().updateAvailable}</span>
+          <Button disabled={reloading()} onClick={reload}>
+            {t().updateReload}
+          </Button>
+        </div>
+      </Show>
+    </div>
   );
 }
 
