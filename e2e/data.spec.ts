@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { STORAGE_VERSION, storageKey } from '../src/store/persistence';
 import {
@@ -47,7 +47,7 @@ function countsText(sessions: number, entries: number): RegExp {
 async function downloadDropped(page: Page): Promise<string> {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { exact: true, name: '下载隔离数据' }).click();
-  const download: Download = await downloadPromise;
+  const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^riichinya-\d{8}-\d{6}\.json$/);
   const path = await download.path();
   if (!path) {
@@ -59,7 +59,7 @@ async function downloadDropped(page: Page): Promise<string> {
 async function exportBackup(page: Page): Promise<ExportedBackup> {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出全部数据' }).click();
-  const download: Download = await downloadPromise;
+  const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^riichinya-\d{8}-\d{6}\.json$/);
   const path = await download.path();
   if (!path) {

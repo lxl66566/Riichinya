@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 
 import UnoCSS from 'unocss/vite';
-import type { Plugin, UserConfig } from 'vite';
+import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import solidPlugin from 'vite-plugin-solid';
 import { defineConfig } from 'vitest/config';
@@ -25,18 +25,18 @@ function buildId(): string {
  */
 function versionJson(): Plugin {
   return {
-    name: 'riichinya-version-json',
     generateBundle() {
       this.emitFile({
-        type: 'asset',
         fileName: 'version.json',
         source: `${JSON.stringify({ id: BUILD_ID })}\n`,
+        type: 'asset',
       });
     },
+    name: 'riichinya-version-json',
   };
 }
 
-const config: UserConfig = defineConfig({
+const config = defineConfig({
   // Relative base: one build runs at the domain root or any `/<repo>/` subpath.
   base: './',
   build: {

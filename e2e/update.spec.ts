@@ -105,9 +105,9 @@ test('a deployed worker parks and the reload activates it', async ({
       )
       .toBe(true);
     await expect(page.getByText(UPDATE_TEXT)).toBeVisible();
-    await page.evaluate(() =>
-      document.body.setAttribute('data-e2e-pre-update', ''),
-    );
+    await page.evaluate(() => {
+      document.body.setAttribute('data-e2e-pre-update', '');
+    });
     await page.getByRole('button', { name: RELOAD_BUTTON }).click();
 
     // skipWaiting hands control to the parked worker and the page reloads onto

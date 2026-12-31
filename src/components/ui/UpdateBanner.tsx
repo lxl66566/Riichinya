@@ -64,7 +64,7 @@ function UpdateBanner(props: { class?: string }): JSX.Element {
       .catch(() => null);
     void fetch('version.json', { cache: 'no-store' })
       .then(response => (response.ok ? response.json() : null))
-      .then((manifest: VersionManifest | null) => {
+      .then((manifest: null | VersionManifest) => {
         if (manifest === null || typeof manifest.id !== 'string') {
           return;
         }
