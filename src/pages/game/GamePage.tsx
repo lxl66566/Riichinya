@@ -9,7 +9,6 @@ import {
 
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Tabs from '../../components/ui/Tabs';
 import { useLocale, useMessages } from '../../i18n/use-messages';
 import {
   getSessionsStore,
@@ -56,6 +55,7 @@ import RoundStateBar from './RoundStateBar';
 import RoundStateDialog from './RoundStateDialog';
 import ScoreBoard from './ScoreBoard';
 import SessionCreateDialog from './SessionCreateDialog';
+import SessionPickerDialog from './SessionPickerDialog';
 import SessionSettingsDialog, {
   type SessionSettingsDraft,
 } from './SessionSettingsDialog';
@@ -71,6 +71,7 @@ type DialogState =
   | { kind: 'quickHand' }
   | { kind: 'renamePlayer'; playerId: string }
   | { kind: 'roundState' }
+  | { kind: 'sessionPicker' }
   | { kind: 'sessionSettings' };
 
 /** How long a deleted entry stays restorable. */
@@ -396,16 +397,26 @@ function GamePage(): JSX.Element {
         {session => (
           <div class="flex flex-col gap-4">
             <div class="flex items-center gap-2">
-              <Tabs
-                active={session().id}
-                class="min-w-0 flex-1"
-                items={sessions().map(item => ({
-                  id: item.id,
-                  label: item.name,
-                }))}
-                label={t().sessionListLabel}
-                onChange={setActiveId}
-              />
+              <Button
+                ariaLabel={t().sessionSwitchLabel(session().name)}
+                class="game-session-switch"
+                onClick={() => {
+                  setDialog({ kind: 'sessionPicker' });
+                }}
+                variant="ghost"
+              >
+                <span
+                  aria-hidden="true"
+                  class="i-lucide-list h-4 w-4 shrink-0"
+                />
+                <span class="min-w-0 truncate font-normal">
+                  {session().name}
+                </span>
+                <span
+                  aria-hidden="true"
+                  class="i-lucide-chevrons-up-down h-4 w-4 shrink-0"
+                />
+              </Button>
               <Button
                 onClick={() => {
                   setDialog({ kind: 'createSession' });
@@ -535,6 +546,22 @@ function GamePage(): JSX.Element {
           onClose={closeDialog}
           onCreated={handleCreateSession}
         />
+      </Show>
+
+      <Show
+        when={dialog()?.kind === 'sessionPicker' ? activeSession() : undefined}
+      >
+        {session => (
+          <SessionPickerDialog
+            activeId={session().id}
+            onClose={closeDialog}
+            onSelect={id => {
+              setActiveId(id);
+              closeDialog();
+            }}
+            sessions={sessions()}
+          />
+        )}
       </Show>
 
       <Show when={renamePlayerTarget()}>

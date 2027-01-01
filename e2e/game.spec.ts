@@ -1039,6 +1039,66 @@ test('deleting a riichi entry restores the score', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('the session picker filters, and the active tab persists and syncs', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '周五牌局', playerNames: PLAYERS });
+  await createSession(page, { name: '周六牌局', playerNames: PLAYERS });
+  await createSession(page, {
+    name: '三麻练习',
+    playerNames: ['三麻甲', '三麻乙', '三麻丙'],
+    rule: 'sanma',
+  });
+
+  // Creating a session selects it; the picker lists every session vertically.
+  await page
+    .getByRole('button', { name: '切换对局，当前「三麻练习」' })
+    .click();
+  const picker = page.getByRole('dialog', { name: '对局列表' });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByLabel('搜索对局')).toBeFocused();
+  await expect(picker.getByText('共 3 个对局')).toBeVisible();
+  await expect(
+    picker.getByRole('button', { name: '三麻练习' }),
+  ).toHaveAttribute('aria-current', 'true');
+
+  // Typing narrows the list to the matching sessions.
+  await fillField(picker.getByLabel('搜索对局'), '牌局');
+  await expect(picker.getByText('共 2 个对局')).toBeVisible();
+  await expect(picker.getByRole('button', { name: '三麻练习' })).toBeHidden();
+  await picker.getByRole('button', { name: '周五牌局' }).click();
+  await expect(picker).toBeHidden();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '周五牌局' }),
+  ).toBeVisible();
+
+  // The selection lives in storage, so a reload keeps the tab instead of
+  // falling back to the newest session.
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: '切换对局，当前「周五牌局」' }),
+  ).toBeVisible();
+
+  // A second browser tab picking another session moves this page along.
+  const other = await page.context().newPage();
+  await other.goto('./#/game');
+  await other
+    .getByRole('button', { name: '切换对局，当前「周五牌局」' })
+    .click();
+  const otherPicker = other.getByRole('dialog', { name: '对局列表' });
+  await fillField(otherPicker.getByLabel('搜索对局'), '三麻');
+  await otherPicker.getByRole('button', { name: '三麻练习' }).click();
+  await expect(otherPicker).toBeHidden();
+  await expect(
+    page.getByRole('heading', { level: 2, name: '三麻练习' }),
+  ).toBeVisible();
+
+  await other.close();
+  expectNoPageErrors(errors);
+});
+
 /** Rows after 玩家丙 declared a stick and a 荣和 of 5800 took it back. */
 const PAID_POT_ROWS: readonly (readonly string[])[] = [
   ['1位', '玩家甲', '31,800', '+6,800', '+15,000', '+21,800'],

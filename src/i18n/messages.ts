@@ -365,12 +365,17 @@ export interface Messages {
   scoreUnchanged: string;
   seatDragHandle: (name: string) => string;
   seatWind: string;
+  sessionCountLabel: (count: number) => string;
   sessionDefaultName: (count: number) => string;
   sessionListLabel: string;
   sessionNameLabel: string;
 
   sessionNamePlaceholder: string;
   sessionNameRequired: string;
+  sessionSearchAria: string;
+  sessionSearchEmpty: string;
+  sessionSearchPlaceholder: string;
+  sessionSwitchLabel: (name: string) => string;
   // --- settings page ---
   settingsAboutText: string;
   settingsAboutTitle: string;

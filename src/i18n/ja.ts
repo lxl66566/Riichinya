@@ -408,11 +408,16 @@ export const ja: Messages = {
   scoreUnchanged: '点数が変わっていません',
   seatDragHandle: name => `${name} をドラッグして座席順を調整`,
   seatWind: '自風',
+  sessionCountLabel: count => `全 ${String(count)} 対局`,
   sessionDefaultName: count => `対局 ${String(count)}`,
   sessionListLabel: '対局リスト',
   sessionNameLabel: '対局名',
   sessionNamePlaceholder: '例 金曜会',
   sessionNameRequired: '対局名を入力してください',
+  sessionSearchAria: '対局を検索',
+  sessionSearchEmpty: '一致する対局がありません',
+  sessionSearchPlaceholder: '絞り込み：対局名',
+  sessionSwitchLabel: name => `対局を切り替え（現在「${name}」）`,
   // --- settings page ---
   settingsAboutText:
     'リーチ麻雀の点数計算と対局記録です。四麻と三麻に対応し、点数は雀魂の段位戦ルールに従います。データはブラウザのローカルにのみ保存されます。',

@@ -392,11 +392,16 @@ export const zh: Messages = {
   scoreUnchanged: '分数没有变化',
   seatDragHandle: name => `拖动 ${name} 以调整座位顺序`,
   seatWind: '自风',
+  sessionCountLabel: count => `共 ${String(count)} 个对局`,
   sessionDefaultName: count => `对局 ${String(count)}`,
   sessionListLabel: '对局列表',
   sessionNameLabel: '对局名称',
   sessionNamePlaceholder: '例如 周五牌局',
   sessionNameRequired: '请填写对局名称',
+  sessionSearchAria: '搜索对局',
+  sessionSearchEmpty: '没有匹配的对局',
+  sessionSearchPlaceholder: '筛选：对局名称',
+  sessionSwitchLabel: name => `切换对局，当前「${name}」`,
   // --- settings page ---
   settingsAboutText:
     '立直麻将算点与对局记分，支持四麻与三麻，计分沿用雀魂段位场规则，数据只保存在浏览器本地。',

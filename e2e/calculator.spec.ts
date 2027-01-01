@@ -693,10 +693,11 @@ test('calculator prefills the active session tab state as defaults', async ({
   // A second table becomes active on creation; switching back selects the first.
   await createSession(page, { name: '第二桌', playerNames: PLAYERS });
   await expect(page.getByText('東1局 · 0本场')).toBeVisible();
-  await page
-    .getByRole('group', { name: '对局列表' })
-    .getByRole('button', { name: '第一桌' })
-    .click();
+  await page.getByRole('button', { name: '切换对局，当前「第二桌」' }).click();
+  const picker = page.getByRole('dialog', { name: '对局列表' });
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button', { name: '第一桌' }).click();
+  await expect(picker).toBeHidden();
   await expect(page.getByText('南1局 · 2本场')).toBeVisible();
 
   // Same-document navigation keeps the selected tab as the current table.

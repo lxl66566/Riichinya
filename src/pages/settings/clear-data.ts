@@ -12,8 +12,10 @@ import {
   type SessionsStore,
 } from '../../store/sessions';
 import { HAND_DRAFT_STORAGE_NAME } from '../calculator/input-state';
+import { ACTIVE_SESSION_STORAGE_NAME } from '../game/active-session';
 
 const AUXILIARY_STORAGE_NAMES: readonly string[] = [
+  ACTIVE_SESSION_STORAGE_NAME,
   HAND_DRAFT_STORAGE_NAME,
   DROPPED_SESSIONS_STORAGE_NAME,
 ];
