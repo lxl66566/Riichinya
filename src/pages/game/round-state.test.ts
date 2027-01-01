@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createSession, MAX_HONBA, type Session } from '../../store/sessions';
 import {
   advanceRoundForHand,
+  advanceRoundForWinners,
   nextRoundState,
   roundLabelText,
 } from './round-state';
@@ -113,5 +114,33 @@ describe('round state progression', () => {
       roundNumber: 2,
     });
     expect(advanceRoundForHand(session, undefined)).toBeUndefined();
+  });
+
+  it('renchan when any of the winners is the dealer', () => {
+    const session = { ...sessionOf(), honba: 2 };
+    const dealerId = session.dealerPlayerId;
+    const childId = session.players[1]?.id;
+    if (childId === undefined) throw new Error('missing player');
+
+    expect(advanceRoundForWinners(session, [childId, dealerId])).toEqual({
+      honba: 3,
+    });
+  });
+
+  it('rotates once when none of the winners is the dealer', () => {
+    const session = sessionOf();
+    const [, child, , last] = session.players;
+    const nextDealer = session.players[1];
+    if (!child || !last || !nextDealer) throw new Error('missing players');
+
+    expect(advanceRoundForWinners(session, [child.id, last.id])).toEqual({
+      dealerPlayerId: nextDealer.id,
+      honba: 0,
+      roundNumber: 2,
+    });
+  });
+
+  it('ignores an empty winner list', () => {
+    expect(advanceRoundForWinners(sessionOf(), [])).toBeUndefined();
   });
 });

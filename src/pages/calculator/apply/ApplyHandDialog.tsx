@@ -39,6 +39,7 @@ import { describeStoreError } from '../../game/store-errors';
 import {
   type StickDeclarer,
   applyBlockReason,
+  applyHandBlockReason,
   handRecordDetail,
   missingStickCount,
   planPotSettlement,
@@ -49,13 +50,27 @@ import {
   sessionBlockReason,
   sessionSeats,
 } from './apply-hand';
+import {
+  buildMultiRonWrite,
+  clearStashedRons,
+  multiRonBlockReason,
+  multiRonPreview,
+  nearestStashedHand,
+  stashRon,
+  stashedRonsFor,
+  type StashedRon,
+  unstashRon,
+} from './multi-ron';
 
 export interface ApplyHandDialogProps {
   hand: HandInput;
   interpretation: ScoreInterpretation;
   onClose: () => void;
-  /** Called after the entry lands, before the dialog closes; the page shows the notice. */
-  onRecorded: (sessionName: string) => void;
+  /**
+   * Called after the entry lands, before the dialog closes; the page shows the
+   * notice. A multi-winner batch passes how many hands the write carried.
+   */
+  onRecorded: (sessionName: string, batchCount?: number) => void;
 }
 
 function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
@@ -93,17 +108,60 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   const winnerSeatItem = createMemo(() =>
     seats().find(item => item.seat === winnerSeat()),
   );
+  /** Hands of one discard with several winners: the stash plus the open hand. */
+  const batchCandidates = createMemo<StashedRon[]>(() => {
+    const sessionIdValue = sessionId();
+    return sessionIdValue === ''
+      ? []
+      : [
+          ...stashedRonsFor(sessionIdValue),
+          {
+            hand: props.hand,
+            interpretation: props.interpretation,
+            sessionId: sessionIdValue,
+            winnerSeat: winnerSeat(),
+          },
+        ];
+  });
+  const batchMode = createMemo(() => {
+    const session = selected();
+    return session !== undefined && stashedRonsFor(session.id).length > 0;
+  });
+  const pendingStash = createMemo(() => {
+    const session = selected();
+    return session === undefined ? [] : stashedRonsFor(session.id);
+  });
+  const stashedLabel = (ron: StashedRon): string => {
+    const winner = seats().find(item => item.seat === ron.winnerSeat);
+    return handDetailLabel(
+      handRecordDetail(ron.hand, ron.interpretation, {
+        winnerPlayerId: winner?.player.id,
+      }),
+      locale(),
+      selected()?.players ?? [],
+    );
+  };
   const missingCount = createMemo(() => {
     const session = selected();
-    return session === undefined
-      ? 0
-      : (missingStickCount(props.hand, session) ?? 0);
+    if (session === undefined) {
+      return 0;
+    }
+    const hand = batchMode()
+      ? nearestStashedHand(batchCandidates(), session)
+      : props.hand;
+    return hand === undefined ? 0 : (missingStickCount(hand, session) ?? 0);
   });
   const potOutcome = createMemo(() => {
     const session = selected();
-    return session === undefined
+    if (session === undefined) {
+      return undefined;
+    }
+    const hand = batchMode()
+      ? nearestStashedHand(batchCandidates(), session)
+      : props.hand;
+    return hand === undefined
       ? undefined
-      : planPotSettlement(props.hand, session, declarerPicks());
+      : planPotSettlement(hand, session, declarerPicks());
   });
   const addedDeclarers = createMemo(() => {
     const outcome = potOutcome();
@@ -139,8 +197,16 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
   });
   const blockReason = createMemo(() => {
     const session = selected();
-    return session === undefined
-      ? t().applyBlockSelectSession
+    if (session === undefined) {
+      return t().applyBlockSelectSession;
+    }
+    return batchMode()
+      ? multiRonBlockReason(
+          batchCandidates(),
+          session,
+          locale(),
+          declarerPicks(),
+        )
       : applyBlockReason(
           props.hand,
           session,
@@ -149,10 +215,25 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           declarerPicks(),
         );
   });
+  /** Only the pot-free checks, so a hand can be stashed before declarers. */
+  const stashBlockReason = createMemo(() => {
+    const session = selected();
+    if (session === undefined || props.hand.winMethod !== 'ron') {
+      return t().applyBlockRonOnly;
+    }
+    // A winner may appear once; stashing a repeated seat would wedge the batch.
+    if (pendingStash().some(item => item.winnerSeat === winnerSeat())) {
+      return t().applyBlockWinnerDuplicate(seatLabel(winnerSeat(), locale()));
+    }
+    return applyHandBlockReason(props.hand, session, winnerSeat(), locale());
+  });
   const entryDeltas = createMemo(() => {
     const session = selected();
     if (session === undefined || blockReason() !== undefined) {
       return undefined;
+    }
+    if (batchMode()) {
+      return multiRonPreview(batchCandidates(), session, declarerPicks());
     }
     return playerDeltas(
       session,
@@ -164,6 +245,10 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     const deltaById = entryDeltas();
     if (deltaById === undefined) {
       return undefined;
+    }
+    if (batchMode()) {
+      // The multi-winner preview already carries every declaration deduction.
+      return deltaById;
     }
     const net = { ...deltaById };
     for (const item of addedDeclarers()) {
@@ -236,6 +321,34 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
     setFeedback(undefined);
   };
 
+  const stashCurrent = (): void => {
+    const session = selected();
+    if (session === undefined || stashBlockReason() !== undefined) {
+      return;
+    }
+    stashRon({
+      hand: props.hand,
+      interpretation: props.interpretation,
+      sessionId: session.id,
+      winnerSeat: winnerSeat(),
+    });
+    setFeedback(undefined);
+  };
+
+  const removeStash = (ron: StashedRon): void => {
+    unstashRon(ron);
+    setDeclarerPicks([]);
+  };
+
+  const clearBatch = (): void => {
+    const session = selected();
+    if (session !== undefined) {
+      clearStashedRons(session.id);
+    }
+    setDeclarerPicks([]);
+    setFeedback(undefined);
+  };
+
   const missingIndexes = (): number[] =>
     Array.from({ length: missingCount() }, (_, index) => index);
 
@@ -251,39 +364,56 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
 
   const submit = (): void => {
     const session = selected();
-    const deltaById = entryDeltas();
-    const outcome = potOutcome();
-    if (
-      session === undefined ||
-      deltaById === undefined ||
-      outcome?.ok !== true
-    ) {
+    if (session === undefined) {
       return;
-    }
-    const winner = winnerSeatItem();
-    if (winner === undefined) {
-      return;
-    }
-    const discarderItem = discarder();
-    // Riichi records sort before the hand that collects them from the pot.
-    const base = nextEntryCreatedAt(session);
-    const declarations: SessionEntry[] = [];
-    for (const [offset, seat] of outcome.settlement.added.entries()) {
-      const item = seats().find(entry => entry.seat === seat);
-      if (item === undefined) {
-        return;
-      }
-      declarations.push({
-        createdAt: base + offset,
-        deltas: { [item.player.id]: -RIICHI_STICK_VALUE },
-        detail: { declarerPlayerId: item.player.id, source: 'riichi' },
-        id: newId(),
-        kind: 'riichi',
-        label: riichiEntryLabel(item.player.name, 'zh'),
-        potDelta: RIICHI_STICK_VALUE,
-      });
     }
     try {
+      if (batchMode()) {
+        if (blockReason() !== undefined) {
+          return;
+        }
+        // Pot declarations, every winner's hand entry and the one round
+        // advance share one write; the stash clears only after it lands.
+        const batchCount = batchCandidates().length;
+        const { entries, patch } = buildMultiRonWrite(
+          batchCandidates(),
+          session,
+          declarerPicks(),
+        );
+        store.addEntries(session.id, entries, patch);
+        clearStashedRons(session.id);
+        props.onRecorded(session.name, batchCount);
+        props.onClose();
+        return;
+      }
+      const deltaById = entryDeltas();
+      const outcome = potOutcome();
+      if (deltaById === undefined || outcome?.ok !== true) {
+        return;
+      }
+      const winner = winnerSeatItem();
+      if (winner === undefined) {
+        return;
+      }
+      const discarderItem = discarder();
+      // Riichi records sort before the hand that collects them from the pot.
+      const base = nextEntryCreatedAt(session);
+      const declarations: SessionEntry[] = [];
+      for (const [offset, seat] of outcome.settlement.added.entries()) {
+        const item = seats().find(entry => entry.seat === seat);
+        if (item === undefined) {
+          return;
+        }
+        declarations.push({
+          createdAt: base + offset,
+          deltas: { [item.player.id]: -RIICHI_STICK_VALUE },
+          detail: { declarerPlayerId: item.player.id, source: 'riichi' },
+          id: newId(),
+          kind: 'riichi',
+          label: riichiEntryLabel(item.player.name, 'zh'),
+          potDelta: RIICHI_STICK_VALUE,
+        });
+      }
       const detail = handRecordDetail(
         props.hand,
         props.interpretation,
@@ -328,8 +458,24 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
           <Button onClick={props.onClose} variant="ghost">
             {t().cancel}
           </Button>
+          <Show when={batchMode()}>
+            <Button onClick={clearBatch} variant="ghost">
+              {t().applyStashCancel}
+            </Button>
+          </Show>
+          <Show when={props.hand.winMethod === 'ron'}>
+            <Button
+              disabled={stashBlockReason() !== undefined}
+              onClick={stashCurrent}
+              variant="ghost"
+            >
+              {t().applyStashAction}
+            </Button>
+          </Show>
           <Button disabled={!canSubmit()} onClick={submit}>
-            {t().applyTitle}
+            {batchMode()
+              ? t().applyRecordTogether(batchCandidates().length)
+              : t().applyTitle}
           </Button>
         </>
       }
@@ -424,6 +570,33 @@ function ApplyHandDialog(props: ApplyHandDialogProps): JSX.Element {
               </Show>
             </Show>
           </p>
+
+          <Show when={batchMode()}>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <span class="text-[13px] text-[var(--text-muted)]">
+                {t().applyStashSection}
+              </span>
+              <For each={pendingStash()}>
+                {ron => (
+                  <div class="flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--surface-sunken)] px-2.5 py-1.5">
+                    <span class="min-w-0 truncate text-[13px]">
+                      {stashedLabel(ron)}
+                    </span>
+                    <Button
+                      aria-label={t().applyStashRemove}
+                      onClick={() => {
+                        removeStash(ron);
+                      }}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      {t().applyStashRemove}
+                    </Button>
+                  </div>
+                )}
+              </For>
+            </div>
+          </Show>
 
           <Show when={missingCount() > 0}>
             <div class="flex min-w-0 flex-col gap-1.5">

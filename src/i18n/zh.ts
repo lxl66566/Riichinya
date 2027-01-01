@@ -12,6 +12,8 @@ export const zh: Messages = {
   // --- score board ---
   actionColumn: '操作',
   applyAddRiichi: names => `补记立直：${names}`,
+  applyBlockDiscarderMismatch: (first, other) =>
+    `放铳者不同：${first} 与 ${other}。`,
   applyBlockDiscarderMissing: seat => `放铳者 ${seat} 不在该对局中。`,
   applyBlockedTag: ' · 不可记入',
   applyBlockHonba: (sessionHonba, handHonba) =>
@@ -25,6 +27,7 @@ export const zh: Messages = {
     `牌局还有 ${String(pot)} 点供托未取走，但计算器供托为 ${String(sticks)}。和了必须取走全部供托，请先修改计算器的供托。`,
   applyBlockPotShort: (need, pot) =>
     `供托不足：需要取走 ${String(need)} 点，当前供托 ${String(pot)} 点。供托不是整千点，无法自动补记立直。`,
+  applyBlockRonOnly: '一炮多响仅支持荣和。',
   applyBlockRoundWind: (sessionWind, handWind) =>
     `对局场风为${sessionWind}，计算器里是${handWind}。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
@@ -33,6 +36,8 @@ export const zh: Messages = {
   applyBlockSeatWind: (winnerSeat, handSeat) =>
     `和了者自风为${winnerSeat}，计算器里是${handSeat}。`,
   applyBlockSelectSession: '请选择对局。',
+  applyBlockStashSession: '暂存的一家与所选对局不同，请在同一对局下一并记入。',
+  applyBlockWinnerDuplicate: seat => `和了者重复：${seat}。`,
   applyBlockWinnerIsDiscarder: '和了者不能是放铳者。',
   applyBlockWinnerMissing: seat => `和了者 ${seat} 不在该对局中。`,
   applyDiscarder: (seat, name) => `放铳者：${seat} ${name}`,
@@ -44,9 +49,17 @@ export const zh: Messages = {
   applyPot: before => `供托 ${before}`,
   applyPotAfter: (before, after) => `供托 ${before} → ${after}`,
   applyRecorded: name => `已记入「${name}」。`,
+  applyRecordedBatch: (name, count) =>
+    `已记入「${name}」（${String(count)} 家和了）。`,
   applyRecordedRiichi: names => `牌局已记录立直：${names}`,
+  applyRecordTogether: count => `一并记入（${String(count)} 家和了）`,
   applySelectSession: '选择对局',
   applySessionField: '对局',
+  applyStashAction: '暂存这一家',
+  applyStashBadge: '一炮多响暂存中',
+  applyStashCancel: '清空暂存',
+  applyStashRemove: '移除暂存',
+  applyStashSection: '一炮多响暂存',
   applyTitle: '记入牌局',
   applyWinnerField: '和了者',
   appTitle: 'Riichinya',

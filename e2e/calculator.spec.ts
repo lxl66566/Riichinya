@@ -536,6 +536,136 @@ test('records the scored hand into a session', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('records a triple ron as one batch with a single round advance', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto('./#/game');
+  await createSession(page, { name: '多响牌局', playerNames: PLAYERS });
+
+  // Winner 1: 乙 rons off 甲's discard.
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '南');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const dialog = page.getByRole('dialog', { name: '记入牌局' });
+  await dialog.getByRole('button', { name: '暂存这一家' }).click();
+  // The dialog flips to batch mode and holds the stashed hand. The open hand
+  // is still 乙's, so the duplicate-winner check keeps the batch disabled
+  // until a different winner is scored.
+  await expect(dialog).toContainText('一炮多响暂存');
+  await expect(dialog).toContainText('东场 玩家乙 荣和');
+  await expect(dialog).toContainText('和了者重复：南。');
+  const recordTogether = dialog.getByRole('button', {
+    name: /一并记入（2 家和了）/,
+  });
+  await expect(recordTogether).toBeDisabled();
+  await dialog.getByRole('button', { exact: true, name: '取消' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(resultPanel(page).getByRole('status')).toContainText(
+    '一炮多响暂存中',
+  );
+
+  // Winner 2: 丙 rons the same discard, and joins the stash too.
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '西');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const batch = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(batch).toContainText('东场 玩家乙 荣和');
+  await batch.getByRole('button', { name: '暂存这一家' }).click();
+  await expect(batch).toContainText('东场 玩家丙 荣和');
+  await expect(batch).toContainText('和了者重复：西。');
+  await expect(
+    batch.getByRole('button', { name: /一并记入（3 家和了）/ }),
+  ).toBeDisabled();
+  await batch.getByRole('button', { exact: true, name: '取消' }).click();
+  await expect(batch).toBeHidden();
+
+  // Winner 3: 丁 rons the same discard and completes the batch.
+  await enterHand(page, RIICHI_KEYS);
+  await choose(page, '自风', '北');
+  await choose(page, '立直', '立直');
+  await situationPanel(page).getByLabel('放铳').selectOption('east');
+
+  await resultPanel(page).getByRole('button', { name: '记入牌局' }).click();
+  const triple = page.getByRole('dialog', { name: '记入牌局' });
+  await expect(triple).toContainText('东场 荣和 立直 40符 1翻 1,300点');
+  // 甲 pays all three receipts in one preview.
+  await expect(triple).toContainText('-3,900');
+  await expect(triple).toContainText('+1,300');
+  await triple.getByRole('button', { name: /一并记入（3 家和了）/ }).click();
+  await expect(triple).toBeHidden();
+  const applyStatus = resultPanel(page).getByRole('status');
+  await expect(applyStatus).toContainText('已记入「多响牌局」（3 家和了）。');
+  await expect(applyStatus).not.toContainText('一炮多响暂存中');
+
+  await page.goto('./#/game');
+  await expect(
+    page.getByRole('heading', { level: 2, name: '多响牌局' }),
+  ).toBeVisible();
+  // Three hands, one round advance: the dealer moves a single seat.
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
+  await expect(
+    entryLog(page).getByRole('listitem').filter({ hasText: '玩家乙 荣和' }),
+  ).toHaveCount(1);
+  await expect(
+    entryLog(page).getByRole('listitem').filter({ hasText: '玩家丙 荣和' }),
+  ).toHaveCount(1);
+  await expect(
+    entryLog(page).getByRole('listitem').filter({ hasText: '玩家丁 荣和' }),
+  ).toHaveCount(1);
+  await expect(entryLog(page)).toContainText(
+    '东1局 玩家乙 荣和 立直 40符 1翻 1,300点',
+  );
+  await expect(entryLog(page)).toContainText(
+    '东1局 玩家丙 荣和 立直 40符 1翻 1,300点',
+  );
+  await expect(entryLog(page)).toContainText(
+    '东1局 玩家丁 荣和 立直 40符 1翻 1,300点',
+  );
+  // 乙, 丙 and 丁 all collect 1,300; 甲 pays the full 3,900.
+  await expectBoardRow(page, '玩家乙', [
+    '1位',
+    '玩家乙',
+    '26,300',
+    '+1,300',
+    '+15,000',
+    '+16,300',
+  ]);
+  await expectBoardRow(page, '玩家丙', [
+    '2位',
+    '玩家丙',
+    '26,300',
+    '+1,300',
+    '+5,000',
+    '+6,300',
+  ]);
+  await expectBoardRow(page, '玩家丁', [
+    '3位',
+    '玩家丁',
+    '26,300',
+    '+1,300',
+    '-5,000',
+    '-3,700',
+  ]);
+  await expectBoardRow(page, '玩家甲', [
+    '4位',
+    '玩家甲',
+    '21,100',
+    '-3,900',
+    '-15,000',
+    '-18,900',
+  ]);
+
+  expectNoPageErrors(errors);
+});
+
 test('calculator prefills the active session tab state as defaults', async ({
   page,
 }) => {

@@ -12,7 +12,9 @@ export const ja: Messages = {
   // --- score board ---
   actionColumn: '操作',
   applyAddRiichi: names => `立直を補記：${names}`,
-  applyBlockDiscarderMissing: seat => `放銃者 ${seat} はこの対局にいません。`,
+  applyBlockDiscarderMismatch: (first, other) =>
+    `放銃者が一致しません：${first} と ${other}。`,
+  applyBlockDiscarderMissing: seat => `放铳者 ${seat} はこの対局にいません。`,
   applyBlockedTag: ' · 記録不可',
   applyBlockHonba: (sessionHonba, handHonba) =>
     `対局の本場は ${String(sessionHonba)}、計算は ${String(handHonba)} です。`,
@@ -25,6 +27,7 @@ export const ja: Messages = {
     `対局に ${String(pot)} 点の供託が残っていますが、計算機の供託は ${String(sticks)} です。和了では供託をすべて回収するため、先に計算機の供託を修正してください。`,
   applyBlockPotShort: (need, pot) =>
     `供託不足：${String(need)} 点が必要で、供託は ${String(pot)} 点です。供託が 1000 点単位でないため、立直を自動補記できません。`,
+  applyBlockRonOnly: '複数和了の記録は栄和のみです。',
   applyBlockRoundWind: (sessionWind, handWind) =>
     `対局の場風は${sessionWind}、計算は${handWind}です。`,
   applyBlockRuleMismatch: (sessionRule, handRule) =>
@@ -33,6 +36,9 @@ export const ja: Messages = {
   applyBlockSeatWind: (winnerSeat, handSeat) =>
     `和了者の自風は${winnerSeat}、計算は${handSeat}です。`,
   applyBlockSelectSession: '対局を選択してください。',
+  applyBlockStashSession:
+    '仮保存した手と選択した対局が違います。同じ対局で一緒に記録してください。',
+  applyBlockWinnerDuplicate: seat => `和了者が重複しています：${seat}。`,
   applyBlockWinnerIsDiscarder: '和了者と放銃者が同じです。',
   applyBlockWinnerMissing: seat => `和了者 ${seat} はこの対局にいません。`,
   applyDiscarder: (seat, name) => `放銃者：${seat} ${name}`,
@@ -44,9 +50,17 @@ export const ja: Messages = {
   applyPot: before => `供託 ${before}`,
   applyPotAfter: (before, after) => `供託 ${before} → ${after}`,
   applyRecorded: name => `「${name}」に記録しました。`,
+  applyRecordedBatch: (name, count) =>
+    `「${name}」に記録しました（${String(count)} 人が和了）。`,
   applyRecordedRiichi: names => `対局に記録済みの立直：${names}`,
+  applyRecordTogether: count => `一緒に記録（${String(count)} 人の和了）`,
   applySelectSession: '対局を選択',
   applySessionField: '対局',
+  applyStashAction: 'この和了を仮保存',
+  applyStashBadge: '複数和了を仮保存中',
+  applyStashCancel: '仮保存を解除',
+  applyStashRemove: '仮保存を削除',
+  applyStashSection: '複数和了の仮保存',
   applyTitle: '対局に記録',
   applyWinnerField: '和了者',
   appTitle: 'Riichinya',

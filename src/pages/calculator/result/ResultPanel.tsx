@@ -21,6 +21,7 @@ import { useMessages } from '../../../i18n/use-messages';
 import { localizeEngineError } from '../../../i18n/validation';
 import { getSettingsStore } from '../../../store/settings';
 import ApplyHandDialog from '../apply/ApplyHandDialog';
+import { stashedRons } from '../apply/multi-ron';
 import { isInputEmpty, remainingTiles } from '../input/hand-state';
 import { visibleHandIssues, type HandIssue } from '../input/validate';
 import { createAnnouncedText } from '../live-text';
@@ -38,6 +39,12 @@ export interface ResultPanelProps {
   hand: HandInput;
   issues: readonly HandIssue[];
   result: ScoreResult;
+}
+
+/** Notice of the last recorded hand; a batch carries the winner count. */
+interface ApplyNotice {
+  batchCount?: number;
+  sessionName: string;
 }
 
 type CopyStatus = 'copied' | 'failed';
@@ -78,7 +85,7 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
   const [selected, setSelected] = createSignal(0);
   const [copyStatus, setCopyStatus] = createSignal<CopyStatus>();
   const [applyOpen, setApplyOpen] = createSignal(false);
-  const [applyNotice, setApplyNotice] = createSignal<string>();
+  const [applyNotice, setApplyNotice] = createSignal<ApplyNotice>();
   const locale = (): 'ja' | 'zh' => settings.value().locale;
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -254,13 +261,27 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
               />
 
               <Show
-                when={applyNotice() !== undefined || copyStatus() !== undefined}
+                when={
+                  applyNotice() !== undefined ||
+                  copyStatus() !== undefined ||
+                  stashedRons().length > 0
+                }
               >
                 <div class="flex flex-wrap gap-2" role="status">
                   <Show when={applyNotice()}>
-                    {name => (
-                      <Badge tone="success">{t().applyRecorded(name())}</Badge>
+                    {notice => (
+                      <Badge tone="success">
+                        {notice().batchCount === undefined
+                          ? t().applyRecorded(notice().sessionName)
+                          : t().applyRecordedBatch(
+                              notice().sessionName,
+                              notice().batchCount ?? 0,
+                            )}
+                      </Badge>
                     )}
+                  </Show>
+                  <Show when={stashedRons().length > 0}>
+                    <Badge tone="accent">{t().applyStashBadge}</Badge>
                   </Show>
                   <Show when={copyStatus()}>
                     {status => (
@@ -314,8 +335,8 @@ function ResultPanel(props: ResultPanelProps): JSX.Element {
                 onClose={() => {
                   setApplyOpen(false);
                 }}
-                onRecorded={sessionName => {
-                  setApplyNotice(sessionName);
+                onRecorded={(sessionName, batchCount) => {
+                  setApplyNotice({ batchCount, sessionName });
                 }}
               />
             </Show>

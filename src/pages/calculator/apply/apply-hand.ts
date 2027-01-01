@@ -54,13 +54,30 @@ export interface SessionSeat {
 /** Riichi declarer of one missing stick; `null` until chosen in the dialog. */
 export type StickDeclarer = Direction | null;
 
-/** Combined rule/seat check shown before the record button. */
+/** Problem recording this hand into the session, or `undefined` when it fits. */
 export function applyBlockReason(
   input: HandInput,
   session: Session,
   winnerSeat: Direction,
   locale: Locale,
   missingDeclarers: readonly StickDeclarer[] = [],
+): string | undefined {
+  return (
+    applyHandBlockReason(input, session, winnerSeat, locale) ??
+    potBlockReason(input, session, locale, missingDeclarers)
+  );
+}
+
+/**
+ * All hand-vs-session checks except the pot arithmetic, so a multi-winner
+ * validate each hand separately and judge the pot once for the nearest
+ * winner.
+ */
+export function applyHandBlockReason(
+  input: HandInput,
+  session: Session,
+  winnerSeat: Direction,
+  locale: Locale,
 ): string | undefined {
   const t = messagesFor(locale);
   const sessionReason = sessionBlockReason(session, input.rule, locale);
@@ -87,16 +104,6 @@ export function applyBlockReason(
   }
   if (session.honba !== input.honba) {
     return t.applyBlockHonba(session.honba, input.honba);
-  }
-  const potOutcome = planPotSettlement(input, session, missingDeclarers);
-  if (!potOutcome.ok) {
-    if (potOutcome.kind === 'declarer') {
-      return t.applyBlockPotDeclarer(potOutcome.need, potOutcome.pot);
-    }
-    if (potOutcome.kind === 'leftover') {
-      return t.applyBlockPotLeftover(potOutcome.pot, input.riichiSticks);
-    }
-    return t.applyBlockPotShort(potOutcome.need, potOutcome.pot);
   }
   if (input.winMethod !== 'ron') {
     return undefined;
@@ -213,6 +220,27 @@ export function playerDeltas(
   return Object.fromEntries(
     sessionSeats(session).map(item => [item.player.id, deltas[item.seat]]),
   );
+}
+
+/** Pot-arithmetic block of recording a hand, or `undefined` when it settles. */
+export function potBlockReason(
+  input: HandInput,
+  session: Session,
+  locale: Locale,
+  missingDeclarers: readonly StickDeclarer[] = [],
+): string | undefined {
+  const t = messagesFor(locale);
+  const potOutcome = planPotSettlement(input, session, missingDeclarers);
+  if (!potOutcome.ok) {
+    if (potOutcome.kind === 'declarer') {
+      return t.applyBlockPotDeclarer(potOutcome.need, potOutcome.pot);
+    }
+    if (potOutcome.kind === 'leftover') {
+      return t.applyBlockPotLeftover(potOutcome.pot, input.riichiSticks);
+    }
+    return t.applyBlockPotShort(potOutcome.need, potOutcome.pot);
+  }
+  return undefined;
 }
 
 /**

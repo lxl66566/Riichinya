@@ -17,7 +17,7 @@ import {
 export type RoundAdvance = 'renchan' | 'rotate';
 
 /**
- * Round patch after recording a new hand with a known winner: a dealer win
+ * Round patch after recording one hand with a known winner: a dealer win
  * repeats the hand (renchan, honba + 1 capped at MAX_HONBA), and any other
  * winner rotates the dealer through `nextRoundState`. Editing an existing entry
  * and manual entries without winner roles leave round state unchanged; deleting
@@ -27,13 +27,29 @@ export function advanceRoundForHand(
   session: Session,
   winnerPlayerId: string | undefined,
 ): SessionStatePatch | undefined {
-  if (winnerPlayerId === undefined) {
+  return advanceRoundForWinners(
+    session,
+    winnerPlayerId === undefined ? [] : [winnerPlayerId],
+  );
+}
+
+/**
+ * Round patch after recording one hand with several winners (a multi-ron): any
+ * winner sitting as dealer repeats the hand (renchan), otherwise the dealer
+ * rotates once through `nextRoundState`. The pot and honba already went to the
+ * winner nearest the discarder, so the hand advances one step as a whole.
+ */
+export function advanceRoundForWinners(
+  session: Session,
+  winnerPlayerIds: readonly string[],
+): SessionStatePatch | undefined {
+  if (winnerPlayerIds.length === 0) {
     return undefined;
   }
-  return nextRoundState(
-    session,
-    winnerPlayerId === session.dealerPlayerId ? 'renchan' : 'rotate',
+  const renchan = winnerPlayerIds.some(
+    playerId => playerId === session.dealerPlayerId,
   );
+  return nextRoundState(session, renchan ? 'renchan' : 'rotate');
 }
 
 /** Next round state after a hand: renchan keeps the dealer and adds a honba. */

@@ -21,6 +21,7 @@ export interface Messages {
   // --- dora indicators ---
   // --- apply to session dialog ---
   applyAddRiichi: (names: string) => string;
+  applyBlockDiscarderMismatch: (first: string, other: string) => string;
   applyBlockDiscarderMissing: (seat: string) => string;
   applyBlockedTag: string;
   applyBlockHonba: (sessionHonba: number, handHonba: number) => string;
@@ -29,12 +30,15 @@ export interface Messages {
   applyBlockPotDeclarer: (need: number, pot: number) => string;
   applyBlockPotLeftover: (pot: number, sticks: number) => string;
   applyBlockPotShort: (need: number, pot: number) => string;
+  applyBlockRonOnly: string;
   applyBlockRoundWind: (sessionWind: string, handWind: string) => string;
 
   applyBlockRuleMismatch: (sessionRule: string, handRule: string) => string;
   applyBlockSeatWind: (winnerSeat: string, handSeat: string) => string;
 
   applyBlockSelectSession: string;
+  applyBlockStashSession: string;
+  applyBlockWinnerDuplicate: (seat: string) => string;
   applyBlockWinnerIsDiscarder: string;
   applyBlockWinnerMissing: (seat: string) => string;
   applyDiscarder: (seat: string, name: string) => string;
@@ -46,9 +50,16 @@ export interface Messages {
   applyPot: (before: string) => string;
   applyPotAfter: (before: string, after: string) => string;
   applyRecorded: (name: string) => string;
+  applyRecordedBatch: (name: string, count: number) => string;
   applyRecordedRiichi: (names: string) => string;
+  applyRecordTogether: (count: number) => string;
   applySelectSession: string;
   applySessionField: string;
+  applyStashAction: string;
+  applyStashBadge: string;
+  applyStashCancel: string;
+  applyStashRemove: string;
+  applyStashSection: string;
   applyTitle: string;
   applyWinnerField: string;
   appTitle: string;
