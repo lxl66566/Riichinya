@@ -79,15 +79,15 @@ describe('round state progression', () => {
     expect(next.dealerPlayerId).toBe(session.players[1]?.id);
   });
 
-  it('stays at the final round marker instead of wrapping', () => {
+  it('wraps the full ladder back to east after its last hand', () => {
     const yonma = {
       ...sessionOf(),
       roundNumber: 4,
       roundWind: 'north' as const,
     };
     const yonmaNext = nextRoundState(yonma, 'rotate');
-    expect(yonmaNext.roundWind).toBeUndefined();
-    expect(yonmaNext.roundNumber).toBeUndefined();
+    expect(yonmaNext.roundWind).toBe('east');
+    expect(yonmaNext.roundNumber).toBe(1);
     expect(yonmaNext.dealerPlayerId).toBe(yonma.players[1]?.id);
 
     const sanma = {
@@ -96,8 +96,36 @@ describe('round state progression', () => {
       roundWind: 'west' as const,
     };
     const sanmaNext = nextRoundState(sanma, 'rotate');
-    expect(sanmaNext.roundWind).toBeUndefined();
-    expect(sanmaNext.roundNumber).toBeUndefined();
+    expect(sanmaNext.roundWind).toBe('east');
+    expect(sanmaNext.roundNumber).toBe(1);
+  });
+
+  it('keeps the wind when an east-only cycle wraps', () => {
+    const session = {
+      ...sessionOf('sanma'),
+      roundNumber: 3,
+      windCycle: 'east' as const,
+    };
+    const next = nextRoundState(session, 'rotate');
+
+    expect(next.roundWind).toBeUndefined();
+    expect(next.roundNumber).toBe(1);
+    expect(next.dealerPlayerId).toBe(session.players[1]?.id);
+  });
+
+  it('flows through an east-south cycle and wraps back to east', () => {
+    const session = { ...sessionOf(), windCycle: 'east-south' as const };
+
+    const intoSouth = nextRoundState({ ...session, roundNumber: 4 }, 'rotate');
+    expect(intoSouth.roundWind).toBe('south');
+    expect(intoSouth.roundNumber).toBe(1);
+
+    const wrapped = nextRoundState(
+      { ...session, roundNumber: 4, roundWind: 'south' as const },
+      'rotate',
+    );
+    expect(wrapped.roundWind).toBe('east');
+    expect(wrapped.roundNumber).toBe(1);
   });
 
   it('advances a new hand by its winner role and ignores missing winners', () => {
@@ -150,7 +178,7 @@ describe('round state progression', () => {
     expect(drawRoundPatch(capped, false).honba).toBe(MAX_HONBA);
   });
 
-  it('keeps the finished marker while still carrying the honba', () => {
+  it('wraps into east 1 while still carrying the honba', () => {
     const session = {
       ...sessionOf(),
       honba: 1,
@@ -159,8 +187,8 @@ describe('round state progression', () => {
     };
     const next = drawRoundPatch(session, false);
 
-    expect(next.roundNumber).toBeUndefined();
-    expect(next.roundWind).toBeUndefined();
+    expect(next.roundNumber).toBe(1);
+    expect(next.roundWind).toBe('east');
     expect(next.honba).toBe(2);
     expect(next.dealerPlayerId).toBe(session.players[1]?.id);
   });

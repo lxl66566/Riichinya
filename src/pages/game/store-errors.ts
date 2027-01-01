@@ -76,5 +76,7 @@ function describeFailure(failure: SessionFailure, t: Messages): string {
       return t.storeUncoveredPlayers;
     case 'unknownPlayers':
       return t.storeUnknownPlayers;
+    case 'windCycleInvalid':
+      return t.storeWindCycleInvalid;
   }
 }

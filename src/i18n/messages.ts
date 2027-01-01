@@ -7,6 +7,7 @@
  * live in `terms.ts` instead.
  */
 import type { RouteId } from '../app/router';
+import type { WindCycle } from '../core/rules';
 import type { LimitId } from '../core/types';
 import type { YakuGroup } from '../core/yaku-catalog';
 import { ja } from './ja';
@@ -467,6 +468,7 @@ export interface Messages {
   storeSessionNotFound: string;
   storeUncoveredPlayers: string;
   storeUnknownPlayers: string;
+  storeWindCycleInvalid: string;
   // --- table settings dialog ---
   tableRuleSwitchBlocked: (count: number, expected: number) => string;
   tableSeatsHint: string;
@@ -495,6 +497,10 @@ export interface Messages {
   updateReload: string;
   waitLabel: string;
   warningAria: string;
+  /** Field label of the round-wind cycle picker in the round dialog. */
+  windCycle: string;
+  /** Name of one round-wind cycle option, e.g. 东风轮. */
+  windCycleName: (cycle: WindCycle) => string;
   winGroup: string;
   /** Accessible label of the win-method segmented control: 和了方式 / 和了方法. */
   winMethodField: string;

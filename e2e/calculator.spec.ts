@@ -682,7 +682,7 @@ test('calculator prefills the active session tab state as defaults', async ({
   await honbaUp.click();
   await honbaUp.click();
   await roundDialog
-    .getByRole('group', { name: '场风' })
+    .getByRole('group', { exact: true, name: '场风' })
     .getByRole('button', { name: '南' })
     .click();
   await roundDialog.getByRole('button', { name: '保存' }).click();
@@ -841,7 +841,7 @@ test('blocks a hand whose round wind differs from the table', async ({
   await page.getByRole('button', { name: '调整局况' }).click();
   const roundDialog = page.getByRole('dialog', { name: '调整局况' });
   await roundDialog
-    .getByRole('group', { name: '场风' })
+    .getByRole('group', { exact: true, name: '场风' })
     .getByRole('button', { name: '南' })
     .click();
   await roundDialog.getByRole('button', { name: '保存' }).click();

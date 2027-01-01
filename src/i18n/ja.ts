@@ -521,12 +521,13 @@ export const ja: Messages = {
   storeRiichiEntryInvalid:
     '立直の記録は 1 名が 1000 点単位の立直棒を支払い、同額を供託に入れる必要があります。',
   storeRoundNumberInvalid: count => `局数は正の整数です。現在 ${String(count)}`,
-  storeRoundWindInvalid: '場風がこのルールにありません。',
+  storeRoundWindInvalid: '場風が選択した場風戦にありません。',
   storeRulePlayerCount: (count, expected) =>
     `この対局には ${String(expected)} 名のプレイヤーが必要です。現在は ${String(count)} 名です。`,
   storeSessionNotFound: '対局は既に存在しません。対局を開き直してください。',
   storeUncoveredPlayers: '和了と流局の記録は全プレイヤーを含む必要があります。',
   storeUnknownPlayers: '記録に対局にいないプレイヤーが含まれています。',
+  storeWindCycleInvalid: '場風戦がこのルールにありません。',
   tableRuleSwitchBlocked: (count, expected) =>
     `この対局には ${String(count)} 名のプレイヤーがいますが、ルールの切り替えには ${String(expected)} 名が必要です。先に記録をすべて削除してください。`,
   tableSeatsHint:
@@ -557,6 +558,14 @@ export const ja: Messages = {
   updateReload: '更新',
   waitLabel: '待ち',
   warningAria: 'ヒント',
+  windCycle: '場風戦',
+  windCycleName: cycle =>
+    ({
+      east: '東風戦',
+      'east-south': '東南戦',
+      'east-south-west': '東南西戦',
+      'east-south-west-north': '東南西北戦',
+    })[cycle],
   winGroup: '和了',
   winMethodField: '和了方法',
   winMethodGroup: '和了方法',

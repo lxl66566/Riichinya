@@ -1,10 +1,9 @@
-import { seatsFor } from '../../core/rules';
+import { WIND_CYCLE_WINDS } from '../../core/rules';
 /**
  * Round progression helpers. The table stores its current dealer, round wind,
- * hand number and honba explicitly; the quick actions only propose the next
- * values and never touch recorded entries.
+ * hand number, honba and wind cycle explicitly; the quick actions only propose
+ * the next values and never touch recorded entries.
  */
-import type { Direction } from '../../core/types';
 import { seatLabel } from '../../i18n/terms';
 import {
   dealerSeatIndex,
@@ -81,20 +80,19 @@ export function nextRoundState(
     session.players[0];
   const nextNumber = session.roundNumber + 1;
   if (nextNumber > RULE_PLAYER_COUNT[session.rule]) {
-    const nextWind = followingWind(session);
-    // The last wind of the rule has no further round; rotating keeps the
-    // finished marker instead of wrapping back to its first hand.
+    // The wind cycle wraps: the last hand of the cycle flows back into its
+    // first wind instead of stopping.
+    const winds = WIND_CYCLE_WINDS[session.windCycle];
+    const index = winds.indexOf(session.roundWind);
+    const nextWind = winds[(index + 1) % winds.length] ?? session.roundWind;
+    const base = {
+      dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
+      honba: 0,
+      roundNumber: 1,
+    };
     return nextWind === session.roundWind
-      ? {
-          dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
-          honba: 0,
-        }
-      : {
-          dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
-          honba: 0,
-          roundNumber: 1,
-          roundWind: nextWind,
-        };
+      ? base
+      : { ...base, roundWind: nextWind };
   }
   return {
     dealerPlayerId: nextDealer?.id ?? session.dealerPlayerId,
@@ -106,11 +104,4 @@ export function nextRoundState(
 /** Round marker stored in records, e.g. `東1局`. */
 export function roundLabelText(session: Session): string {
   return `${seatLabel(session.roundWind, 'ja')}${String(session.roundNumber)}局`;
-}
-
-/** Next wind in the rule's seat order, or the same wind at the last one. */
-function followingWind(session: Session): Direction {
-  const winds = seatsFor(session.rule);
-  const index = winds.indexOf(session.roundWind);
-  return winds[Math.min(index + 1, winds.length - 1)] ?? session.roundWind;
 }

@@ -39,6 +39,40 @@ const SEATS: Record<RuleKind, readonly Direction[]> = {
   yonma: ['east', 'south', 'west', 'north'],
 };
 
+/** Round-wind ladder a session cycles through; prefixes of the seat order. */
+export type WindCycle =
+  | 'east'
+  | 'east-south'
+  | 'east-south-west'
+  | 'east-south-west-north';
+
+/** Winds of each cycle, in turn order; the cycle repeats from its first wind. */
+export const WIND_CYCLE_WINDS: Record<WindCycle, readonly Direction[]> = {
+  east: ['east'],
+  'east-south': ['east', 'south'],
+  'east-south-west': ['east', 'south', 'west'],
+  'east-south-west-north': ['east', 'south', 'west', 'north'],
+};
+
+export const WIND_CYCLES = [
+  'east',
+  'east-south',
+  'east-south-west',
+  'east-south-west-north',
+] as const satisfies readonly WindCycle[];
+
+/** Wind cycles each rule kind offers; sanma has no north round. */
+export const RULE_WIND_CYCLES: Record<RuleKind, readonly WindCycle[]> = {
+  sanma: ['east', 'east-south', 'east-south-west'],
+  yonma: WIND_CYCLES,
+};
+
+/** Wind cycle a session starts on: the rule's full seat ladder. */
+export const DEFAULT_WIND_CYCLE: Record<RuleKind, WindCycle> = {
+  sanma: 'east-south-west',
+  yonma: 'east-south-west-north',
+};
+
 /** One capped han tier; `hanMin` is the lowest han that reaches the tier. */
 interface HanTier {
   base: number;

@@ -14,7 +14,14 @@ import type { YakuName } from 'riichi-score';
 import * as v from 'valibot';
 
 import { RIICHI_STICK_VALUE } from '../core/payments';
-import { seatsFor } from '../core/rules';
+import {
+  DEFAULT_WIND_CYCLE,
+  RULE_WIND_CYCLES,
+  seatsFor,
+  WIND_CYCLE_WINDS,
+  WIND_CYCLES,
+  type WindCycle,
+} from '../core/rules';
 import type { Direction, LimitId, RuleKind, WinMethod } from '../core/types';
 import {
   copyStoredRaw,
@@ -131,12 +138,15 @@ export interface Session {
   name: string;
   players: SessionPlayer[];
   returnScore: number;
+  /** Hand number within the current round wind. */
   roundNumber: number;
   roundWind: Direction;
   rule: RuleKind;
   startScore: number;
   /** Uma in 1000-point units, indexed by rank - 1. */
   uma: number[];
+  /** Round-wind ladder the marker cycles through. */
+  windCycle: WindCycle;
 }
 
 export interface SessionEntry {
@@ -315,6 +325,7 @@ const sessionShapeSchema = v.object({
   rule: v.picklist(['sanma', 'yonma']),
   startScore: integerSchema,
   uma: v.array(integerSchema),
+  windCycle: v.optional(v.picklist(WIND_CYCLES)),
 });
 
 const sessionSchema = v.pipe(
@@ -328,6 +339,7 @@ const sessionSchema = v.pipe(
     honba: Math.min(raw.honba ?? 0, MAX_HONBA),
     roundNumber: raw.roundNumber ?? 1,
     roundWind: raw.roundWind ?? 'east',
+    windCycle: raw.windCycle ?? DEFAULT_WIND_CYCLE[raw.rule],
   })),
 );
 
@@ -396,7 +408,8 @@ export type SessionFailure =
   | { code: 'sessionNotFound'; sessionId: string }
   | { code: 'umaCount'; count: number; expected: number }
   | { code: 'uncoveredPlayers'; entryId: string }
-  | { code: 'unknownPlayers'; entryId: string; playerIds: string[] };
+  | { code: 'unknownPlayers'; entryId: string; playerIds: string[] }
+  | { code: 'windCycleInvalid' };
 
 export interface SessionsStore extends PersistentSignal<Session[]> {
   /** Appends entries and applies a round-state patch in one atomic write. */
@@ -424,6 +437,7 @@ export interface SessionStatePatch {
   honba?: number;
   roundNumber?: number;
   roundWind?: Direction;
+  windCycle?: WindCycle;
 }
 
 /** Table values a created session can still correct; omitted fields stay as stored. */
@@ -530,6 +544,7 @@ export function createSession(input: CreateSessionInput): Session {
     rule: input.rule,
     startScore: preset.startScore,
     uma: [...preset.uma],
+    windCycle: DEFAULT_WIND_CYCLE[input.rule],
   };
 }
 
@@ -881,9 +896,14 @@ export function sessionIssues(session: Session): string[] {
       `session ${session.id} has dealer ${session.dealerPlayerId} outside its players`,
     );
   }
-  if (!seatsFor(session.rule).includes(session.roundWind)) {
+  if (!RULE_WIND_CYCLES[session.rule].includes(session.windCycle)) {
     issues.push(
-      `session ${session.id} has round wind ${session.roundWind} outside its rule`,
+      `session ${session.id} has wind cycle ${session.windCycle} outside its rule`,
+    );
+  }
+  if (!WIND_CYCLE_WINDS[session.windCycle].includes(session.roundWind)) {
+    issues.push(
+      `session ${session.id} has round wind ${session.roundWind} outside its wind cycle`,
     );
   }
   if (!Number.isInteger(session.roundNumber) || session.roundNumber < 1) {
@@ -992,6 +1012,7 @@ export function updateSessionState(
   const honba = patch.honba ?? session.honba;
   const roundNumber = patch.roundNumber ?? session.roundNumber;
   const roundWind = patch.roundWind ?? session.roundWind;
+  const windCycle = patch.windCycle ?? session.windCycle;
   const failures: SessionFailure[] = [];
   if (!session.players.some(player => player.id === dealerPlayerId)) {
     failures.push({ code: 'dealerNotFound', playerId: dealerPlayerId });
@@ -1002,7 +1023,10 @@ export function updateSessionState(
   if (!Number.isInteger(roundNumber) || roundNumber < 1) {
     failures.push({ code: 'roundNumberInvalid', count: roundNumber });
   }
-  if (!seatsFor(session.rule).includes(roundWind)) {
+  if (!RULE_WIND_CYCLES[session.rule].includes(windCycle)) {
+    failures.push({ code: 'windCycleInvalid' });
+  }
+  if (!WIND_CYCLE_WINDS[windCycle].includes(roundWind)) {
     failures.push({ code: 'roundWindInvalid' });
   }
   if (failures.length > 0) {
@@ -1014,6 +1038,7 @@ export function updateSessionState(
     honba,
     roundNumber,
     roundWind,
+    windCycle,
   };
   assertSessionsSchema([next]);
   return next;
@@ -1071,6 +1096,9 @@ export function updateSessionTable(
     }
     players = ordered;
   }
+  const windCycle = RULE_WIND_CYCLES[rule].includes(session.windCycle)
+    ? session.windCycle
+    : DEFAULT_WIND_CYCLE[rule];
   const next: Session = {
     ...session,
     dealerPlayerId: players.some(player => player.id === session.dealerPlayerId)
@@ -1078,9 +1106,16 @@ export function updateSessionTable(
       : (players[0]?.id ?? session.dealerPlayerId),
     players,
     returnScore: patch.returnScore ?? session.returnScore,
+    // A rule switch keeps the wind cycle when the new rule offers it;
+    // otherwise the table falls back to the new rule's full ladder and snaps
+    // the round marker into it.
+    roundWind: WIND_CYCLE_WINDS[windCycle].includes(session.roundWind)
+      ? session.roundWind
+      : (WIND_CYCLE_WINDS[windCycle][0] ?? session.roundWind),
     rule,
     startScore: patch.startScore ?? session.startScore,
     uma,
+    windCycle,
   };
   assertSessionsSchema([next]);
   const issues = sessionIssues(next);
@@ -1330,7 +1365,7 @@ function failureMessage(failure: SessionFailure): string {
     case 'roundNumberInvalid':
       return `round number must be a positive integer, got ${String(failure.count)}`;
     case 'roundWindInvalid':
-      return 'round wind is not part of the rule';
+      return 'round wind is not part of the wind cycle';
     case 'ruleSeats':
       return `rule switch needs ${String(failure.expected)} seats, the log covers ${String(failure.count)}`;
     case 'sessionNotFound':
@@ -1341,6 +1376,8 @@ function failureMessage(failure: SessionFailure): string {
       return `entry ${failure.entryId} must cover every player`;
     case 'unknownPlayers':
       return `entry ${failure.entryId} references unknown players: ${failure.playerIds.join(', ')}`;
+    case 'windCycleInvalid':
+      return 'wind cycle is not part of the rule';
   }
 }
 

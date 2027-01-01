@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS = [
   {
     id: 'adjust',
     image: step5,
-    summary: '手动改场风、局数、本场与亲家',
+    summary: '手动改场风轮转、场风、局数、本场与亲家',
     title: '调整局况',
   },
 ] as const satisfies readonly TutorialStep[];

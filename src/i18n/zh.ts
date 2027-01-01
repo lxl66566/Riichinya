@@ -496,12 +496,13 @@ export const zh: Messages = {
     '立直记录必须由一名玩家支付整千点的立直棒，并等额进入供托。',
   storeRoundNumberInvalid: count =>
     `局数必须是正整数，当前为 ${String(count)}。`,
-  storeRoundWindInvalid: '场风与当前桌型不匹配。',
+  storeRoundWindInvalid: '场风与所选场风轮转不匹配。',
   storeRulePlayerCount: (count, expected) =>
     `该对局需要 ${String(expected)} 名玩家，当前为 ${String(count)} 名。`,
   storeSessionNotFound: '对局已不存在，请重新打开对局。',
   storeUncoveredPlayers: '和了与流局记录必须覆盖全部玩家。',
   storeUnknownPlayers: '记录里含有对局中不存在的玩家。',
+  storeWindCycleInvalid: '场风轮转与当前桌型不匹配。',
   tableRuleSwitchBlocked: (count, expected) =>
     `该对局有 ${String(count)} 名玩家，切换规则需要 ${String(expected)} 名；请先删除全部记录再切换。`,
   tableSeatsHint:
@@ -532,6 +533,14 @@ export const zh: Messages = {
   updateReload: '刷新',
   waitLabel: '待',
   warningAria: '提示',
+  windCycle: '场风轮转',
+  windCycleName: cycle =>
+    ({
+      east: '东风轮',
+      'east-south': '东南轮',
+      'east-south-west': '东南西轮',
+      'east-south-west-north': '东南西北轮',
+    })[cycle],
   winGroup: '和了',
   winMethodField: '和了方式',
   winMethodGroup: '和了方法',

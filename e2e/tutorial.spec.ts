@@ -13,7 +13,7 @@ const STEPS = [
   { summary: '谁立直，就点谁那一行的「立直」', title: '立直记分' },
   { summary: '拖动多选手牌，再点吃、碰或杠', title: '吃碰杠' },
   { summary: '选好场次与和了者后提交', title: '记入牌局' },
-  { summary: '手动改场风、局数、本场与亲家', title: '调整局况' },
+  { summary: '手动改场风轮转、场风、局数、本场与亲家', title: '调整局况' },
 ] as const;
 
 /** Waits until the visible tutorial picture has decoded. */

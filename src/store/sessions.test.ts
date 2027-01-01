@@ -1081,7 +1081,15 @@ describe('round state', () => {
     expect(session.roundWind).toBe('east');
     expect(session.roundNumber).toBe(1);
     expect(session.honba).toBe(0);
+    expect(session.windCycle).toBe('east-south-west-north');
     expect(dealerSeatIndex(session)).toBe(0);
+  });
+
+  it('defaults a stored session without a wind cycle to the full ladder', () => {
+    const stored = { ...yonmaSession(), windCycle: undefined };
+    const parsed = v.parse(sessionsSchema, [stored]);
+
+    expect(parsed[0]?.windCycle).toBe('east-south-west-north');
   });
 
   it('applies an addEntries round patch in the same store write', () => {
@@ -1165,6 +1173,40 @@ describe('round state', () => {
     expect(
       rejection(() => updateSessionState(sanma, { roundWind: 'north' })),
     ).toEqual([{ code: 'roundWindInvalid' }]);
+  });
+
+  it('rejects a wind cycle the rule does not offer and winds outside the cycle', () => {
+    const yonma = yonmaSession();
+    const sanma = createSession({
+      createdAt: CREATED_AT,
+      name: '三麻',
+      playerNames: ['甲', '乙', '丙'],
+      rule: 'sanma',
+    });
+
+    expect(
+      rejection(() =>
+        updateSessionState(sanma, { windCycle: 'east-south-west-north' }),
+      ),
+    ).toEqual([{ code: 'windCycleInvalid' }]);
+    expect(
+      rejection(() =>
+        updateSessionState(yonma, { roundWind: 'west', windCycle: 'east' }),
+      ),
+    ).toEqual([{ code: 'roundWindInvalid' }]);
+  });
+
+  it('applies a shortened wind cycle together with a matching wind', () => {
+    const session = yonmaSession();
+
+    const next = updateSessionState(session, {
+      roundNumber: 2,
+      roundWind: 'south',
+      windCycle: 'east-south',
+    });
+    expect(next.windCycle).toBe('east-south');
+    expect(next.roundWind).toBe('south');
+    expect(next.roundNumber).toBe(2);
   });
 
   it('fills round defaults when loading a session stored before round state', () => {

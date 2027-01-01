@@ -418,6 +418,59 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
   expectNoPageErrors(errors);
 });
 
+test('cycles a shortened wind ladder instead of leaving the rule winds', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '轮转牌局', playerNames: PLAYERS });
+
+  // The round dialog offers only the winds of the selected ladder.
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { exact: true, name: '场风轮转' })
+    .getByRole('button', { name: '东风轮' })
+    .click();
+  await expect(
+    roundDialog
+      .getByRole('group', { exact: true, name: '场风' })
+      .getByRole('button'),
+  ).toHaveCount(1);
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
+
+  // A child win advances the hand; past the ladder's last hand the marker
+  // wraps back into east 1 instead of leaving the ladder.
+  const recordChildWin = async (
+    winner: string,
+    discarder: string,
+  ): Promise<void> => {
+    await page.getByRole('button', { name: '快速和了' }).click();
+    const hand = page.getByRole('dialog', { name: '快速和了' });
+    await hand
+      .getByRole('group', { name: '和了者' })
+      .getByRole('button', { name: winner })
+      .click();
+    await hand
+      .getByRole('group', { name: '放铳者' })
+      .getByRole('button', { name: discarder })
+      .click();
+    await hand.getByRole('button', { name: '记录和了' }).click();
+    await expect(hand).toBeHidden();
+  };
+  await recordChildWin('玩家乙', '玩家丙');
+  await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
+  await recordChildWin('玩家丙', '玩家乙');
+  await expect(page.getByText('東3局 · 0本场 · 亲家 玩家丙')).toBeVisible();
+  await recordChildWin('玩家丁', '玩家乙');
+  await expect(page.getByText('東4局 · 0本场 · 亲家 玩家丁')).toBeVisible();
+  await recordChildWin('玩家甲', '玩家乙');
+  await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
+
+  expectNoPageErrors(errors);
+});
+
 test('renders the whole app in Japanese after the switch', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');

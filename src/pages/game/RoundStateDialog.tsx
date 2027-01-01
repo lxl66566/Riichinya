@@ -6,7 +6,11 @@ import NumberStepper from '../../components/ui/NumberStepper';
 import SegmentedControl, {
   type SegmentedOption,
 } from '../../components/ui/SegmentedControl';
-import { seatsFor } from '../../core/rules';
+import {
+  RULE_WIND_CYCLES,
+  WIND_CYCLE_WINDS,
+  type WindCycle,
+} from '../../core/rules';
 import type { Direction } from '../../core/types';
 import { seatLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
@@ -25,11 +29,12 @@ export interface RoundStateDialogProps {
   session: Session;
 }
 
-/** Corrects the current dealer, round wind, hand number and honba. */
+/** Corrects the current wind cycle, dealer, round wind, hand number and honba. */
 function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
   const t = useMessages();
   const locale = useLocale();
   const stored = untrack(() => props.session);
+  const [windCycle, setWindCycle] = createSignal<WindCycle>(stored.windCycle);
   const [roundWind, setRoundWind] = createSignal<Direction>(stored.roundWind);
   const [roundNumber, setRoundNumber] = createSignal(stored.roundNumber);
   const [honba, setHonba] = createSignal(stored.honba);
@@ -38,8 +43,14 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
   );
   const [error, setError] = createSignal('');
 
+  const cycleOptions = createMemo<readonly SegmentedOption<WindCycle>[]>(() =>
+    RULE_WIND_CYCLES[props.session.rule].map(cycle => ({
+      label: t().windCycleName(cycle),
+      value: cycle,
+    })),
+  );
   const windOptions = createMemo<readonly SegmentedOption<Direction>[]>(() =>
-    seatsFor(props.session.rule).map(wind => ({
+    WIND_CYCLE_WINDS[windCycle()].map(wind => ({
       label: seatLabel(wind, locale()),
       value: wind,
     })),
@@ -57,6 +68,7 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
       honba: honba(),
       roundNumber: roundNumber(),
       roundWind: roundWind(),
+      windCycle: windCycle(),
     }),
   );
 
@@ -66,6 +78,7 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
       honba: honba(),
       roundNumber: roundNumber(),
       roundWind: roundWind(),
+      windCycle: windCycle(),
     });
     if (failure === undefined) {
       props.onClose();
@@ -89,6 +102,22 @@ function RoundStateDialog(props: RoundStateDialogProps): JSX.Element {
       title={t().roundStateAdjust}
     >
       <div class="game-form">
+        <div class="game-field">
+          <span class="game-field-label">{t().windCycle}</span>
+          <SegmentedControl
+            label={t().windCycle}
+            onChange={value => {
+              setWindCycle(value);
+              const winds = WIND_CYCLE_WINDS[value];
+              if (!winds.includes(roundWind())) {
+                setRoundWind(winds[0] ?? roundWind());
+              }
+              setError('');
+            }}
+            options={cycleOptions()}
+            value={windCycle()}
+          />
+        </div>
         <div class="game-field">
           <span class="game-field-label">{t().roundWind}</span>
           <SegmentedControl
