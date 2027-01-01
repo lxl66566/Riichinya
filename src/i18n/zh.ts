@@ -158,6 +158,7 @@ export const zh: Messages = {
   fuHan: (fu, han) => `${String(fu)}符 ${String(han)}翻`,
   // --- hand entry details ---
   fuItemColumn: '项目',
+  fullscreenEmptyMove: '移动空位',
   fullscreenEnter: '全屏',
   fullscreenExitHint: '点击空白处退出全屏',
   fullscreenRotate: '旋转座位',

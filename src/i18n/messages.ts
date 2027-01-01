@@ -150,6 +150,7 @@ export interface Messages {
   fuHan: (fu: number, han: number) => string;
   // --- hand entry details ---
   fuItemColumn: string;
+  fullscreenEmptyMove: string;
   fullscreenEnter: string;
   fullscreenExitHint: string;
   fullscreenRotate: string;

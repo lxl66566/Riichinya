@@ -13,11 +13,22 @@ import {
   lockPageScroll,
   unlockPageScroll,
 } from '../../components/ui/scroll-lock';
-import { seatLabel, type SeatRelation } from '../../i18n/terms';
+import { seatLabel } from '../../i18n/terms';
 import { useLocale, useMessages } from '../../i18n/use-messages';
 import { type Session, seatDirectionOf } from '../../store/sessions';
 import { type BoardRow, boardRows } from './board';
 import { deltaTone, formatPoints, potText, signedPoints } from './deltas';
+import {
+  type DiffRelation,
+  emptySeatPosition,
+  nextEmptySlot,
+  RELATION_ARROW,
+  RELATION_ORDER,
+  relationBetween,
+  seatPosition,
+  type SeatPosition,
+  TURN_ORDER,
+} from './fullscreen-layout';
 import { roundLabelText } from './round-state';
 
 export interface ScoreBoardFullscreenProps {
@@ -25,42 +36,6 @@ export interface ScoreBoardFullscreenProps {
   onRiichi: (playerId: string) => void;
   session: Session;
 }
-
-/** Relation one seat reads a diff under, in reading order. */
-type DiffRelation = Exclude<SeatRelation, 'self'>;
-
-/** Screen sides, in counterclockwise turn order. */
-type SeatPosition = 'bottom' | 'left' | 'right' | 'top';
-
-const TURN_ORDER: readonly SeatPosition[] = ['bottom', 'right', 'top', 'left'];
-
-// Static values feed the uno extractor, which scans JSX only, so this file
-// needs an explicit include for the icon names below.
-// @unocss-include
-const RELATION_ARROW: Record<DiffRelation, string> = {
-  kamicha: 'i-lucide-arrow-left',
-  opposite: 'i-lucide-arrow-up',
-  shimocha: 'i-lucide-arrow-right',
-};
-
-/** Entry order on a panel: kamicha, opposite, shimocha, left to right. */
-const RELATION_ORDER: Record<DiffRelation, number> = {
-  kamicha: 0,
-  opposite: 1,
-  shimocha: 2,
-};
-
-/**
- * Screen side per seat index in turn order: the next player sits to the right
- * (shimocha), so four seats run bottom/right/top/left; a three-seat table keeps
- * both opponents on the sides and a two-seat table puts them opposite.
- */
-const POSITIONS_BY_PLAYERS: ReadonlyMap<number, readonly SeatPosition[]> =
-  new Map([
-    [2, ['bottom', 'top']],
-    [3, ['bottom', 'right', 'left']],
-    [4, ['bottom', 'right', 'top', 'left']],
-  ]);
 
 /** One diff entry of a seat: the other player and this seat's lead over them. */
 interface SeatDiff {
@@ -71,66 +46,28 @@ interface SeatDiff {
   value: number;
 }
 
-function positionForSeat(
-  playerCount: number,
-  seat: number,
-  rotation: number,
-): SeatPosition {
-  const base = POSITIONS_BY_PLAYERS.get(playerCount)?.[seat] ?? 'bottom';
-  return rotatePosition(base, rotation);
-}
-
-/**
- * How `otherSeat` reads from `seat`: the seat after it is the shimocha on its
- * right, the seat before it is the kamicha on its left, and a four-seat table
- * also has the opposite seat across.
- */
-function relationBetween(
-  playerCount: number,
-  seat: number,
-  otherSeat: number,
-): DiffRelation {
-  const offset = (otherSeat - seat + playerCount) % playerCount;
-  if (playerCount === 2) {
-    return 'opposite';
-  }
-  if (offset === 1) {
-    return 'shimocha';
-  }
-  if (offset === playerCount - 1) {
-    return 'kamicha';
-  }
-  return 'opposite';
-}
-
-/** Position after rotating the whole table by `rotation` quarter turns. */
-function rotatePosition(
-  position: SeatPosition,
-  rotation: number,
-): SeatPosition {
-  const index = TURN_ORDER.indexOf(position);
-  return TURN_ORDER[(index + rotation) % TURN_ORDER.length] ?? position;
-}
-
 /**
  * Fullscreen table for a shared screen: each player gets a panel facing their
  * side, always showing that seat's own lead over the other seats under an
  * arrow pointing at them. The centre button rotates the layout a quarter
- * turn, so the unoccupied 三麻 edge can sit where the physical table has no
- * player. A press on the backdrop closes the mode.
+ * turn; on a 三麻 table the dashed empty seat is a button that walks the
+ * unoccupied edge one step along the turn order per press, so the gap can sit
+ * between any pair of seats. A press on the backdrop closes the mode.
  */
 function ScoreBoardFullscreen(props: ScoreBoardFullscreenProps): JSX.Element {
   const t = useMessages();
   const locale = useLocale();
   /** Quarter turns of the whole layout, counterclockwise. */
   const [rotation, setRotation] = createSignal(0);
+  /** Cycle slot of the 三麻 empty seat; the default keeps it opposite the dealer. */
+  const [emptySlot, setEmptySlot] = createSignal(2);
   let dialog: HTMLDialogElement | undefined;
   let pressedOnBackdrop = false;
   /** Wake lock handle while the fullscreen table is open. */
   let wakeLock: undefined | WakeLockSentinel;
 
   const rows = createMemo(() => boardRows(props.session).rows);
-  const isSanma = (): boolean => props.session.rule === 'sanma';
+  const playerCount = (): number => props.session.players.length;
 
   const acquireWakeLock = (): void => {
     if (!('wakeLock' in navigator)) {
@@ -188,13 +125,9 @@ function ScoreBoardFullscreen(props: ScoreBoardFullscreenProps): JSX.Element {
         <For each={rows()}>
           {row => {
             const position = (): SeatPosition =>
-              positionForSeat(
-                props.session.players.length,
-                row.seat,
-                rotation(),
-              );
+              seatPosition(playerCount(), row.seat, rotation(), emptySlot());
             const diffs = (): SeatDiff[] =>
-              seatDiffs(props.session.players.length, row, rows());
+              seatDiffs(playerCount(), row, rows());
             return (
               <div class={`game-fs-zone game-fs-zone--${position()}`}>
                 <div class="game-fs-rotator">
@@ -258,16 +191,25 @@ function ScoreBoardFullscreen(props: ScoreBoardFullscreenProps): JSX.Element {
             );
           }}
         </For>
-        <Show when={isSanma()}>
-          <div
-            class={`game-fs-zone game-fs-zone--${rotatePosition('top', rotation())}`}
-          >
-            <div class="game-fs-rotator">
-              <div class="game-fs-card game-fs-empty">
-                {seatLabel('north', locale())}
+        <Show when={emptySeatPosition(playerCount(), rotation(), emptySlot())}>
+          {position => (
+            <div class={`game-fs-zone game-fs-zone--${position()}`}>
+              <div class="game-fs-rotator">
+                <button
+                  aria-label={t().fullscreenEmptyMove}
+                  class="game-fs-card game-fs-empty"
+                  onClick={() => {
+                    setEmptySlot(current => nextEmptySlot(current));
+                  }}
+                  title={t().fullscreenEmptyMove}
+                  type="button"
+                >
+                  <span aria-hidden="true" class="i-lucide-move h-3.5 w-3.5" />
+                  {seatLabel('north', locale())}
+                </button>
               </div>
             </div>
-          </div>
+          )}
         </Show>
         <div class="game-fs-center">
           <p class="game-fs-round m-0">

@@ -166,6 +166,7 @@ export const ja: Messages = {
   fuHan: (fu, han) => `${String(fu)}符 ${String(han)}飜`,
   // --- hand entry details ---
   fuItemColumn: '項目',
+  fullscreenEmptyMove: '空席を移動',
   fullscreenEnter: '全画面',
   fullscreenExitHint: '空白をタップして全画面を終了',
   fullscreenRotate: '座席を回転',

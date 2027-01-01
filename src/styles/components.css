@@ -654,7 +654,7 @@ button.tile:hover:not(:disabled) {
  * the seat they sit at; side strips carry them in a square rotator so the
  * rotated card sizes against the strip length. Empty grid space ignores
  * pointer events, which lets a click on the backdrop close the overlay while
- * card clicks stay inside.
+ * card clicks stay inside; the empty seat card opts back in as a button.
  */
 .game-fs-dialog {
   position: fixed;
@@ -768,18 +768,31 @@ button.tile:hover:not(:disabled) {
   box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
 }
 
+/*
+ * The empty 三麻 seat is a button: a press walks the unoccupied edge one step
+ * along the turn order, swapping it with the one seat it passes.
+ */
 .game-fs-empty {
-  pointer-events: none;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 14px;
+  gap: 6px;
+  appearance: none;
+  padding: 4px 14px;
   border: 1px dashed var(--table-panel-border);
   border-radius: var(--radius-pill);
+  background: transparent;
   color: var(--table-text-muted);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.6;
+  cursor: pointer;
+}
+
+.game-fs-empty:hover {
+  border-color: var(--table-text-muted);
+  background: var(--table-panel-strong);
 }
 
 .game-fs-body {

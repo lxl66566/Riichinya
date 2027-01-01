@@ -1556,6 +1556,32 @@ test('fullscreen sanma table marks and moves the unoccupied seat', async ({
     玩家甲: 'left',
   });
 
+  // Pressing the empty seat walks it one edge along the turn order, swapping
+  // it with the one player it passes, and a full lap restores the layout.
+  const emptySeat = dialog.locator('.game-fs-empty');
+  await emptySeat.click();
+  expect(await seatSides()).toEqual({
+    北: 'top',
+    玩家丙: 'right',
+    玩家乙: 'bottom',
+    玩家甲: 'left',
+  });
+  await emptySeat.click();
+  expect(await seatSides()).toEqual({
+    北: 'left',
+    玩家丙: 'top',
+    玩家乙: 'right',
+    玩家甲: 'bottom',
+  });
+  await emptySeat.click();
+  await emptySeat.click();
+  expect(await seatSides()).toEqual({
+    北: 'right',
+    玩家丙: 'top',
+    玩家乙: 'bottom',
+    玩家甲: 'left',
+  });
+
   // A press on the empty table centre leaves fullscreen.
   await page.mouse.click(640, 240);
   await expect(dialog).toBeHidden();
