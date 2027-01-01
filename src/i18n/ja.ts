@@ -150,9 +150,9 @@ export const ja: Messages = {
   entryHandPotHint: pot => `和了は現在の供託 ${pot} 点をすべて回収します。`,
   entryLiveSum: sum => ` 現在の合計 ${sum}。`,
   entryModeField: '入力方法',
+  entryNoteDefault: '手動記録',
   entryNoteField: '説明',
-  entryNotePlaceholder: '例 東1局 ロン',
-  entryNoteRequired: '記録の説明を入力してください',
+  entryNotePlaceholder: '任意，例 東1局 ロン',
   entryPointsInteger: name => `${name} の点数は整数で入力してください`,
   entryRiichiSticksRequired: '立直棒の数は正の整数で入力してください',
   entrySumHint:

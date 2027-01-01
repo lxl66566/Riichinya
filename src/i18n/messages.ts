@@ -135,10 +135,9 @@ export interface Messages {
   entryHandPotHint: (pot: string) => string;
   entryLiveSum: (sum: string) => string;
   entryModeField: string;
+  entryNoteDefault: string;
   entryNoteField: string;
-
   entryNotePlaceholder: string;
-  entryNoteRequired: string;
   entryPointsInteger: (name: string) => string;
   entryRiichiSticksRequired: string;
   entrySumHint: string;

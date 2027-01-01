@@ -194,10 +194,6 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       return;
     }
     const entryLabel = label().trim();
-    if (entryLabel === '') {
-      setError(t().entryNoteRequired);
-      return;
-    }
     const deltas: Record<string, number> = {};
     for (const player of props.session.players) {
       const value = parseIntegerInput(deltaTexts()[player.id] ?? '0');
@@ -224,7 +220,7 @@ function EntryDialog(props: EntryDialogProps): JSX.Element {
       // An edited label is the source of truth; a stored detail no longer is.
       detail: undefined,
       kind: kind(),
-      label: entryLabel,
+      label: entryLabel === '' ? t().entryNoteDefault : entryLabel,
       potDelta,
     });
     if (failure === undefined) {

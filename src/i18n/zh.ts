@@ -142,9 +142,9 @@ export const zh: Messages = {
   entryHandPotHint: pot => `和了会取走当前全部供托 ${pot} 点。`,
   entryLiveSum: sum => ` 当前合计 ${sum}。`,
   entryModeField: '录入方式',
+  entryNoteDefault: '手动记录',
   entryNoteField: '说明',
-  entryNotePlaceholder: '例如 東1局 荣和',
-  entryNoteRequired: '请填写记录说明',
+  entryNotePlaceholder: '选填，例如 東1局 荣和',
   entryPointsInteger: name => `${name} 的点数必须是整数`,
   entryRiichiSticksRequired: '立直棒数必须是正整数',
   entrySumHint:

@@ -720,8 +720,6 @@ test('manual entry records a riichi and checks the hand balance', async ({
   // end at zero against it.
   await page.getByRole('button', { name: '手动录入' }).click();
   dialog = page.getByRole('dialog', { name: '手动录入' });
-  await dialog.getByRole('button', { name: '保存' }).click();
-  await expect(dialog).toContainText('请填写记录说明');
   await fillField(dialog.getByLabel('说明'), '手动静和');
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(dialog).toContainText('点数与供托合计必须为 0，当前为 -1,000');
