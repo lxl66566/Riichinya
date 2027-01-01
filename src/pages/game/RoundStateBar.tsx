@@ -12,8 +12,6 @@ import { roundLabelText } from './round-state';
 
 export interface RoundStateBarProps {
   onAdjust: () => void;
-  onRenchan: () => void;
-  onRotate: () => void;
   session: Session;
 }
 
@@ -29,12 +27,6 @@ function RoundStateBar(props: RoundStateBarProps): JSX.Element {
       <header class="game-section-head">
         <h2 class="game-section-title">{t().roundStateTitle}</h2>
         <div class="game-actions">
-          <Button onClick={props.onRenchan} size="sm" variant="ghost">
-            {t().roundStateRenchan}
-          </Button>
-          <Button onClick={props.onRotate} size="sm" variant="ghost">
-            {t().roundStateRotate}
-          </Button>
           <Button onClick={props.onAdjust} size="sm" variant="ghost">
             {t().roundStateAdjust}
           </Button>

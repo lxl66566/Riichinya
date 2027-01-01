@@ -40,17 +40,15 @@ import {
   adjustEntryLabel,
   entryLogLabel,
   hasHandRoles,
+  isQuickDrawEntry,
   riichiEntryLabel,
 } from './entry-detail';
 import EntryDialog, { type EntryDraft } from './EntryDialog';
 import EntryLog, { type EntryLogUndo } from './EntryLog';
+import QuickDrawDialog from './QuickDrawDialog';
 import QuickHandDialog from './QuickHandDialog';
 import RenameDialog from './RenameDialog';
-import {
-  advanceRoundForHand,
-  nextRoundState,
-  type RoundAdvance,
-} from './round-state';
+import { advanceRoundForHand, drawRoundPatch } from './round-state';
 import RoundStateBar from './RoundStateBar';
 import RoundStateDialog from './RoundStateDialog';
 import ScoreBoard from './ScoreBoard';
@@ -68,6 +66,7 @@ type DialogState =
   | { kind: 'correct'; playerId: string }
   | { kind: 'createSession' }
   | { kind: 'deleteSession' }
+  | { kind: 'quickDraw' }
   | { kind: 'quickHand' }
   | { kind: 'renamePlayer'; playerId: string }
   | { kind: 'roundState' }
@@ -202,14 +201,22 @@ function GamePage(): JSX.Element {
     draft: EntryDraft,
   ): string | undefined => {
     try {
-      // Only new quick/calculator hands with known winner roles advance the
-      // round; manual entries without roles and edits leave it alone.
-      const winnerPlayerId =
-        draft.kind === 'hand' &&
-        (draft.detail?.source === 'quick' ||
-          draft.detail?.source === 'calculator')
-          ? draft.detail.winnerPlayerId
-          : undefined;
+      // Quick hands with winner roles and quick draws advance the round in the
+      // same write; manual entries without roles and edits leave it alone.
+      const detail = draft.detail;
+      const patch =
+        draft.kind === 'draw' && detail?.source === 'quick-draw'
+          ? drawRoundPatch(
+              session,
+              detail.tenpaiPlayerIds.includes(session.dealerPlayerId),
+            )
+          : advanceRoundForHand(
+              session,
+              draft.kind === 'hand' &&
+                (detail?.source === 'quick' || detail?.source === 'calculator')
+                ? detail.winnerPlayerId
+                : undefined,
+            );
       store.addEntries(
         session.id,
         [
@@ -219,7 +226,7 @@ function GamePage(): JSX.Element {
             id: newId(),
           },
         ],
-        advanceRoundForHand(session, winnerPlayerId),
+        patch,
       );
       return undefined;
     } catch (caught) {
@@ -291,13 +298,6 @@ function GamePage(): JSX.Element {
       return undefined;
     } catch (caught) {
       return describeStoreError(caught, locale());
-    }
-  };
-
-  const handleAdvanceRound = (session: Session, advance: RoundAdvance) => {
-    const failure = handleRoundPatch(session, nextRoundState(session, advance));
-    if (failure !== undefined) {
-      setPageError(failure);
     }
   };
 
@@ -484,12 +484,6 @@ function GamePage(): JSX.Element {
               onAdjust={() => {
                 setDialog({ kind: 'roundState' });
               }}
-              onRenchan={() => {
-                handleAdvanceRound(session(), 'renchan');
-              }}
-              onRotate={() => {
-                handleAdvanceRound(session(), 'rotate');
-              }}
               session={session()}
             />
 
@@ -514,6 +508,14 @@ function GamePage(): JSX.Element {
                 size="lg"
               >
                 {t().quickHandTitle}
+              </Button>
+              <Button
+                onClick={() => {
+                  setDialog({ kind: 'quickDraw' });
+                }}
+                size="lg"
+              >
+                {t().quickDrawTitle}
               </Button>
               <Button
                 onClick={() => {
@@ -612,6 +614,16 @@ function GamePage(): JSX.Element {
         )}
       </Show>
 
+      <Show when={dialog()?.kind === 'quickDraw' ? activeSession() : undefined}>
+        {session => (
+          <QuickDrawDialog
+            onClose={closeDialog}
+            onSubmit={draft => handleAddEntry(session(), draft)}
+            session={session()}
+          />
+        )}
+      </Show>
+
       <Show when={deleteTarget()}>
         {target => (
           <ConfirmDialog
@@ -633,18 +645,32 @@ function GamePage(): JSX.Element {
         {target => (
           <Show
             fallback={
-              <EntryDialog
-                entry={target().entry}
-                onClose={closeDialog}
-                onSubmit={draft =>
-                  handleUpdateEntry(target().session, target().entry, draft)
+              <Show
+                fallback={
+                  <EntryDialog
+                    entry={target().entry}
+                    onClose={closeDialog}
+                    onSubmit={draft =>
+                      handleUpdateEntry(target().session, target().entry, draft)
+                    }
+                    session={target().session}
+                  />
                 }
-                session={target().session}
-              />
+                when={hasHandRoles(target().entry)}
+              >
+                <QuickHandDialog
+                  entry={target().entry}
+                  onClose={closeDialog}
+                  onSubmit={draft =>
+                    handleUpdateEntry(target().session, target().entry, draft)
+                  }
+                  session={target().session}
+                />
+              </Show>
             }
-            when={hasHandRoles(target().entry)}
+            when={isQuickDrawEntry(target().entry)}
           >
-            <QuickHandDialog
+            <QuickDrawDialog
               entry={target().entry}
               onClose={closeDialog}
               onSubmit={draft =>

@@ -4,6 +4,7 @@ import { createSession, MAX_HONBA, type Session } from '../../store/sessions';
 import {
   advanceRoundForHand,
   advanceRoundForWinners,
+  drawRoundPatch,
   nextRoundState,
   roundLabelText,
 } from './round-state';
@@ -125,6 +126,43 @@ describe('round state progression', () => {
     expect(advanceRoundForWinners(session, [childId, dealerId])).toEqual({
       honba: 3,
     });
+  });
+
+  it('renchans with one carried honba when the dealer is tenpai', () => {
+    const session = { ...sessionOf(), honba: 2 };
+
+    expect(drawRoundPatch(session, true)).toEqual({ honba: 3 });
+  });
+
+  it('rotates with one carried honba when the dealer is noten', () => {
+    const session = { ...sessionOf(), honba: 2 };
+    const next = drawRoundPatch(session, false);
+
+    expect(next.dealerPlayerId).toBe(session.players[1]?.id);
+    expect(next.roundNumber).toBe(2);
+    expect(next.honba).toBe(3);
+  });
+
+  it('caps the carried honba at the dialog limit', () => {
+    const capped = { ...sessionOf(), honba: MAX_HONBA };
+
+    expect(drawRoundPatch(capped, true)).toEqual({ honba: MAX_HONBA });
+    expect(drawRoundPatch(capped, false).honba).toBe(MAX_HONBA);
+  });
+
+  it('keeps the finished marker while still carrying the honba', () => {
+    const session = {
+      ...sessionOf(),
+      honba: 1,
+      roundNumber: 4,
+      roundWind: 'north' as const,
+    };
+    const next = drawRoundPatch(session, false);
+
+    expect(next.roundNumber).toBeUndefined();
+    expect(next.roundWind).toBeUndefined();
+    expect(next.honba).toBe(2);
+    expect(next.dealerPlayerId).toBe(session.players[1]?.id);
   });
 
   it('rotates once when none of the winners is the dealer', () => {

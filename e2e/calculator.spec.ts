@@ -674,10 +674,13 @@ test('calculator prefills the active session tab state as defaults', async ({
   await createSession(page, { name: '第一桌', playerNames: PLAYERS });
 
   // First table: South round, two honba, one stick in the pot.
-  await page.getByRole('button', { name: '连庄' }).click();
-  await page.getByRole('button', { name: '连庄' }).click();
   await page.getByRole('button', { name: '调整局况' }).click();
   const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  const honbaUp = roundDialog
+    .getByRole('group', { name: '本场' })
+    .getByRole('button', { name: '本场 增加' });
+  await honbaUp.click();
+  await honbaUp.click();
   await roundDialog
     .getByRole('group', { name: '场风' })
     .getByRole('button', { name: '南' })
@@ -731,7 +734,18 @@ test('records a hand to the rotated dealer seat', async ({ page }) => {
   const errors = watchPageErrors(page);
   await page.goto('./#/game');
   await createSession(page, { name: '换庄牌局', playerNames: PLAYERS });
-  await page.getByRole('button', { name: '轮庄' }).click();
+  await page.getByRole('button', { name: '调整局况' }).click();
+  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await roundDialog
+    .getByRole('group', { name: '局数' })
+    .getByRole('button', { name: '局数 增加' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
   await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
 
   await enterHand(page, RIICHI_KEYS);

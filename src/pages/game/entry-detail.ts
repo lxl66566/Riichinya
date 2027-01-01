@@ -10,6 +10,7 @@ import { limitLabel, seatLabel, winMethodLabel } from '../../i18n/terms';
 import type {
   EntryDetail,
   HandEntryDetail,
+  QuickDrawDetail,
   SessionEntry,
   SessionPlayer,
 } from '../../store/sessions';
@@ -18,6 +19,35 @@ import { formatPoints } from './deltas';
 /** Label of a score correction, e.g. `修正 · 甲`. */
 export function adjustEntryLabel(playerName: string, locale: Locale): string {
   return messagesFor(locale).correctionEntryLabel(playerName);
+}
+
+/**
+ * Label of a quick draw, e.g. `東1局 流局 听牌：甲、丙 1本场`; the noten side
+ * stays implicit, and a fully tenpai or noten table names it instead.
+ */
+export function drawDetailLabel(
+  detail: QuickDrawDetail,
+  locale: Locale,
+  tenpaiNames: readonly string[],
+  playerCount: number,
+): string {
+  const t = messagesFor(locale);
+  const parts: string[] = [];
+  if (detail.roundText !== '') {
+    parts.push(detail.roundText);
+  }
+  parts.push(t.kindDraw);
+  if (tenpaiNames.length === 0) {
+    parts.push(t.quickDrawAllNoten);
+  } else if (tenpaiNames.length === playerCount) {
+    parts.push(t.quickDrawAllTenpai);
+  } else {
+    parts.push(`${t.quickDrawTenpaiList}${tenpaiNames.join('、')}`);
+  }
+  if (detail.honba > 0) {
+    parts.push(`${String(detail.honba)}${t.quickHonba}`);
+  }
+  return parts.filter(part => part !== '').join(' ');
 }
 
 /** Log label of one entry: localized from its detail, stored `label` otherwise. */
@@ -102,6 +132,11 @@ export function hasHandRoles(entry: SessionEntry): boolean {
   return detail.winMethod !== 'ron' || detail.discarderPlayerId !== undefined;
 }
 
+/** True when a draw record stores tenpai roles and re-opens in the quick dialog. */
+export function isQuickDrawEntry(entry: SessionEntry): boolean {
+  return entry.detail?.source === 'quick-draw';
+}
+
 /** Label of a riichi declaration, e.g. `立直 · 甲`. */
 export function riichiEntryLabel(playerName: string, locale: Locale): string {
   return `${messagesFor(locale).riichi} · ${playerName}`;
@@ -128,6 +163,19 @@ function entryDetailLabel(
   if (detail.source === 'riichi') {
     const name = playerNameOf(players, detail.declarerPlayerId);
     return name === undefined ? fallback : riichiEntryLabel(name, locale);
+  }
+  if (detail.source === 'quick-draw') {
+    const names: string[] = [];
+    for (const id of detail.tenpaiPlayerIds) {
+      const name = playerNameOf(players, id);
+      // A tenpai id that no longer resolves cannot rebuild the split, so the
+      // stored label takes over, like the other structured kinds.
+      if (name === undefined) {
+        return fallback;
+      }
+      names.push(name);
+    }
+    return drawDetailLabel(detail, locale, names, players.length);
   }
   const name = playerNameOf(players, detail.playerId);
   return name === undefined ? fallback : adjustEntryLabel(name, locale);

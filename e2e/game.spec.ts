@@ -273,16 +273,34 @@ test('rotates the dealer and re-maps a recorded hand', async ({ page }) => {
 
   await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
 
-  // 轮庄 moves east to the next player and advances the hand number.
-  await page.getByRole('button', { name: '轮庄' }).click();
+  // The round dialog moves east to the next player and advances the hand.
+  await page.getByRole('button', { name: '调整局况' }).click();
+  let roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '亲家' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await roundDialog
+    .getByRole('group', { name: '局数' })
+    .getByRole('button', { name: '局数 增加' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
   await expect(page.getByText('東2局 · 0本场 · 亲家 玩家乙')).toBeVisible();
-  // 连庄 keeps the dealer and adds one honba.
-  await page.getByRole('button', { name: '连庄' }).click();
+  // Keeping the dealer adds one honba instead.
+  await page.getByRole('button', { name: '调整局况' }).click();
+  roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  await roundDialog
+    .getByRole('group', { name: '本场' })
+    .getByRole('button', { name: '本场 增加' })
+    .click();
+  await roundDialog.getByRole('button', { name: '保存' }).click();
+  await expect(roundDialog).toBeHidden();
   await expect(page.getByText('東2局 · 1本场 · 亲家 玩家乙')).toBeVisible();
 
   // The dialog can correct every field back to the opening hand.
   await page.getByRole('button', { name: '调整局况' }).click();
-  const roundDialog = page.getByRole('dialog', { name: '调整局况' });
+  roundDialog = page.getByRole('dialog', { name: '调整局况' });
   // The hint stays in the round-state bar instead of repeating in the dialog.
   await expect(
     roundDialog.getByText('调整局况只影响之后的记分，已有记录按玩家保留。'),
@@ -538,6 +556,94 @@ test('declares riichi and settles the pot in a quick hand', async ({
     '東1局 玩家甲 荣和 30符 3翻',
   );
   await expect(log.getByRole('listitem').first()).toContainText('-1,000');
+
+  expectNoPageErrors(errors);
+});
+
+test('quick draw splits the noten payment and advances the round', async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto('./#/game');
+  await createSession(page, { name: '流局牌局', playerNames: PLAYERS });
+
+  // One riichi stick sits in the pot; a draw must leave it untouched.
+  await standingsRow(page, '玩家乙')
+    .getByRole('button', { name: '立直' })
+    .click();
+  await expect(page.getByText('供托 1')).toBeVisible();
+
+  // Dealer tenpai: 3000 from the three noten seats, renchan with honba 1.
+  await page.getByRole('button', { name: '快速流局' }).click();
+  const draw = page.getByRole('dialog', { name: '快速流局' });
+  await draw
+    .getByRole('group', { name: '听牌' })
+    .getByRole('button', { name: '玩家甲' })
+    .click();
+  await expect(draw).toContainText('记录：東1局 流局 听牌：玩家甲');
+  await expect(draw).toContainText('下局：连庄 · 亲家 玩家甲 · 本场 1');
+  await draw.getByRole('button', { name: '记录流局' }).click();
+  await expect(draw).toBeHidden();
+
+  await expect(page.getByText('東1局 · 1本场 · 亲家 玩家甲')).toBeVisible();
+  await expect(page.getByText('供托 1')).toBeVisible();
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '28,000',
+    '+3,000',
+    '+15,000',
+    '+18,000',
+  ]);
+  const log = entryLog(page);
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '東1局 流局 听牌：玩家甲',
+  );
+
+  // Dealer noten: east rotates and the honba carries over.
+  await page.getByRole('button', { name: '快速流局' }).click();
+  const second = page.getByRole('dialog', { name: '快速流局' });
+  await second
+    .getByRole('group', { name: '听牌' })
+    .getByRole('button', { name: '玩家乙' })
+    .click();
+  await expect(second).toContainText('下局：轮庄 · 亲家 玩家乙 · 本场 2');
+  await second.getByRole('button', { name: '记录流局' }).click();
+  await expect(second).toBeHidden();
+  await expect(page.getByText('東2局 · 2本场 · 亲家 玩家乙')).toBeVisible();
+  await expect(log.getByRole('listitem').first()).toContainText(
+    '東1局 流局 听牌：玩家乙 1本场',
+  );
+
+  // Editing the first draw re-opens the quick dialog with its tenpai picks.
+  await log
+    .getByRole('listitem')
+    .filter({ hasText: '听牌：玩家甲' })
+    .getByRole('button', { name: '编辑' })
+    .click();
+  const edit = page.getByRole('dialog', { name: '编辑记录' });
+  await expect(
+    edit
+      .getByRole('group', { name: '听牌' })
+      .getByRole('button', { name: '玩家甲' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await edit
+    .getByRole('group', { name: '听牌' })
+    .getByRole('button', { name: '玩家丙' })
+    .click();
+  await expect(edit).toContainText('记录：東1局 流局 听牌：玩家甲、玩家丙');
+  await edit.getByRole('button', { name: '保存' }).click();
+  await expect(edit).toBeHidden();
+  // The edit re-splits the payment but never moves the round state.
+  await expect(page.getByText('東2局 · 2本场 · 亲家 玩家乙')).toBeVisible();
+  await expectBoardRow(page, '玩家甲', [
+    '1位',
+    '玩家甲',
+    '25,500',
+    '+500',
+    '+15,000',
+    '+15,500',
+  ]);
 
   expectNoPageErrors(errors);
 });
@@ -1240,9 +1346,22 @@ test('reorders seats for later records only', async ({ page }) => {
   await dialog.getByRole('button', { name: '保存' }).click();
   await expect(dialog).toBeHidden();
 
-  // 玩家甲 stays the dealer, so the next dealer follows the new seat order.
+  // 玩家甲 stays the dealer, so the next dealer follows the new seat order:
+  // a child win by 玩家丙 rotates east to the seat after the dealer.
   await expect(page.getByText('東1局 · 0本场 · 亲家 玩家甲')).toBeVisible();
-  await page.getByRole('button', { name: '轮庄' }).click();
+  await page.getByRole('button', { name: '快速和了' }).click();
+  const hand = page.getByRole('dialog', { name: '快速和了' });
+  await hand
+    .getByRole('group', { name: '和了者' })
+    .getByRole('button', { name: '玩家丙' })
+    .click();
+  await hand
+    .getByRole('group', { name: '放铳者' })
+    .getByRole('button', { name: '玩家丁' })
+    .click();
+  await fillField(hand.getByLabel('番数'), '3');
+  await fillField(hand.getByLabel('符数'), '30');
+  await hand.getByRole('button', { name: '记录和了' }).click();
   await expect(page.getByText('東2局 · 0本场 · 亲家 玩家丙')).toBeVisible();
 
   expectNoPageErrors(errors);

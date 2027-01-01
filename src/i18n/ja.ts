@@ -290,6 +290,17 @@ export const ja: Messages = {
   problemAria: '計算の問題',
   projectedColumn: '予想',
   quickDiscarderField: '放銃者',
+  quickDrawAllNoten: '全員ノーテン',
+  quickDrawAllTenpai: '全員聴牌',
+  quickDrawNextHand: (advance, dealer, honba) =>
+    `次局：${advance} · 親 ${dealer} · 本場 ${String(honba)}`,
+  quickDrawPotHint: pot =>
+    `流局では供託を動かさず、${pot} は次局の和了で回収されます。`,
+  quickDrawSplitHint:
+    '聴牌のプレイヤーを選択してください。ノーテンのプレイヤーが流局 3000 点を負担します。',
+  quickDrawTenpaiField: '聴牌',
+  quickDrawTenpaiList: '聴牌：',
+  quickDrawTitle: 'クイック流局',
   quickFuRange: '符数は 20～110 の範囲で入力してください',
   quickHandTitle: 'クイック和了',
   quickHanFuMode: '翻・符早見',
@@ -313,6 +324,7 @@ export const ja: Messages = {
     '13 飜から役満です（数え役満はシングル役満として精算します）。',
   rankColumn: '着',
   rankLabel: rank => `${String(rank)}着`,
+  recordDrawButton: '流局を記録',
   recordHandButton: '和了を記録',
   recordHonba: '本場',
   recordRoundSuffix: '場',

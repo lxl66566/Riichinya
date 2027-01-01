@@ -52,6 +52,20 @@ export function advanceRoundForWinners(
   return nextRoundState(session, renchan ? 'renchan' : 'rotate');
 }
 
+/**
+ * Round patch after recording a quick draw: the dealer repeats the hand when
+ * tenpai (renchan) and moves on when not, and the honba always carries over.
+ */
+export function drawRoundPatch(
+  session: Session,
+  dealerTenpai: boolean,
+): SessionStatePatch {
+  // An exhaustive draw always carries one more honba into the next hand,
+  // whether the dealer repeats (tenpai) or moves on (noten).
+  const base = nextRoundState(session, dealerTenpai ? 'renchan' : 'rotate');
+  return { ...base, honba: Math.min(session.honba + 1, MAX_HONBA) };
+}
+
 /** Next round state after a hand: renchan keeps the dealer and adds a honba. */
 export function nextRoundState(
   session: Session,

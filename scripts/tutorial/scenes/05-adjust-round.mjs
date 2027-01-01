@@ -18,9 +18,6 @@ const data = await withApp(async page => {
   await create.getByRole('button', { name: '创建' }).click();
   await page.waitForTimeout(250);
 
-  // Rotate once so the dialog opens on a lived-in round state.
-  await page.getByRole('button', { name: '轮庄' }).click();
-  await page.waitForTimeout(200);
   await page.getByRole('button', { name: '调整局况' }).click();
   await page.waitForTimeout(350);
 
@@ -56,7 +53,7 @@ const formBottom =
 const file = await compose({
   cards: [
     {
-      body: '<p>点「<b>轮庄</b>」可快速换亲家，「连庄」加一本场；记分有误时点「<b>调整局况</b>」，手动改场风（东场 / 南场）、局数、本场与亲家，保存后只影响之后的记分。</p>',
+      body: '<p>和了与流局会自动推进局数、本场与亲家。记分有误时点「<b>调整局况</b>」，手动改场风（东场 / 南场）、局数、本场与亲家，保存后只影响之后的记分。</p>',
       step: '05',
       title: '记分不对？手动调整局况',
       total: 5,

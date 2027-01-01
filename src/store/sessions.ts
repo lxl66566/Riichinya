@@ -66,6 +66,7 @@ export interface CalculatorHandDetail extends HandRoleFields {
 export type EntryDetail =
   | AdjustEntryDetail
   | HandEntryDetail
+  | QuickDrawDetail
   | RiichiEntryDetail;
 
 export type EntryKind = 'adjust' | 'draw' | 'hand' | 'riichi';
@@ -79,6 +80,20 @@ export interface HandRoleFields {
   discarderPlayerId?: string;
   riichiSticks?: number;
   winnerPlayerId?: string;
+}
+
+/**
+ * Structured record of a quick draw: who declared tenpai at the exhaustive
+ * draw, so the log re-renders the split with current names.
+ */
+export interface QuickDrawDetail {
+  /** Honba of the drawn hand, for the log label. */
+  honba: number;
+  /** Round marker as shown when the draw was recorded; empty when blank. */
+  roundText: string;
+  source: 'quick-draw';
+  /** Players who declared tenpai; the remaining seats paid the noten share. */
+  tenpaiPlayerIds: string[];
 }
 
 export interface QuickHandDetail extends HandRoleFields {
@@ -264,6 +279,12 @@ const entryDetailSchema = v.variant('source', [
       'fu and han must be set together',
     ),
   ),
+  v.object({
+    honba: integerSchema,
+    roundText: v.string(),
+    source: v.literal('quick-draw'),
+    tenpaiPlayerIds: v.array(v.string()),
+  }),
 ]);
 
 // `potDelta` is optional with a default so data stored before the pot existed

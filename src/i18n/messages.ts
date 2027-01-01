@@ -258,6 +258,15 @@ export interface Messages {
   projectedColumn: string;
   quickDiscarderField: string;
 
+  quickDrawAllNoten: string;
+  quickDrawAllTenpai: string;
+  /** Advance preview of the next hand: renchan/rotate, dealer, honba. */
+  quickDrawNextHand: (advance: string, dealer: string, honba: number) => string;
+  quickDrawPotHint: (pot: string) => string;
+  quickDrawSplitHint: string;
+  quickDrawTenpaiField: string;
+  quickDrawTenpaiList: string;
+  quickDrawTitle: string;
   quickFuRange: string;
   quickHandTitle: string;
   quickHanFuMode: string;
@@ -277,6 +286,7 @@ export interface Messages {
   quickYakumanHint: string;
   rankColumn: string;
   rankLabel: (rank: number) => string;
+  recordDrawButton: string;
   recordHandButton: string;
   /** Honba counter of calculator records, zh keeps 本场. */
   recordHonba: string;
